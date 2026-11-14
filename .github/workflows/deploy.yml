@@ -38,6 +38,8 @@ jobs:
       DOMAIN: ${{ vars.DOMAIN }}
       # Set when DOMAIN is an additional domain inside another Plesk subscription.
       SUBSCRIPTION_DOMAIN: ${{ vars.SUBSCRIPTION_DOMAIN }}
+      SSH_HOST: ${{ vars.SSH_HOST }}
+      SSH_USER: ${{ vars.SSH_USER }}
       SSH_PORT: ${{ vars.SSH_PORT || '22' }}
       # rnch.org's app already listens on 3300 on this server.
       APP_PORT: ${{ vars.APP_PORT || '3400' }}
@@ -50,9 +52,6 @@ jobs:
           APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          # Secrets rather than variables: a public repository's run logs are public, and GitHub masks secrets in them.
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
         run: |
           fail() { echo "::error::$1"; failed=1; }
           failed=0
@@ -93,10 +92,31 @@ jobs:
             site_dir=/var/www/vhosts/$DOMAIN
           fi
           {
-            echo "SITE_DIR=$site_dir"
             echo "DEPLOY_PATH=$site_dir/${PROJECT_NAME}next"
             echo "PM2_APP_NAME=${PM2_APP_NAME:-${PROJECT_NAME}next-$DEPLOY_ENV}"
           } >> "$GITHUB_ENV"
+          # Log in now, so a wrong key, user or folder shows up together with any
+          # missing settings above, and before migrations change the database.
+          if [ -n "$SSH_PRIVATE_KEY" ] && [ -n "$SSH_KNOWN_HOSTS" ] && [[ $SSH_HOST =~ ^[A-Za-z0-9.-]+$ && $SSH_USER =~ ^[A-Za-z0-9._-]+$ && $SSH_USER != root && $SSH_PORT =~ ^[0-9]+$ ]]; then
+            install -m 700 -d ~/.ssh
+            install -m 600 /dev/null ~/.ssh/deploy_key
+            printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+            if ! out=$(ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+                -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$SSH_USER@$SSH_HOST" "[ -d '$site_dir' ] && echo found" 2>&1); then
+              if [[ $out == *"Host key verification failed"* ]]; then
+                fail "The server's host key doesn't match SSH_KNOWN_HOSTS"
+              elif [[ $out == *"Permission denied"* ]]; then
+                fail "The server refused SSH_PRIVATE_KEY for $SSH_USER. Use the key rnch.org deploys with"
+              elif [ -z "$out" ]; then
+                fail "$site_dir does not exist on the server. Check DOMAIN and SUBSCRIPTION_DOMAIN"
+              else
+                fail "Can't log in to $SSH_HOST as $SSH_USER: ${out##*$'\n'}"
+              fi
+            else
+              echo "Logged in to $SSH_HOST as $SSH_USER; $site_dir exists."
+            fi
+          fi
           exit "$failed"
 
       - uses: actions/checkout@v7
@@ -146,20 +166,11 @@ jobs:
           du -h release.tgz
 
       - name: Upload and activate
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          SSH_HOST: ${{ secrets.SSH_HOST }}
-          SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          install -m 700 -d ~/.ssh
-          install -m 600 /dev/null ~/.ssh/deploy_key
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Check settings wrote the key and known_hosts.
           remote() {
             ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
               -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" "$@"
           }
-          remote "[ -d $SITE_DIR ] || { echo '::error::$SITE_DIR does not exist on the server. Check DOMAIN and SUBSCRIPTION_DOMAIN.'; exit 1; }
-            mkdir -p $DEPLOY_PATH/releases && cat > $DEPLOY_PATH/releases/$RELEASE_ID.tgz" < release.tgz
+          remote "mkdir -p $DEPLOY_PATH/releases && cat > $DEPLOY_PATH/releases/$RELEASE_ID.tgz" < release.tgz
           remote bash -s -- "$DEPLOY_PATH" "$DEPLOY_ENV" "$RELEASE_ID" "$PM2_APP_NAME" "$APP_PORT" "$KEEP_RELEASES" < deploy/remote-deploy.sh

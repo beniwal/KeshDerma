@@ -125,20 +125,17 @@ the bare project name. The deploy adds `next`, so `keshderma` gives the folder `
 Environments. Set **Deployment branches** to `main` only for live and `dev` only for staging. For
 live, add **Required reviewers** too if you want a manual approval before each deploy.
 
-The SSH host and user are secrets, not variables, because a public repository's run logs are
-public, and GitHub masks secrets in them.
-
 | Name | Kind | Value |
 | --- | --- | --- |
 | `APP_ENV_FILE` | secret | The whole runtime `.env`, in the format of `.env.example`, with this environment's real URLs and keys. The deploy checks that it sets the Supabase URL and keys, `NEXT_PUBLIC_SITE_URL`, and an `APP_TOKEN_SECRET` and `CRON_SECRET` of at least 32 characters each. |
 | `SSH_PRIVATE_KEY` | secret | The private deploy key: the same one as rnch.org's `SSH_PRIVATE_KEY`. GitHub can't copy secrets between repositories, so paste it again. rnch.org's `setup-deploy-key.sh` keeps it on the server in `~/.ssh/github_actions_deploy`. |
 | `SSH_KNOWN_HOSTS` | secret | The server's host key lines, so the runner can verify the server |
-| `SSH_HOST` | secret | The server's IP, the same as rnch.org's |
-| `SSH_USER` | secret | rnch.org's subscription user. `root` is refused. |
 | `SUPABASE_DB_URL` | secret | Optional. The Supabase **session pooler** connection string. When set, each deploy applies new migrations first (see Database migrations). |
 | `PROJECT_NAME` | repository variable | `keshderma`. Set it once on the repo, not per environment. |
 | `DOMAIN` | variable | The site's domain: `keshderma.scriptertech.net` |
 | `SUBSCRIPTION_DOMAIN` | variable | The Plesk subscription the domain belongs to: `rnch.scriptertech.net`. The app then goes in `/var/www/vhosts/<SUBSCRIPTION_DOMAIN>/<DOMAIN>/<PROJECT_NAME>next`. Leave it unset for a domain with its own subscription, which uses `/var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next`. |
+| `SSH_HOST` | variable | The server's IP, the same as rnch.org's |
+| `SSH_USER` | variable | rnch.org's subscription user. `root` is refused. |
 | `APP_PORT` | variable | `3400`, the port PM2's process listens on and nginx proxies to. Every Node app on the server needs its own: rnch.org uses 3300, so give staging another one too. |
 | `PM2_APP_NAME` | variable | `keshdermanext`. Defaults to `<PROJECT_NAME>next-<environment>`. |
 | `SSH_PORT` | variable | Optional, defaults to `22` |
@@ -161,14 +158,17 @@ gh variable set PM2_APP_NAME        -R $R --env $ENV --body keshdermanext
 
 # Check the fingerprints against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 ssh-keyscan <server> | gh secret set SSH_KNOWN_HOSTS -R $R --env $ENV
-gh secret set SSH_HOST -R $R --env $ENV --body <server>
-gh secret set SSH_USER -R $R --env $ENV --body <rnch.org's subscription user>
+gh variable set SSH_HOST -R $R --env $ENV --body <server>
+gh variable set SSH_USER -R $R --env $ENV --body <rnch.org's subscription user>
 gh secret set SSH_PRIVATE_KEY -R $R --env $ENV < <rnch.org's deploy key file>
 
 # Keep this file outside the repo: `next build` would also read a .env.production.local in the project.
 gh secret set APP_ENV_FILE    -R $R --env $ENV < ~/env-files/keshderma-$ENV.env
 gh secret set SUPABASE_DB_URL -R $R --env $ENV --body 'postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
 ```
+
+Before anything else, the deploy logs in to the server with these settings and checks that the
+domain's folder exists. A wrong key, user or domain fails there, before migrations run.
 
 Each folder records which environment owns it. A deploy into a folder another environment owns
 is refused, so a wrong `DOMAIN` can't send `dev` code to live.
@@ -240,8 +240,8 @@ second or two during each restart.
 | `… does not exist on the server` | `DOMAIN` or `SUBSCRIPTION_DOMAIN` doesn't match the folders under `/var/www/vhosts` |
 | Migrations fail with a network error | `SUPABASE_DB_URL` is the direct connection. Use the session pooler string. |
 | Build fails reading data | The build prerenders from Supabase: check the Supabase URL and keys in `APP_ENV_FILE`, and that migrations have been applied |
-| `Host key verification failed` | Redo `SSH_KNOWN_HOSTS` |
-| `Permission denied (publickey)` | `SSH_PRIVATE_KEY` or `SSH_USER` isn't the pair rnch.org deploys with |
+| `The server's host key doesn't match SSH_KNOWN_HOSTS` | Redo `SSH_KNOWN_HOSTS` |
+| `The server refused SSH_PRIVATE_KEY` | `SSH_PRIVATE_KEY` or `SSH_USER` isn't the pair rnch.org deploys with |
 | `did not start serving` | It was rolled back automatically. The PM2 log is in the run. A port another app already uses (rnch.org: 3300) is a common cause. |
 | `502 Bad Gateway` | PM2 isn't running the app, or nginx proxies to a different port than `APP_PORT`. Check `pm2 ls` as the subscription user. |
 | Plesk's "Domain Default page" | The nginx directives aren't saved for the domain, or **Proxy mode** is still on |
