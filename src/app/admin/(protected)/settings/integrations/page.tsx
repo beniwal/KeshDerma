@@ -1,0 +1,118 @@
+import type { Metadata } from 'next'
+import { requireRole } from '@/lib/auth/staff'
+import { env, integrations } from '@/lib/env'
+import { serviceDb } from '@/lib/supabase/clients'
+import { Card, Chip } from '@/components/admin/ui'
+import { CopyButton } from '@/components/admin/client'
+import { formatDate } from '@/lib/format'
+
+export const metadata: Metadata = { title: 'Integrations' }
+export const instant = false
+
+type Item = {
+  name: string
+  ok: boolean
+  mode?: string
+  purpose: string
+  vars: string[]
+  urls?: { label: string; url: string }[]
+  note?: string
+}
+
+export default async function IntegrationsPage() {
+  await requireRole('settings')
+  const base = env.siteUrl
+  const db = serviceDb()
+  const [{ data: lastWebhook }, { data: lastReview }, { data: lastMessage }] = await Promise.all([
+    db.from('payment_events').select('received_at, event').order('received_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('google_review_snapshots').select('fetched_at, error').order('fetched_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('notification_log').select('created_at, status, channel').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+  ])
+  const rzMode = env.razorpay.keyId?.startsWith('rzp_live_') ? 'live' : env.razorpay.keyId ? 'test' : 'not set'
+
+  const items: Item[] = [
+    {
+      name: 'Razorpay',
+      ok: integrations.razorpay && Boolean(env.razorpay.webhookSecret),
+      mode: rzMode,
+      purpose: 'Online payments (UPI, cards, netbanking), payment links and refunds.',
+      vars: ['NEXT_PUBLIC_RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'],
+      urls: [{ label: 'Webhook URL', url: `${base}/api/razorpay/webhook` }],
+      note: lastWebhook ? `Last webhook ${formatDate(lastWebhook.received_at, 'dateTime')} (${lastWebhook.event}).` : 'No webhooks received yet. Events: payment.captured, payment.failed, order.paid, refund.processed, refund.failed, payment_link.paid.',
+    },
+    {
+      name: 'WhatsApp Cloud API',
+      ok: integrations.whatsapp,
+      purpose: 'Booking confirmations, reminders, payment links and staff alerts. Templates must be approved in WhatsApp Manager (see docs/whatsapp-templates.md).',
+      vars: ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'RECEPTION_WHATSAPP'],
+      urls: [{ label: 'Webhook URL', url: `${base}/api/whatsapp/webhook` }],
+      note: lastMessage ? `Last message ${formatDate(lastMessage.created_at, 'dateTime')} (${lastMessage.channel}, ${lastMessage.status}).` : undefined,
+    },
+    {
+      name: 'Email (Resend)',
+      ok: integrations.email,
+      purpose: 'Confirmation emails with calendar invites, receipts and invoices.',
+      vars: ['RESEND_API_KEY', 'EMAIL_FROM', 'RECEPTION_EMAIL'],
+      note: 'Verify the sending domain in Resend before going live.',
+    },
+    {
+      name: 'Google Calendar',
+      ok: integrations.googleCalendar,
+      purpose: "Adds confirmed appointments to the doctor's calendar and hides slots when the doctor is busy.",
+      vars: ['GOOGLE_SERVICE_ACCOUNT_EMAIL', 'GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'],
+      note: "Share the doctor's calendar with the service account email (Make changes to events), then enter the calendar ID in Schedule & holidays.",
+    },
+    {
+      name: 'Google reviews (Places API)',
+      ok: integrations.googlePlaces,
+      purpose: 'Shows your Google rating and recent reviews on the website. Refreshed every 6 hours.',
+      vars: ['GOOGLE_PLACES_API_KEY'],
+      note: lastReview ? `Last refresh ${formatDate(lastReview.fetched_at, 'dateTime')}${lastReview.error ? ` — error: ${lastReview.error}` : ''}.` : 'Also set the Google Place ID under Clinic.',
+    },
+    {
+      name: 'Cloudflare Turnstile',
+      ok: integrations.turnstile,
+      purpose: 'Invisible spam protection on public forms.',
+      vars: ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
+    },
+    {
+      name: 'Scheduled jobs',
+      ok: Boolean(env.cronSecret),
+      purpose: 'Reminders (every 10 min), releasing unpaid holds (every minute), scheduled blog posts (every 15 min), Google reviews (every 6 h). Run by Supabase pg_cron.',
+      vars: ['CRON_SECRET'],
+      note: "In the Supabase SQL editor set: update app_private.config set value = '<site url>' where key = 'app_base_url'; and the same CRON_SECRET for key 'cron_secret'.",
+    },
+  ]
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {items.map((it) => (
+        <Card
+          key={it.name}
+          title={it.name}
+          actions={<Chip tone={it.ok ? 'green' : 'gold'}>{it.ok ? (it.mode ? `connected · ${it.mode}` : 'connected') : 'not configured'}</Chip>}
+        >
+          <p className="text-sm text-muted">{it.purpose}</p>
+          <p className="mt-3 text-xs font-semibold tracking-wide text-muted uppercase">Environment variables</p>
+          <ul className="mt-1 flex flex-wrap gap-1.5">
+            {it.vars.map((v) => (
+              <li key={v}>
+                <code className="rounded bg-cream px-1.5 py-0.5 text-xs">{v}</code>
+              </li>
+            ))}
+          </ul>
+          {it.urls?.map((u) => (
+            <div key={u.url} className="mt-3 flex items-center gap-2 text-xs">
+              <span className="text-muted">{u.label}:</span>
+              <code className="min-w-0 flex-1 truncate rounded bg-cream px-1.5 py-0.5">{u.url}</code>
+              <CopyButton text={u.url} />
+            </div>
+          ))}
+          {it.note && <p className="mt-3 text-xs text-muted">{it.note}</p>}
+          {!it.ok && <p className="mt-3 text-xs text-gold-800">Until configured, this feature runs in development mode and logs instead of sending.</p>}
+        </Card>
+      ))}
+      <p className="text-xs text-muted lg:col-span-2">Keys are stored as environment variables on the hosting platform, never in the database or this screen.</p>
+    </div>
+  )
+}

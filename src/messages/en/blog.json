@@ -1,0 +1,92 @@
+{
+  "meta": {
+    "title": "Hair & Skin Care Blog – Ayurvedic Guides by Our Doctor",
+    "description": "Doctor-written, medically reviewed guides on hair fall, acne, dandruff, pigmentation and Ayurvedic routines from KeshDerma Clinic, {city}.",
+    "categoryTitle": "{category} – Articles & Guides",
+    "categoryDescription": "Doctor-written articles on {category} from KeshDerma Clinic, {city}.",
+    "searchTitle": "Search the blog",
+    "pageSuffix": "Page {page}"
+  },
+  "hero": {
+    "eyebrow": "The KeshDerma Journal",
+    "title": "Notes on hair, skin & Ayurveda",
+    "lead": "Practical, doctor-written guides to understand your hair and skin, with honest advice on what helps, what to avoid and when to see a doctor.",
+    "reviewedNote": "Every article is written or reviewed by our doctor."
+  },
+  "list": {
+    "all": "All",
+    "categoriesLabel": "Blog categories",
+    "featured": "Latest article",
+    "moreArticles": "More articles",
+    "empty": "No articles have been published here yet.",
+    "emptyAction": "Browse all articles",
+    "englishBadge": "English",
+    "readArticle": "Read article",
+    "pageOf": "Page {page} of {pages}",
+    "newer": "Newer articles",
+    "older": "Older articles",
+    "paginationLabel": "Blog pages",
+    "categoryEyebrow": "Category",
+    "allArticles": "All articles",
+    "postCount": "{count} article|{count} articles"
+  },
+  "search": {
+    "label": "Search articles",
+    "placeholder": "Search hair fall, acne, diet…",
+    "submit": "Search",
+    "title": "Search the blog",
+    "resultsFor": "Results for “{q}”",
+    "count": "{count} article found|{count} articles found",
+    "none": "No articles match “{q}”. Try a shorter or different word, or browse the categories below.",
+    "prompt": "Type at least two letters to search the articles.",
+    "clear": "Clear search"
+  },
+  "post": {
+    "breadcrumbHome": "Home",
+    "breadcrumbBlog": "Blog",
+    "writtenBy": "Written by",
+    "reviewedBy": "Medically reviewed by {name} on {date}",
+    "publishedOn": "Published {date}",
+    "toc": "In this article",
+    "faqTitle": "Frequently asked questions",
+    "shareTitle": "Share this article",
+    "shareWhatsapp": "WhatsApp",
+    "shareWhatsappLabel": "Share on WhatsApp",
+    "shareText": "{title} – KeshDerma Clinic",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "share": "Share",
+    "related": "Related articles",
+    "relatedEyebrow": "Keep reading",
+    "aboutAuthor": "About the author",
+    "viewProfile": "View the doctor's profile",
+    "registration": "Registration no. {number}",
+    "disclaimerTitle": "Medical disclaimer",
+    "disclaimer": "This article is general health information and is not a diagnosis or a substitute for a consultation. Do not start, stop or change any medicine because of what you read here. If your symptoms are severe, sudden or getting worse, please see a doctor.",
+    "readingProgress": "Reading progress",
+    "topics": "Topics",
+    "coverLabel": "Article cover"
+  },
+  "cta": {
+    "keshEyebrow": "Kesh · Hair care",
+    "keshTitle": "Worried about hair fall or your scalp?",
+    "keshText": "Book a hair and scalp consultation. The doctor examines your scalp, looks for the likely causes and explains a plan that suits you.",
+    "dermaEyebrow": "Derma · Skin care",
+    "dermaTitle": "Want help with your skin?",
+    "dermaText": "Book a skin consultation. The doctor assesses your skin type and triggers and suggests a gentle, personalised plan.",
+    "bothEyebrow": "KeshDerma Clinic",
+    "bothTitle": "Talk to our doctor",
+    "bothText": "Book an in-clinic or video consultation for your hair or skin concern.",
+    "book": "Book a consultation",
+    "note": "Results vary from person to person."
+  },
+  "latest": {
+    "eyebrow": "From the journal",
+    "title": "Latest from our blog",
+    "seeAll": "See all articles"
+  },
+  "topic": {
+    "eyebrow": "From the blog",
+    "title": "Read more on this topic"
+  }
+}

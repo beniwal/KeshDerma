@@ -1,0 +1,70 @@
+import 'server-only'
+import { headers } from 'next/headers'
+import { serviceDb } from '@/lib/supabase/clients'
+import { env, integrations } from '@/lib/env'
+import { sha256 } from './tokens'
+
+/** Best-effort client IP from proxy headers. */
+export async function clientIp(): Promise<string> {
+  const h = await headers()
+  const fwd = h.get('x-forwarded-for')
+  if (fwd) return fwd.split(',')[0].trim()
+  return h.get('x-real-ip') ?? 'unknown'
+}
+
+/**
+ * Fixed-window rate limit backed by Postgres (no Redis needed).
+ * Returns true when allowed. Keys are hashed so raw IPs are not stored.
+ */
+export async function rateLimit(bucket: string, identity: string, max: number, windowSeconds: number): Promise<boolean> {
+  const key = `${bucket}:${sha256(identity).slice(0, 24)}`
+  const { data, error } = await serviceDb().rpc('hit_rate_limit', {
+    p_key: key,
+    p_max: max,
+    p_window_seconds: windowSeconds,
+  })
+  if (error) {
+    console.error('[rate-limit] failed open', error.message)
+    return true
+  }
+  return data === true
+}
+
+/**
+ * Verify a Cloudflare Turnstile token. When Turnstile is not configured (development),
+ * verification is skipped and returns true.
+ */
+export async function verifyTurnstile(token: string | null | undefined, ip?: string): Promise<boolean> {
+  if (!integrations.turnstile) return true
+  if (!token) return false
+  try {
+    const body = new URLSearchParams({ secret: env.turnstile.secretKey!, response: token })
+    if (ip && ip !== 'unknown') body.set('remoteip', ip)
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      body,
+      signal: AbortSignal.timeout(5000),
+    })
+    const json = (await res.json()) as { success?: boolean }
+    return json.success === true
+  } catch (err) {
+    console.error('[turnstile] verification error', err)
+    return false
+  }
+}
+
+/**
+ * Common guard for public form submissions: rate limit per IP plus Turnstile.
+ * Returns an error code the caller maps to a localized message, or null when allowed.
+ */
+export async function guardPublicForm(
+  bucket: string,
+  opts: { max?: number; windowSeconds?: number; turnstileToken?: string | null } = {},
+): Promise<'rate_limited' | 'captcha_failed' | null> {
+  const ip = await clientIp()
+  const allowed = await rateLimit(bucket, ip, opts.max ?? 5, opts.windowSeconds ?? 600)
+  if (!allowed) return 'rate_limited'
+  const human = await verifyTurnstile(opts.turnstileToken, ip)
+  if (!human) return 'captcha_failed'
+  return null
+}

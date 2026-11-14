@@ -1,0 +1,811 @@
+{
+  "shared": {
+    "home": "Home",
+    "breadcrumb": "Breadcrumb",
+    "faqTitle": "Frequently asked questions",
+    "faqEyebrow": "Questions",
+    "resultsVary": "Results vary from person to person.",
+    "updated": "Last updated: {date}",
+    "onThisPage": "On this page",
+    "learnMore": "Learn more",
+    "stats": {
+      "years": "Years of practice",
+      "patients": "Patients cared for",
+      "treatments": "Treatments & therapies"
+    },
+    "process": {
+      "eyebrow": "How treatment works",
+      "title": "Four steps, at your pace",
+      "lead": "Every plan follows the same careful path, from understanding you to supporting you until you can manage on your own.",
+      "steps": [
+        {
+          "title": "Consultation & Prakriti analysis",
+          "text": "A detailed conversation about your concern, history, diet, sleep and stress, and an assessment of your Prakriti (Vata, Pitta, Kapha)."
+        },
+        {
+          "title": "Diagnosis",
+          "text": "Scalp and skin examination, trichoscopy where useful, and lab tests only when needed to find the underlying cause."
+        },
+        {
+          "title": "Personalised plan",
+          "text": "Internal medicines, therapies, diet and routine chosen for you, explained clearly, with costs discussed before you begin."
+        },
+        {
+          "title": "Follow-up",
+          "text": "Regular reviews to track progress and adjust the plan, in the clinic or by video."
+        }
+      ]
+    },
+    "why": {
+      "eyebrow": "Why Ayurveda",
+      "title": "Why Ayurveda for hair and skin",
+      "lead": "Ayurveda sees hair and skin as part of your whole health. That changes what we look at, and how we treat.",
+      "items": [
+        {
+          "title": "Looks for the cause",
+          "text": "Beyond the symptom, to digestion, stress, sleep and the balance of the doshas."
+        },
+        {
+          "title": "Personal to your Prakriti",
+          "text": "Two people with hair fall may need different plans. Yours is built around your constitution."
+        },
+        {
+          "title": "Gentle on the body",
+          "text": "Herbal medicines and therapies chosen with care, keeping your other medicines and health in mind."
+        },
+        {
+          "title": "Inside and outside",
+          "text": "Internal medicines work alongside oils, lepas and therapies for the scalp and skin."
+        },
+        {
+          "title": "Diet and routine included",
+          "text": "Simple daily habits around food, sleep and season that support treatment and help you maintain results."
+        },
+        {
+          "title": "Guided by a doctor",
+          "text": "Every plan is prescribed and reviewed by a qualified Ayurvedic doctor."
+        }
+      ]
+    },
+    "services": {
+      "duration": "{count} min",
+      "inClinic": "In clinic",
+      "video": "Video",
+      "fee": "Fee",
+      "free": "Free",
+      "book": "Book",
+      "payOnline": "Prepaid online",
+      "payAtClinic": "Pay at the clinic",
+      "payBoth": "Pay online or at the clinic",
+      "empty": "Consultation details will be available soon. Please call or WhatsApp us to book."
+    },
+    "cta": {
+      "title": "Take the first step towards healthier hair and skin",
+      "lead": "Book a consultation in the clinic or by video. Not sure which to choose? Message us and we will help.",
+      "book": "Book a consultation",
+      "whatsapp": "WhatsApp us",
+      "call": "Call the clinic"
+    },
+    "confidentiality": {
+      "title": "Your privacy matters",
+      "text": "Everything you share, from your history to photos and reports, stays between you and the clinical team. We never publish photos or testimonials without your written consent."
+    },
+    "doctorFallback": "Doctor's photo coming soon",
+    "languageNames": {
+      "English": "English",
+      "Hindi": "Hindi"
+    },
+    "map": {
+      "title": "Map showing the clinic location",
+      "load": "Show map",
+      "note": "The map loads from Google Maps when you tap.",
+      "directions": "Get directions"
+    },
+    "hours": {
+      "title": "Clinic hours",
+      "closed": "Closed"
+    }
+  },
+  "enquiry": {
+    "title": "Request a call back",
+    "lead": "Share a few details and our team will call you during clinic hours.",
+    "messageLabel": "Message (optional)",
+    "messagePlaceholder": "Tell us briefly about your concern",
+    "namePlaceholder": "Your name",
+    "phonePlaceholder": "98765 43210",
+    "selectPlaceholder": "Choose one",
+    "times": {
+      "morning": "Morning (10 am – 1 pm)",
+      "afternoon": "Afternoon (1 pm – 5 pm)",
+      "evening": "Evening (5 pm – 8 pm)",
+      "anytime": "Any time"
+    },
+    "privacyLink": "Privacy policy",
+    "submit": "Request a call back",
+    "submitMessage": "Send message",
+    "successTitle": "Thank you",
+    "another": "Send another request",
+    "confidential": "Your details are confidential and used only to reply to you.",
+    "tooLong": "Please keep this shorter.",
+    "checkFields": "Please check the highlighted fields.",
+    "honeypot": "Leave this field empty"
+  },
+  "about": {
+    "meta": {
+      "title": "About KeshDerma Clinic",
+      "description": "KeshDerma Clinic in {city} brings classical Ayurveda and careful assessment together for hair and skin care. Our story, mission, approach and values."
+    },
+    "eyebrow": "About us",
+    "title": "A clinic for hair and skin, guided by Ayurveda",
+    "lead": "KeshDerma Clinic brings classical Ayurveda and careful, modern assessment together under one roof, so that hair and skin concerns are properly understood before they are treated.",
+    "storyTitle": "Our story",
+    "story": [
+      "KeshDerma Clinic was set up on a simple belief: hair and skin reflect your overall health. Hair fall and skin concerns often share the same roots, such as stress, digestion, sleep, hormones and season, and treating them in isolation rarely helps for long.",
+      "So we built a clinic around understanding the person first. Every consultation begins with your story and your Prakriti, followed by a careful examination and, only when needed, tests. The plan that follows combines classical Ayurvedic medicines and therapies with practical changes to diet and routine.",
+      "Our name says what we care for: Kesh, hair, and Derma, skin. Our work is to help you look after both, with patience and honesty."
+    ],
+    "missionTitle": "Our mission",
+    "mission": "To offer honest, personal Ayurvedic care for hair and skin that explains the cause, respects your time and budget, and helps you build habits that last.",
+    "visionTitle": "Our vision",
+    "vision": "A clinic people trust for hair and skin, where classical Ayurveda meets careful diagnosis and every patient leaves understanding their own body a little better.",
+    "approachTitle": "How we work",
+    "approachLead": "Three principles shape every consultation.",
+    "approach": [
+      {
+        "title": "Understand",
+        "text": "We listen first. Your history, routine and Prakriti tell us as much as the scalp or skin itself."
+      },
+      {
+        "title": "Personalise",
+        "text": "No fixed packages. Medicines, therapies and diet are chosen for you and explained in plain words."
+      },
+      {
+        "title": "Review",
+        "text": "We track progress at every follow-up and change the plan when something is not working."
+      }
+    ],
+    "valuesTitle": "What we value",
+    "values": [
+      {
+        "title": "Honesty",
+        "text": "Realistic expectations, clear costs and no promises of a cure."
+      },
+      {
+        "title": "Privacy",
+        "text": "Your history and photos stay confidential, always."
+      },
+      {
+        "title": "Patience",
+        "text": "Time to listen, to answer questions and to explain."
+      },
+      {
+        "title": "Safety",
+        "text": "Careful prescribing that considers your other medicines and health."
+      },
+      {
+        "title": "Comfort",
+        "text": "A calm clinic, punctual appointments and a friendly team."
+      },
+      {
+        "title": "Access",
+        "text": "Consultations in English and Hindi, in the clinic or by video."
+      }
+    ]
+  },
+  "doctor": {
+    "meta": {
+      "title": "{doctor} – Ayurvedic Hair & Skin Doctor in {city}",
+      "description": "Meet {doctor}, {title} at KeshDerma Clinic, {city}. Qualifications, experience, approach to care and how to book a consultation."
+    },
+    "eyebrow": "Our doctor",
+    "experience": "{count}+ years of experience",
+    "qualifications": "Qualifications",
+    "registration": "Registration no.",
+    "languages": "Languages",
+    "aboutTitle": "About the doctor",
+    "focusTitle": "Areas of focus",
+    "focus": [
+      "Hair fall and thinning",
+      "Dandruff and scalp conditions",
+      "Acne and pigmentation",
+      "Eczema and psoriasis",
+      "Prakriti, diet and lifestyle guidance"
+    ],
+    "philosophyTitle": "Philosophy of care",
+    "philosophyQuote": "Good treatment begins with listening. When we understand the person, the plan becomes clear.",
+    "philosophy": [
+      "Hair and skin concerns are rarely only skin deep. The doctor looks at digestion, sleep, stress, hormones and season alongside the scalp and skin, and explains what each finding means for you.",
+      "Plans are kept practical: medicines you can take, routines you can follow and diet changes that fit your life. If something is not helping, it is changed at the next review."
+    ],
+    "expectTitle": "Your first visit",
+    "expect": [
+      {
+        "title": "Conversation",
+        "text": "About your concern, when it started, what you have tried and your daily routine."
+      },
+      {
+        "title": "Examination",
+        "text": "Scalp or skin examination, with trichoscopy and Prakriti assessment where useful."
+      },
+      {
+        "title": "Plan",
+        "text": "Medicines, therapies and diet explained, with costs discussed upfront."
+      },
+      {
+        "title": "Next steps",
+        "text": "A follow-up date and a direct WhatsApp line for questions."
+      }
+    ],
+    "book": "Book a consultation",
+    "unavailable": "Doctor details will be published soon."
+  },
+  "hair": {
+    "meta": {
+      "title": "Ayurvedic Hair Fall & Scalp Treatment in {city}",
+      "description": "Ayurvedic treatment for hair fall, thinning, dandruff, alopecia and premature greying at KeshDerma Clinic, {city}. Trichoscopy, Prakriti analysis and personal plans."
+    },
+    "eyebrow": "Kesh · Hair care",
+    "title": "Ayurvedic care for hair and scalp",
+    "lead": "Hair fall, thinning, dandruff and early greying usually have more than one cause. We find yours, through your Prakriti, a magnified scalp examination and lab tests when needed, and treat it from the inside and the outside.",
+    "book": "Book a hair consultation",
+    "glanceTitle": "What we look at",
+    "glance": [
+      "Pattern and duration of hair fall",
+      "Scalp health and hair density",
+      "Digestion, sleep and stress",
+      "Thyroid, iron and vitamin levels when needed"
+    ],
+    "conditionsTitle": "Hair and scalp concerns",
+    "conditionsLead": "Read about common concerns and how we approach them.",
+    "treatmentsTitle": "Therapies we may recommend",
+    "treatmentsLead": "Chosen after your consultation; not every therapy suits everyone.",
+    "fallbackTreatments": [
+      {
+        "title": "Shiro Abhyanga",
+        "text": "Warm medicated oil massage of the scalp, chosen for your scalp type."
+      },
+      {
+        "title": "Shirodhara",
+        "text": "A steady stream of warm oil on the forehead, used for stress-related hair fall and sleep."
+      },
+      {
+        "title": "Nasya",
+        "text": "Medicated nasal drops, a classical therapy for conditions of the head and hair."
+      },
+      {
+        "title": "Shiro Lepa",
+        "text": "Herbal paste applied to the scalp to cool, cleanse and soothe."
+      }
+    ],
+    "approachTitle": "Our approach to hair",
+    "approach": [
+      "Identify the type of hair fall and its likely triggers",
+      "Correct digestion, sleep and nutrition alongside scalp care",
+      "Choose oils and washes suited to a dry, oily or flaky scalp",
+      "Review density and shedding at each follow-up"
+    ],
+    "servicesTitle": "Hair consultations",
+    "servicesLead": "Start with a consultation, or book a detailed hair analysis.",
+    "faqs": [
+      {
+        "q": "Why is my hair falling more than usual?",
+        "a": "Common reasons include stress, a recent illness or fever, thyroid imbalance, low iron or vitamin levels, hormonal changes, crash diets and scalp conditions. The doctor looks at your history and scalp to find the likely causes."
+      },
+      {
+        "q": "Can Ayurveda help hair grow back?",
+        "a": "Where hair roots are still active, internal medicines, scalp therapies and diet changes can support healthier growth and reduce shedding. Response differs from person to person, and long-standing baldness may not respond. The doctor will tell you honestly what to expect."
+      },
+      {
+        "q": "How often will I need to visit?",
+        "a": "Usually every 4 to 6 weeks at first, then less often. Some therapies, such as Shirodhara or Nasya, are given as a series of sessions at the clinic."
+      },
+      {
+        "q": "Should I stop oiling or change my shampoo?",
+        "a": "Not without advice. The doctor will suggest an oil and wash routine for your scalp type; an oily or flaky scalp often needs a different routine from a dry one."
+      }
+    ]
+  },
+  "skin": {
+    "meta": {
+      "title": "Ayurvedic Skin Treatment for Acne, Pigmentation & Eczema in {city}",
+      "description": "Ayurvedic care for acne, pigmentation, melasma, eczema, psoriasis and sensitive skin at KeshDerma Clinic, {city}. Skin assessment, Prakriti analysis and personal plans."
+    },
+    "eyebrow": "Derma · Skin care",
+    "title": "Ayurvedic care for clear, calm skin",
+    "lead": "Acne, pigmentation, eczema and sensitivity are often linked to digestion, hormones, stress and season. We assess your skin and your Prakriti, then combine internal medicines, gentle external care and diet for a plan that suits you.",
+    "book": "Book a skin consultation",
+    "glanceTitle": "What we look at",
+    "glance": [
+      "Skin type, sensitivity and triggers",
+      "Pattern and history of breakouts or patches",
+      "Digestion, hormones and stress",
+      "Current products, medicines and sun exposure"
+    ],
+    "conditionsTitle": "Skin concerns",
+    "conditionsLead": "Read about common concerns and how we approach them.",
+    "treatmentsTitle": "Therapies we may recommend",
+    "treatmentsLead": "Chosen after your consultation; not every therapy suits everyone.",
+    "fallbackTreatments": [
+      {
+        "title": "Mukha Lepa",
+        "text": "Herbal face packs chosen for your skin type, to soothe and even out tone."
+      },
+      {
+        "title": "Abhyanga",
+        "text": "Massage with medicated oils for dry, sensitive or eczema-prone skin."
+      },
+      {
+        "title": "Virechana",
+        "text": "A supervised classical cleansing therapy, advised only when suitable."
+      },
+      {
+        "title": "Internal medicines",
+        "text": "Herbal formulations that work on digestion, blood and skin from within."
+      }
+    ],
+    "approachTitle": "Our approach to skin",
+    "approach": [
+      "Understand your skin type and what makes it flare",
+      "Treat from within, with medicines and diet",
+      "Keep external care gentle and simple",
+      "Review progress and triggers at each follow-up"
+    ],
+    "servicesTitle": "Skin consultations",
+    "servicesLead": "Start with a consultation in the clinic or by video.",
+    "faqs": [
+      {
+        "q": "Can Ayurveda help with acne?",
+        "a": "Acne is often linked to diet, digestion, hormones, stress and skin care habits. A plan of internal medicines, gentle applications and diet changes helps many people; response varies, and the doctor reviews progress at each visit."
+      },
+      {
+        "q": "Is treatment suitable for sensitive skin?",
+        "a": "Yes. The plan is chosen after assessing your skin type and sensitivity. Tell the doctor about any allergies or past reactions; a patch test is done before new applications where needed."
+      },
+      {
+        "q": "Do you treat eczema and psoriasis?",
+        "a": "Yes. These are long-term conditions that flare and settle. The aim is to reduce flares, itching and dryness and to identify triggers, working alongside care from your other doctors."
+      },
+      {
+        "q": "How soon does pigmentation fade?",
+        "a": "Pigmentation fades slowly, usually over several months, and daily sun protection is essential. The doctor will explain what is realistic for your type of pigmentation."
+      }
+    ]
+  },
+  "tests": {
+    "meta": {
+      "title": "Hair & Skin Tests: Trichoscopy, Prakriti & Nadi Pariksha in {city}",
+      "description": "Ayurvedic and clinical assessments for hair and skin at KeshDerma Clinic, {city}: Prakriti analysis, Nadi Pariksha, trichoscopy, hair density and skin sensitivity tests."
+    },
+    "eyebrow": "Diagnostics",
+    "title": "Hair & skin tests",
+    "lead": "Finding the cause comes before treatment. These are the assessments the doctor may use, chosen for your concern and never sold as a fixed package.",
+    "what": "What it is",
+    "why": "Why it helps",
+    "duration": "Time",
+    "items": [
+      {
+        "key": "prakriti",
+        "brand": "both",
+        "title": "Prakriti (Tridosha) analysis",
+        "what": "A structured assessment of your constitution through questions about your body, digestion, sleep, skin and temperament.",
+        "why": "Shows which doshas tend to dominate in you, which guides medicines, diet and routine.",
+        "duration": "20–30 minutes"
+      },
+      {
+        "key": "nadi",
+        "brand": "both",
+        "title": "Nadi Pariksha (pulse assessment)",
+        "what": "The classical Ayurvedic reading of the pulse at the wrist, done by the doctor during your consultation.",
+        "why": "Adds to the picture of your current imbalance (Vikriti) alongside history and examination.",
+        "duration": "5–10 minutes"
+      },
+      {
+        "key": "trichoscopy",
+        "brand": "kesh",
+        "title": "Trichoscopy & scalp analysis",
+        "what": "A magnified, painless examination of the scalp and hair roots with a dermoscope.",
+        "why": "Helps tell apart types of hair fall, check scalp health and record a baseline to compare at follow-ups.",
+        "duration": "10–15 minutes"
+      },
+      {
+        "key": "density",
+        "brand": "kesh",
+        "title": "Hair pull & density assessment",
+        "what": "A gentle pull test and a check of hair density and thickness in different areas of the scalp.",
+        "why": "Shows whether shedding is active and how much density has changed, so progress can be measured.",
+        "duration": "5–10 minutes"
+      },
+      {
+        "key": "skin",
+        "brand": "derma",
+        "title": "Skin type & sensitivity assessment",
+        "what": "An examination of oiliness, dryness, pores, pigmentation and sensitivity, with a review of your current products.",
+        "why": "Helps choose applications that suit your skin and avoid triggers; patch tests are done where needed.",
+        "duration": "10–15 minutes"
+      },
+      {
+        "key": "labs",
+        "brand": "both",
+        "title": "Lab tests, only when needed",
+        "what": "Blood tests the doctor may advise when history or examination suggests an internal cause.",
+        "why": "Conditions such as thyroid imbalance, low iron or vitamin deficiency can cause hair fall and skin changes.",
+        "duration": "At a lab of your choice"
+      }
+    ],
+    "labsTitle": "Blood tests we may advise",
+    "labs": [
+      "Thyroid profile (TSH, T3, T4)",
+      "Haemoglobin, iron and ferritin",
+      "Vitamin D and vitamin B12",
+      "Hormone tests, for example for PCOS, when indicated",
+      "Blood sugar, where relevant"
+    ],
+    "labsNote": "Tests are advised only when they could change your treatment. You can have them done at any accredited laboratory.",
+    "ctaTitle": "Book an assessment",
+    "ctaLead": "Hair analysis includes trichoscopy and a Prakriti assessment. Prakriti analysis on its own is a good start for skin concerns and general guidance.",
+    "bookHair": "Book hair analysis",
+    "bookPrakriti": "Book Prakriti analysis"
+  },
+  "gallery": {
+    "meta": {
+      "title": "Clinic Gallery",
+      "description": "Photos of KeshDerma Clinic in {city}: our clinic, therapy rooms and events."
+    },
+    "eyebrow": "Gallery",
+    "title": "Inside KeshDerma",
+    "lead": "A look at our clinic, therapy rooms and events.",
+    "all": "All",
+    "albums": {
+      "clinic": "Clinic",
+      "events": "Events",
+      "general": "More",
+      "blog": "Blog"
+    },
+    "filterLabel": "Filter photos by album",
+    "emptyTitle": "Photos coming soon",
+    "emptyText": "We are preparing photos of the clinic and therapy rooms. Until then, you are welcome to visit during clinic hours.",
+    "open": "Open photo {n} of {total}",
+    "close": "Close photo",
+    "prev": "Previous photo",
+    "next": "Next photo",
+    "counter": "{n} of {total}",
+    "dialogLabel": "Photo viewer",
+    "patientNote": "Patient photos are never shown here. Before and after results appear only on the results page, with written consent."
+  },
+  "contact": {
+    "meta": {
+      "title": "Contact & Visit KeshDerma Clinic, {city}",
+      "description": "Call, WhatsApp, email or visit KeshDerma Clinic in {city}. Clinic hours, address, directions and a quick call-back form."
+    },
+    "eyebrow": "Contact",
+    "title": "Contact & visit",
+    "lead": "Call, message or visit, whichever is easiest for you. For appointments, booking online is quickest.",
+    "callTitle": "Call us",
+    "callText": "Speak to the front desk during clinic hours.",
+    "whatsappTitle": "WhatsApp",
+    "whatsappText": "Message us any time; we reply during clinic hours.",
+    "emailTitle": "Email",
+    "emailText": "For reports, documents and general questions.",
+    "visitTitle": "Visit",
+    "hoursNote": "Appointments are recommended; walk-ins are seen as time allows.",
+    "mapTitle": "Find us",
+    "formTitle": "Send us a message",
+    "formLead": "Tell us what you need and the best time to call. We usually reply the same working day."
+  },
+  "legal": {
+    "effective": "7 November 2026",
+    "contactTitle": "Questions?",
+    "contactText": "Write to {email} or call {phone}."
+  },
+  "privacy": {
+    "meta": {
+      "title": "Privacy Policy",
+      "description": "How KeshDerma Clinic collects, uses, shares and protects your personal data, and your rights under India's Digital Personal Data Protection Act, 2023."
+    },
+    "title": "Privacy policy",
+    "lead": "This policy explains what personal data we collect through this website, our booking system and the clinic, why we collect it, who we share it with and the rights you have.",
+    "sections": [
+      {
+        "title": "Who we are",
+        "body": [
+          "{clinic} (\"we\", \"us\") runs this website and the clinic at {address}. Under the Digital Personal Data Protection Act, 2023 (DPDP Act), we are the Data Fiduciary for personal data collected through this website, our booking system and at the clinic."
+        ],
+        "items": []
+      },
+      {
+        "title": "What we collect",
+        "body": [
+          "We collect only what we need to look after you:"
+        ],
+        "items": [
+          "Contact details: your name, mobile number and email address when you book, request a call back or send a message.",
+          "Health information you choose to share: your concern, symptoms, history, photos and reports, given during booking or consultation.",
+          "Appointment and payment details: services booked, dates, amounts and payment status. Card, UPI and bank details are handled by Razorpay; we do not store them.",
+          "Feedback and testimonials you submit, and your consent choices.",
+          "Technical data: basic logs such as IP address and browser type, used for security and to prevent misuse, and analytics data if analytics is enabled."
+        ]
+      },
+      {
+        "title": "Why we use it",
+        "body": [
+          "We process personal data with your consent, or where it is needed to provide a service you asked for or to meet a legal obligation. We do not sell your data or use it for advertising profiles."
+        ],
+        "items": [
+          "To book, confirm, remind you of and manage appointments.",
+          "To provide consultation and treatment, and to maintain your medical record.",
+          "To process payments, issue receipts and invoices, and handle refunds.",
+          "To reply to enquiries and call-back requests.",
+          "To send service messages on WhatsApp or email, such as confirmations, reminders and receipts.",
+          "To meet legal, tax and medical record-keeping requirements, and to keep the website secure."
+        ]
+      },
+      {
+        "title": "Who we share it with",
+        "body": [
+          "We share data only with service providers (Data Processors) who help us run the clinic, and only as much as they need:",
+          "We may also disclose data when the law requires it. Some providers may process data outside India, with appropriate safeguards."
+        ],
+        "items": [
+          "Supabase: secure database, file storage and staff sign-in.",
+          "Razorpay: online payments and refunds.",
+          "WhatsApp (Meta Platforms): appointment confirmations, reminders and replies.",
+          "Resend: transactional emails such as confirmations and receipts.",
+          "Google: the map on our contact page, reviews, calendar scheduling and, only if enabled, website analytics."
+        ]
+      },
+      {
+        "title": "Photos, testimonials and before/after images",
+        "body": [
+          "We publish a testimonial or a before/after photo only with your written consent, and you can withdraw that consent at any time. When you do, we remove the content from the website."
+        ],
+        "items": []
+      },
+      {
+        "title": "How long we keep it",
+        "body": [
+          "We keep personal data only as long as needed for the purpose it was collected for, or as the law requires:"
+        ],
+        "items": [
+          "Medical records: for the period required by medical record-keeping rules, normally at least three years from your last visit.",
+          "Payment and invoice records: for the period required by tax and accounting laws.",
+          "Enquiries that do not lead to an appointment: deleted when no longer needed, normally within 12 months.",
+          "Security logs: for a short period, then deleted."
+        ]
+      },
+      {
+        "title": "Your rights",
+        "body": [
+          "Under the DPDP Act you can:"
+        ],
+        "items": [
+          "Ask for a summary of the personal data we hold about you and how it is used.",
+          "Ask us to correct, complete or update your data.",
+          "Ask us to erase data that is no longer needed, subject to legal retention requirements.",
+          "Withdraw your consent at any time. This does not affect processing already carried out.",
+          "Nominate another person to exercise your rights in the event of your death or incapacity.",
+          "Raise a grievance with us and, if it is not resolved, with the Data Protection Board of India."
+        ]
+      },
+      {
+        "title": "Security",
+        "body": [
+          "We protect your data with encryption in transit, role-based access for staff, two-factor sign-in for administrators and audit logs of sensitive changes. No system is completely secure; if a breach affects you, we will inform you and the authorities as the law requires."
+        ],
+        "items": []
+      },
+      {
+        "title": "Children",
+        "body": [
+          "If you are under 18, a parent or guardian must book and give consent on your behalf."
+        ],
+        "items": []
+      },
+      {
+        "title": "Cookies",
+        "body": [
+          "We use only essential cookies, for example to remember your language and to keep staff signed in. If analytics is enabled, it is set up to collect as little personal data as possible."
+        ],
+        "items": []
+      },
+      {
+        "title": "Grievance officer and contact",
+        "body": [
+          "For questions, requests or complaints about your personal data, contact our Grievance Officer at {email} or {phone}, or write to {address}. We will acknowledge your request promptly and respond within the time required by law."
+        ],
+        "items": []
+      },
+      {
+        "title": "Changes to this policy",
+        "body": [
+          "We may update this policy from time to time. The date at the top shows when it was last changed."
+        ],
+        "items": []
+      }
+    ]
+  },
+  "terms": {
+    "meta": {
+      "title": "Terms of Use",
+      "description": "Terms for using the KeshDerma Clinic website, booking appointments, video consultations and payments."
+    },
+    "title": "Terms of use",
+    "lead": "These terms apply when you use this website or book an appointment with {clinic}. Please read them with our privacy policy and medical disclaimer.",
+    "sections": [
+      {
+        "title": "Medical information",
+        "body": [
+          "Content on this website is for general information. It is not a substitute for a consultation, and it should not be used to diagnose or treat yourself. See our medical disclaimer."
+        ],
+        "items": []
+      },
+      {
+        "title": "Appointments",
+        "body": [],
+        "items": [
+          "A booking is confirmed when you receive a confirmation on WhatsApp or email.",
+          "When you pay online, your slot is held for {holdMinutes} minutes while the payment completes.",
+          "You can reschedule up to {rescheduleCutoffHours} hours and cancel up to {cancelCutoffHours} hours before your slot, using the link in your confirmation.",
+          "Please arrive 10 minutes early. A late arrival may shorten your consultation or need a new slot."
+        ]
+      },
+      {
+        "title": "Video consultations",
+        "body": [
+          "Video consultations need a stable internet connection and a quiet, private place. The doctor may advise an in-clinic visit if an examination is needed. Consultations follow India's Telemedicine Practice Guidelines."
+        ],
+        "items": []
+      },
+      {
+        "title": "Fees and payments",
+        "body": [
+          "Consultation fees are shown before you book. Online payments are processed securely by Razorpay. Medicines and therapies are charged separately and explained before they begin. Cancellations and refunds follow our cancellation and refund policy."
+        ],
+        "items": []
+      },
+      {
+        "title": "Your responsibilities",
+        "body": [],
+        "items": [
+          "Give accurate and complete information about your health, allergies and current medicines.",
+          "Follow the advice given, and tell us promptly about any unexpected reaction.",
+          "Do not misuse the website, try to access other people's information or submit false details."
+        ]
+      },
+      {
+        "title": "Intellectual property",
+        "body": [
+          "The content, logo and design of this website belong to {clinic}. You are welcome to share links, but please do not copy content without permission."
+        ],
+        "items": []
+      },
+      {
+        "title": "Limitation of liability",
+        "body": [
+          "We take care to keep information accurate and up to date, but the website is provided \"as is\". To the extent permitted by law, we are not liable for indirect loss arising from the use of this website."
+        ],
+        "items": []
+      },
+      {
+        "title": "Governing law",
+        "body": [
+          "These terms are governed by the laws of India. Courts at {city}, {state} have jurisdiction."
+        ],
+        "items": []
+      }
+    ]
+  },
+  "refunds": {
+    "meta": {
+      "title": "Cancellation & Refund Policy",
+      "description": "How to cancel or reschedule an appointment at KeshDerma Clinic, and when consultation fees are refunded."
+    },
+    "title": "Cancellation & refund policy",
+    "lead": "Plans change. Here is how cancellation, rescheduling and refunds work for consultations booked with {clinic}.",
+    "sections": [
+      {
+        "title": "At a glance",
+        "body": [],
+        "items": [
+          "Cancel {fullRefundBeforeHours} hours or more before your appointment: full refund of the consultation fee.",
+          "Cancel later than that, but at least {cancelCutoffHours} hours before: {lateCancelRefundPercent}% refund.",
+          "Within {cancelCutoffHours} hours of the appointment, or a missed appointment: no refund.",
+          "If the clinic cancels or moves your appointment: a full refund, or a new slot of your choice."
+        ]
+      },
+      {
+        "title": "How to cancel or reschedule",
+        "body": [
+          "Use the manage link in your confirmation message, or call or WhatsApp us. You can reschedule free of charge up to {rescheduleCutoffHours} hours before your slot."
+        ],
+        "items": []
+      },
+      {
+        "title": "When the refund reaches you",
+        "body": [
+          "Refunds go back to the original payment method through Razorpay. They are usually processed within 5–7 working days, depending on your bank."
+        ],
+        "items": []
+      },
+      {
+        "title": "Pay-at-clinic appointments",
+        "body": [
+          "Nothing is charged in advance, so there is nothing to refund. If you cannot come, please cancel so the slot can be offered to another patient."
+        ],
+        "items": []
+      },
+      {
+        "title": "Failed or duplicate payments",
+        "body": [
+          "If money was deducted but your booking was not confirmed, or you were charged twice, contact us and the extra amount will be refunded in full."
+        ],
+        "items": []
+      },
+      {
+        "title": "Medicines and therapies",
+        "body": [
+          "Dispensed medicines cannot be returned, for safety reasons. Refunds for therapy sessions or packages are handled at the clinic as explained when you buy them."
+        ],
+        "items": []
+      }
+    ]
+  },
+  "disclaimer": {
+    "meta": {
+      "title": "Medical Disclaimer",
+      "description": "Important information about the health content on the KeshDerma Clinic website, results, testimonials and emergencies."
+    },
+    "title": "Medical disclaimer",
+    "lead": "Please read this before acting on any information on this website.",
+    "sections": [
+      {
+        "title": "General information only",
+        "body": [
+          "Information on this website, including articles, condition pages and videos, is for general awareness. It is not medical advice and does not replace a consultation with a qualified doctor."
+        ],
+        "items": []
+      },
+      {
+        "title": "No promise of results",
+        "body": [
+          "Ayurvedic treatment is personal. Results depend on the condition, how long you have had it, your overall health and how the plan is followed, and they vary from person to person. We do not promise a cure or any specific result."
+        ],
+        "items": []
+      },
+      {
+        "title": "Testimonials and before/after photos",
+        "body": [
+          "These are individual experiences shared with written consent. They are not a guarantee that you will have the same outcome. Sample content shown while the website is being set up is clearly marked as such."
+        ],
+        "items": []
+      },
+      {
+        "title": "Do not stop prescribed medicines",
+        "body": [
+          "Do not stop or change medicines prescribed by another doctor without speaking to them first. Bring your prescriptions to your consultation."
+        ],
+        "items": []
+      },
+      {
+        "title": "Do not self-medicate",
+        "body": [
+          "Do not start herbs, oils or remedies mentioned on this website without a consultation. Natural products can also cause allergies or interact with other medicines."
+        ],
+        "items": []
+      },
+      {
+        "title": "Pregnancy, children and long-term conditions",
+        "body": [
+          "Tell the doctor if you are pregnant, breastfeeding or planning a pregnancy, if the patient is a child, or if you have a long-term condition, so that the plan can be adjusted safely."
+        ],
+        "items": []
+      },
+      {
+        "title": "Emergencies",
+        "body": [
+          "This website and our WhatsApp line are not for emergencies. In a medical emergency, call 112 or go to the nearest hospital."
+        ],
+        "items": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,235 @@
+/*
+ * Scan src/ only. Docs, seeds and test output can contain class-like text (such as escaped
+ * class names in Playwright failure snapshots) that breaks the CSS build.
+ */
+@import "tailwindcss" source("../");
+
+/*
+ * KeshDerma design tokens.
+ * Derived from the logo: deep forest green ("Kesh", hair care) and antique gold ("Derma", skin care)
+ * on ivory, with an editorial layout (thin serif numerals, pill badges, em-dash lists).
+ * Gold-500 and lighter are for display text and decoration only; gold-700 is the AA-safe text gold.
+ */
+@theme {
+  --color-green-950: #062a12;
+  --color-green-900: #0b3d1b;
+  --color-green-800: #14502a;
+  --color-green-700: #1e6232;
+  --color-green-600: #2e7838;
+  --color-green-500: #4c8a2f;
+  --color-green-200: #c6dbbf;
+  --color-green-100: #dde9d8;
+  --color-green-50: #eff5ec;
+
+  --color-gold-800: #7a5208;
+  --color-gold-700: #8e6210;
+  --color-gold-600: #a87818;
+  --color-gold-500: #c09024;
+  --color-gold-400: #d6ae4e;
+  --color-gold-200: #eedcaa;
+  --color-gold-100: #f6ebd0;
+  --color-gold-50: #fbf5e6;
+
+  --color-ivory: #fbf8f1;
+  --color-cream: #f4f0e6;
+  --color-paper: #ffffff;
+  --color-line: #e6e0d2;
+  --color-line-strong: #d4ccb8;
+  --color-ink: #151815;
+  --color-muted: #5b5f58;
+  --color-subtle: #8a8d86;
+  --color-danger: #b3261e;
+  --color-danger-50: #fbeeed;
+  --color-success: #1e6232;
+  --color-warning: #8e6210;
+
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-deva-display: var(--font-tiro), var(--font-cormorant), Georgia, serif;
+  --font-deva-sans: var(--font-mukta), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-pill: 999px;
+  --radius-card: 1.25rem;
+
+  --shadow-soft: 0 1px 2px rgb(21 24 21 / 0.04), 0 8px 24px -12px rgb(21 24 21 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(21 24 21 / 0.05), 0 18px 40px -18px rgb(11 61 27 / 0.28);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    background: var(--color-ivory);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[lang="hi"] body {
+    font-family: var(--font-deva-sans);
+    line-height: 1.75;
+  }
+
+  h1, h2, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  html[lang="hi"] h1,
+  html[lang="hi"] h2,
+  html[lang="hi"] .font-display {
+    font-family: var(--font-deva-display);
+    letter-spacing: 0;
+    line-height: 1.35;
+  }
+
+  ::selection {
+    background: var(--color-gold-200);
+    color: var(--color-green-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold-600);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer components {
+  .kd-container {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .kd-container { padding-inline: 2rem; }
+  }
+
+  .kd-eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+  html[lang="hi"] .kd-eyebrow {
+    font-family: var(--font-deva-sans);
+    letter-spacing: 0.04em;
+    font-size: 0.85rem;
+  }
+
+  .kd-numeral {
+    font-family: var(--font-display);
+    font-weight: 300;
+    font-variant-numeric: lining-nums;
+    line-height: 1;
+  }
+
+  /* Long-form article and condition page typography */
+  .kd-prose {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+    color: var(--color-ink);
+  }
+  .kd-prose > * + * { margin-top: 1.15em; }
+  .kd-prose h2 {
+    font-size: 1.85rem;
+    line-height: 1.2;
+    font-weight: 500;
+    margin-top: 2.2em;
+    color: var(--color-green-900);
+  }
+  .kd-prose h3 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-top: 1.8em;
+    color: var(--color-green-900);
+  }
+  .kd-prose a {
+    color: var(--color-green-700);
+    text-decoration: underline;
+    text-decoration-color: var(--color-gold-400);
+    text-underline-offset: 3px;
+  }
+  .kd-prose ul { list-style: none; padding-left: 0; }
+  .kd-prose ul > li { position: relative; padding-left: 1.75rem; }
+  .kd-prose ul > li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.85em;
+    width: 1rem;
+    height: 1.5px;
+    background: var(--color-green-900);
+  }
+  .kd-prose ol { list-style: decimal; padding-left: 1.4rem; }
+  .kd-prose ol > li::marker { color: var(--color-gold-700); font-weight: 600; }
+  .kd-prose blockquote {
+    border-left: 2px solid var(--color-gold-500);
+    padding: 0.25rem 0 0.25rem 1.25rem;
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-style: italic;
+    color: var(--color-green-900);
+  }
+  .kd-prose img { border-radius: 1rem; width: 100%; height: auto; }
+  .kd-prose figure figcaption { font-size: 0.85rem; color: var(--color-muted); margin-top: 0.5rem; }
+  .kd-prose strong { font-weight: 650; color: var(--color-green-950); }
+  .kd-prose hr { border: 0; border-top: 1px solid var(--color-line); margin: 2.5rem 0; }
+  .kd-prose .kd-callout {
+    background: var(--color-gold-50);
+    border: 1px solid var(--color-gold-200);
+    border-radius: 1rem;
+    padding: 1rem 1.25rem;
+  }
+
+  /* Horizontal scroller used by category chips and date strips */
+  .kd-scroll-x {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .kd-scroll-x::-webkit-scrollbar { display: none; }
+  .kd-scroll-x > * { scroll-snap-align: start; flex-shrink: 0; }
+}
+
+/* Admin panel uses the sans face for headings for density; the wordmark keeps the serif. */
+.kd-admin h1,
+.kd-admin h2,
+.kd-admin h3 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.kd-admin .font-display {
+  font-family: var(--font-display);
+}
+
+/*
+ * Devanagari falls apart when letter-spaced. Wide tracking is for Latin labels only, so it is
+ * switched off for Hindi text. Unlayered, so it wins over the utilities layer. Brand text carries
+ * lang="en" and keeps its spacing.
+ */
+:lang(hi):is(.tracking-wide, .tracking-wider, .tracking-widest, [class*="tracking-[0."]) {
+  letter-spacing: normal;
+}

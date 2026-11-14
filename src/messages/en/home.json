@@ -1,0 +1,105 @@
+{
+  "meta": {
+    "title": "KeshDerma Clinic – Ayurvedic Hair & Skin Clinic in {city}",
+    "description": "Doctor-led Ayurvedic care for hair fall, scalp concerns, acne, pigmentation and long-term skin conditions in {city}. Prakriti-based plans, hair and skin tests, in-clinic and video consultations."
+  },
+  "hero": {
+    "badge": "Ayurvedic hair & skin clinic",
+    "titleLead": "Healthy hair, calm skin,",
+    "titleAccent": "rooted in Ayurveda",
+    "lead": "Doctor-led consultations that begin with your Prakriti and a careful scalp and skin assessment, followed by a personal plan you can follow at home and that we review at every visit.",
+    "book": "Book a consultation",
+    "whatsapp": "Ask on WhatsApp",
+    "years": "{count}+ years of practice",
+    "patients": "{count}+ patients cared for",
+    "doctorLed": "Qualified Ayurvedic doctor",
+    "ringText": "KESH · HAIR CARE · DERMA · SKIN CARE · AYURVEDA · PRAKRITI · ",
+    "keshCard": "Hair & scalp",
+    "dermaCard": "Skin care",
+    "doshas": "Vata · Pitta · Kapha"
+  },
+  "pillars": {
+    "eyebrow": "Two specialities, one approach",
+    "title": "Care for your hair and your skin",
+    "lead": "Hair and skin often reflect the same imbalance. We look at both, and work on the cause rather than only the symptom.",
+    "kesh": {
+      "badge": "Kesh · केश",
+      "title": "Hair & scalp care",
+      "description": "For hair fall, thinning, dandruff, an itchy or oily scalp and early greying, assessed with a magnified scalp examination and your Prakriti.",
+      "points": ["Scalp and hair-root analysis", "Herbal oils, lepas and Shiro therapies", "Diet, sleep and stress guidance"],
+      "cta": "Explore hair care"
+    },
+    "derma": {
+      "badge": "Derma · त्वचा",
+      "title": "Skin care",
+      "description": "For acne, pigmentation, eczema, psoriasis and sensitive skin, with gentle, personal Ayurvedic plans.",
+      "points": ["Skin type and sensitivity assessment", "Internal medicines and external lepas", "Routines that suit your skin and the season"],
+      "cta": "Explore skin care"
+    }
+  },
+  "conditions": {
+    "eyebrow": "Conditions we treat",
+    "title": "What brings you to us?",
+    "lead": "Choose a concern to see how we assess and treat it.",
+    "hair": "Hair & scalp",
+    "skin": "Skin",
+    "seeAll": "See all conditions",
+    "fallbackHair": ["Hair fall", "Thinning hair", "Dandruff", "Alopecia areata", "Premature greying", "Itchy or oily scalp"],
+    "fallbackSkin": ["Acne", "Pigmentation & melasma", "Eczema", "Psoriasis", "Dark circles", "Sensitive skin"],
+    "fallbackNote": "Detailed condition guides are on their way. Ask us about any concern on WhatsApp or at your consultation."
+  },
+  "services": {
+    "eyebrow": "Consultations",
+    "title": "Ways to consult the doctor",
+    "lead": "Visit the clinic or consult by video. Fees are shown upfront, and you can pay online or at the clinic where offered."
+  },
+  "doctor": {
+    "eyebrow": "Meet your doctor",
+    "meet": "Meet the doctor",
+    "book": "Book with the doctor",
+    "languages": "Consults in"
+  },
+  "results": {
+    "eyebrow": "Results & stories"
+  },
+  "faq": {
+    "eyebrow": "Questions",
+    "title": "Frequently asked questions",
+    "items": [
+      {
+        "q": "Is Ayurvedic treatment safe for hair and skin?",
+        "a": "Medicines and therapies are prescribed only after a consultation, taking into account your health, other medicines, pregnancy and allergies. Share your full history so the doctor can choose what suits you, and take treatment only under medical guidance."
+      },
+      {
+        "q": "How soon will I see a change?",
+        "a": "It depends on the condition, how long you have had it and how closely the plan is followed. Most hair and skin plans are reviewed every 4 to 6 weeks. The doctor will explain what to expect in your case; results vary from person to person."
+      },
+      {
+        "q": "Do I need blood tests before treatment?",
+        "a": "Not always. The doctor examines your scalp or skin first and advises tests such as thyroid, iron or vitamin levels only when they help find the cause."
+      },
+      {
+        "q": "Can I consult by video?",
+        "a": "Yes. Video consultations suit follow-ups, and first visits where an in-person scalp examination is not essential. The video link is sent to you on WhatsApp before your slot."
+      },
+      {
+        "q": "Can I continue my current medicines?",
+        "a": "Do not stop any prescribed medicine on your own. Bring your prescriptions with you; the doctor will plan Ayurvedic care alongside them."
+      },
+      {
+        "q": "How do I pay?",
+        "a": "Depending on the consultation, you can pay online when booking (UPI, cards or net banking through Razorpay) or at the clinic. You receive a receipt for every payment."
+      },
+      {
+        "q": "Is my information kept private?",
+        "a": "Yes. Your history, photos and reports are seen only by the clinical team. We never share or publish them without your written consent."
+      }
+    ]
+  },
+  "visit": {
+    "eyebrow": "Visit the clinic",
+    "title": "We would be glad to see you",
+    "lead": "Book a slot to avoid waiting, or walk in during clinic hours. Would you rather talk first? Leave your number and we will call you back.",
+    "addressLabel": "Clinic address"
+  }
+}

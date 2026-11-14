@@ -1,0 +1,74 @@
+import 'server-only'
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import type { Locale } from '@/i18n/config'
+import { format } from '@/i18n/translate'
+import { dictionaryFor } from '@/i18n/dictionaries'
+import { getClinic, getSiteSettings } from '@/lib/settings'
+import { getContentPage, contentPath, type PageType } from '@/lib/data/content'
+import { getDoctorById } from '@/lib/data/clinic'
+import { tx } from '@/lib/i18n-text'
+import { formatDate } from '@/lib/format'
+import { waLink } from '@/lib/phone'
+import { localizedUrl, pageMetadata, withCity } from '@/lib/seo/metadata'
+import { normalizeBody } from './schema'
+
+/**
+ * Everything a condition / treatment template needs, read from cached functions only
+ * (content page, clinic settings, doctors), so the route stays fully prerenderable.
+ */
+export async function loadContentPage(type: PageType, slug: string, locale: Locale) {
+  const [res, clinic, site] = await Promise.all([getContentPage(type, slug, locale), getClinic(), getSiteSettings()])
+  if (!res) return null
+  const { page, fallback, available } = res
+  const city = clinic.address.city
+  // A Hindi URL showing English copy uses English labels too, so the content area reads in one language.
+  const contentLocale: Locale = fallback ? 'en' : locale
+  const t = dictionaryFor(contentLocale)
+  const path = contentPath(type, slug)
+  const title = page.title
+  const heading = withCity(page.headline || page.title, city)
+  const reviewer = !page.needs_review && page.reviewed_at ? await getDoctorById(page.reviewed_by) : null
+  const reviewed = reviewer && page.reviewed_at
+    ? format(t.content.trust.reviewedBy, { name: tx(reviewer.name, contentLocale), date: formatDate(page.reviewed_at, 'dateLong', contentLocale) })
+    : null
+  const waText = `${tx(site.whatsappMessage, locale)}\n${format(t.content.hero.waTopic, { title })}`
+  return {
+    page,
+    body: normalizeBody(page.body),
+    fallback,
+    available,
+    contentLocale,
+    t,
+    city,
+    path,
+    title,
+    heading,
+    summary: page.summary ? withCity(page.summary, city) : '',
+    canonicalUrl: localizedUrl(fallback ? 'en' : locale, path),
+    whatsappHref: waLink(clinic.whatsapp, waText),
+    reviewed,
+  }
+}
+
+export type LoadedContentPage = NonNullable<Awaited<ReturnType<typeof loadContentPage>>>
+
+/** City-targeted metadata with hreflang for the languages that exist and an /en canonical on fallback. */
+export async function contentPageMetadata(type: PageType, slug: string, locale: Locale): Promise<Metadata> {
+  const [res, clinic] = await Promise.all([getContentPage(type, slug, locale), getClinic()])
+  // Thrown here (before streaming starts) so an unknown slug gets a real 404 status.
+  if (!res) notFound()
+  const { page, fallback, available } = res
+  const city = clinic.address.city
+  return pageMetadata({
+    locale,
+    path: contentPath(type, slug),
+    title: withCity(page.seo_title || page.headline || page.title, city),
+    description: withCity(page.seo_description || page.summary || '', city),
+    available,
+    canonicalLocale: fallback ? 'en' : undefined,
+    image: page.hero_image,
+    type: 'article',
+    modifiedTime: page.updated_at,
+  })
+}

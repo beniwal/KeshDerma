@@ -1,0 +1,60 @@
+import type { Metadata } from 'next'
+import { requireRole } from '@/lib/auth/staff'
+import { sessionDb } from '@/lib/supabase/clients'
+import { Card, DetailList, PageHeader, StatusChip } from '@/components/admin/ui'
+import { DeskPaymentForm } from '@/components/payments/admin/DeskPaymentForm'
+import { formatDate, formatINR, formatPhone } from '@/lib/format'
+import { tx } from '@/lib/i18n-text'
+import { paiseToDecimal } from '@/lib/payments/math'
+import { recordDeskPaymentAction } from '../actions'
+import { one } from '../_components/shared'
+
+export const metadata: Metadata = { title: 'Record desk payment' }
+export const instant = false
+
+/** "Record payment at desk" for pay-at-clinic bookings. Link here with ?ref=<booking ref>. */
+export default async function DeskPaymentPage({ searchParams }: PageProps<'/admin/payments/desk'>) {
+  await requireRole('paymentsEdit')
+  const sp = await searchParams
+  const ref = one(sp.ref).trim().toUpperCase()
+  const db = await sessionDb()
+  const { data: appt } = /^[A-Z0-9]{8}$/.test(ref)
+    ? await db
+        .from('appointments')
+        .select('ref, status, start_at, fee_paise, payment_mode, services(name), patients(name, phone)')
+        .eq('ref', ref)
+        .maybeSingle()
+    : { data: null }
+  const patient = appt?.patients as unknown as { name: string; phone: string } | null
+  return (
+    <>
+      <PageHeader
+        back={{ href: '/admin/payments', label: 'Payments' }}
+        title="Record desk payment"
+        description="For pay-at-clinic bookings paid at reception. The payment is marked paid, an invoice is issued and the receipt is sent on WhatsApp."
+      />
+      <div className="grid max-w-4xl gap-5">
+        {appt && (
+          <Card title={`Booking ${appt.ref}`}>
+            <DetailList
+              items={[
+                ['Patient', patient ? `${patient.name} · ${formatPhone(patient.phone)}` : '—'],
+                ['Service', appt.services ? tx(appt.services.name, 'en') : '—'],
+                ['When', formatDate(appt.start_at, 'dateTime')],
+                ['Status', <StatusChip key="s" status={appt.status} />],
+                ['Fee', formatINR(appt.fee_paise)],
+                ['Payment mode', appt.payment_mode === 'at_clinic' ? 'Pay at clinic' : 'Online'],
+              ]}
+            />
+          </Card>
+        )}
+        <Card>
+          <DeskPaymentForm
+            action={recordDeskPaymentAction}
+            defaults={{ ref: appt?.ref ?? ref, amount: appt?.fee_paise ? paiseToDecimal(appt.fee_paise).replace(/\.00$/, '') : '' }}
+          />
+        </Card>
+      </div>
+    </>
+  )
+}

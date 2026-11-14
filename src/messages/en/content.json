@@ -1,0 +1,166 @@
+{
+  "home": "Home",
+  "breadcrumb": "Breadcrumb",
+  "brand": {
+    "kesh": "Kesh · Hair",
+    "derma": "Derma · Skin",
+    "both": "Hair & skin"
+  },
+  "kind": {
+    "condition": "Condition",
+    "treatment": "Therapy",
+    "service": "Service"
+  },
+  "conditions": {
+    "crumb": "Conditions",
+    "metaTitle": "Hair & Skin Conditions We Treat in {city}",
+    "metaDescription": "Doctor-led Ayurvedic care in {city} for hair fall, alopecia areata, dandruff, premature greying, acne, pigmentation, eczema and psoriasis. Understand your condition and how we can help.",
+    "eyebrow": "Conditions we care for",
+    "title": "Hair and skin conditions",
+    "lead": "Each condition has its own causes, look-alikes and plan. Read about yours, then let the doctor confirm the diagnosis and build a plan around your Prakriti.",
+    "keshTitle": "Hair and scalp",
+    "keshLead": "Shedding, patches, flakes and early greying, assessed at the root.",
+    "dermaTitle": "Skin",
+    "dermaLead": "Breakouts, pigmentation and inflammatory skin conditions, cared for from the inside and out.",
+    "bothTitle": "Hair and skin",
+    "bothLead": "Concerns that involve both the scalp and the skin.",
+    "count": "{count} condition|{count} conditions",
+    "empty": "Condition guides are being prepared. Please call or WhatsApp us to discuss your concern.",
+    "notSureEyebrow": "Not sure what you have?",
+    "notSureTitle": "Many hair and skin problems look alike",
+    "notSureBody": "Dandruff can be mistaken for psoriasis, and rosacea for acne. A consultation with the doctor, in the clinic or by video, is the surest way to know what you are dealing with.",
+    "notSurePoints": [
+      "A detailed history and examination",
+      "Trichoscopy or tests only when they are needed",
+      "A clear explanation of what is realistic"
+    ]
+  },
+  "treatments": {
+    "crumb": "Treatments",
+    "metaTitle": "Ayurvedic Hair & Skin Therapies in {city}",
+    "metaDescription": "Shirodhara, Nasya, scalp therapies, Mukha Lepa, Virechana and leech therapy in {city}, given after a doctor's assessment. What each therapy involves and who it suits.",
+    "eyebrow": "Therapies",
+    "title": "Ayurvedic therapies for hair and skin",
+    "lead": "Classical therapies, given in the clinic by trained therapists under the doctor's supervision. They are chosen after your consultation and are always part of a wider plan.",
+    "keshTitle": "For the hair and scalp",
+    "keshLead": "Head and scalp therapies that support the hair roots, the scalp and a calm mind.",
+    "dermaTitle": "For the skin",
+    "dermaLead": "Local and whole-body therapies used in plans for acne, pigmentation and chronic skin conditions.",
+    "bothTitle": "For hair and skin",
+    "bothLead": "Therapies used in plans for both hair and skin.",
+    "count": "{count} therapy|{count} therapies",
+    "empty": "Therapy guides are being prepared. Please call or WhatsApp us to ask about a therapy.",
+    "howEyebrow": "How therapies fit in",
+    "howTitle": "Chosen for you, never off a menu",
+    "how": [
+      {
+        "title": "After a consultation",
+        "text": "The doctor decides whether a therapy suits you, and which oils, herbs and how many sessions."
+      },
+      {
+        "title": "Safety checks first",
+        "text": "We check blood pressure, medicines, pregnancy and other conditions that may rule a therapy out."
+      },
+      {
+        "title": "Part of a wider plan",
+        "text": "Therapies work alongside internal medicines, diet and routine. On their own they are rarely enough."
+      }
+    ]
+  },
+  "card": {
+    "readMore": "Read more",
+    "englishOnly": "English"
+  },
+  "hero": {
+    "glance": "At a glance",
+    "ayurvedicName": "In Ayurveda",
+    "alsoKnownAs": "Also known as",
+    "careLine": "Care line",
+    "consult": "Consultation",
+    "duration": "Typical course",
+    "onThisPage": "On this page",
+    "book": "Book a consultation",
+    "whatsapp": "Ask on WhatsApp",
+    "waTopic": "I would like to know about: {title}",
+    "consultModes": "In the clinic or by video"
+  },
+  "nav": {
+    "overview": "Overview",
+    "signs": "Signs & causes",
+    "ayurveda": "Ayurvedic view",
+    "compare": "Look-alikes",
+    "approach": "Our approach",
+    "therapies": "Therapies",
+    "lifestyle": "Lifestyle",
+    "faqs": "FAQs",
+    "about": "About",
+    "procedure": "Procedure",
+    "suitability": "Who it suits",
+    "aftercare": "Aftercare",
+    "conditions": "Used for"
+  },
+  "condition": {
+    "eyebrow": "{brand} condition",
+    "overviewEyebrow": "Overview",
+    "overviewTitle": "Understanding the condition",
+    "signsEyebrow": "Signs and causes",
+    "signsTitle": "What it looks like, and why it happens",
+    "symptoms": "Common signs",
+    "causes": "Common causes and triggers",
+    "redFlagsTitle": "When to see a doctor promptly",
+    "redFlagsLead": "Please seek medical advice without delay if you notice any of these.",
+    "ayurvedaEyebrow": "The Ayurvedic view",
+    "ayurvedaTitle": "How Ayurveda understands it",
+    "compareEyebrow": "Look-alike conditions",
+    "thisPage": "This page",
+    "compareNote": "Only an examination can confirm the diagnosis.",
+    "approachEyebrow": "Our approach",
+    "approachTitle": "How we care for it",
+    "approachLead": "Your plan is made for you after the consultation. A typical path looks like this.",
+    "therapiesEyebrow": "Therapies",
+    "therapiesTitle": "Therapies that may be part of your plan",
+    "therapiesLead": "The doctor decides which therapies suit you, if any, after examining you.",
+    "relatedConditions": "Related conditions",
+    "lifestyleTitle": "Diet and lifestyle tips",
+    "lifestyleLead": "Small daily habits that support your treatment.",
+    "durationTitle": "How long does it take?"
+  },
+  "treatment": {
+    "eyebrow": "{brand} therapy",
+    "aboutEyebrow": "What it is",
+    "aboutTitle": "About the therapy",
+    "classical": "In the classical texts",
+    "procedureEyebrow": "The procedure",
+    "procedureTitle": "What happens in a session",
+    "suitabilityEyebrow": "Is it right for you?",
+    "suitabilityTitle": "Who it suits",
+    "suitabilityLead": "Suitability is always confirmed by the doctor after a health check.",
+    "suitableFor": "May be suitable for",
+    "notSuitableFor": "Not suitable, or check with the doctor first",
+    "safetyTitle": "Tell us straight away",
+    "aftercareTitle": "Preparation and aftercare",
+    "aftercareLead": "Simple steps before and after each session.",
+    "durationTitle": "Sessions and duration",
+    "conditionsEyebrow": "Used for",
+    "conditionsTitle": "Conditions this therapy may help with",
+    "conditionsLead": "Always as part of a plan, and only when the doctor finds it suitable."
+  },
+  "faq": {
+    "eyebrow": "Questions",
+    "title": "Frequently asked questions",
+    "more": "Have a question that is not answered here?",
+    "ask": "Ask us on WhatsApp"
+  },
+  "cta": {
+    "eyebrow": "Talk to the doctor",
+    "title": "Take the first step with a consultation",
+    "lead": "Book a visit to the clinic or a video consultation. If you are unsure, send us a message and we will help you choose.",
+    "book": "Book a consultation",
+    "whatsapp": "Chat on WhatsApp"
+  },
+  "trust": {
+    "resultsVary": "Results vary from person to person.",
+    "reviewedBy": "Medically reviewed by {name} on {date}",
+    "noGuarantee": "We do not promise cures or guaranteed results. Your doctor will explain what is realistic for you."
+  }
+}

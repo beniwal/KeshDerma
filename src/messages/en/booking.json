@@ -1,0 +1,300 @@
+{
+  "meta": {
+    "title": "Book an appointment",
+    "description": "Book a hair or skin consultation online. See real availability, get instant WhatsApp confirmation and reschedule or cancel without calling.",
+    "confirmedTitle": "Booking confirmed",
+    "payTitle": "Complete your booking",
+    "manageTitle": "Your appointment"
+  },
+  "hero": {
+    "eyebrow": "Appointments",
+    "title": "Book a consultation",
+    "lead": "Choose a service, pick a time that suits you and get confirmation on WhatsApp in seconds.",
+    "points": ["Real-time availability", "Instant WhatsApp confirmation", "Reschedule or cancel online"]
+  },
+  "steps": {
+    "label": "Booking progress",
+    "service": "Service",
+    "time": "Date & time",
+    "details": "Details",
+    "payment": "Payment",
+    "done": "Confirmed",
+    "stepOf": "Step {n} of {total}"
+  },
+  "service": {
+    "heading": "Choose a consultation",
+    "lead": "Not sure which one? Start with a consultation and the doctor will guide you.",
+    "minutes": "{n} min",
+    "free": "Free",
+    "inClinic": "In clinic",
+    "video": "Video",
+    "chooseInClinic": "Visit the clinic",
+    "chooseVideo": "Video consult",
+    "choose": "Choose",
+    "pay": {
+      "online": "Prepaid online",
+      "at_clinic": "Pay at the clinic",
+      "both": "Pay online or at the clinic"
+    },
+    "brand": {
+      "kesh": "Kesh · Hair",
+      "derma": "Derma · Skin",
+      "both": "Hair & skin"
+    },
+    "none": "Online booking is not available right now. Please call or WhatsApp us and we will book you in.",
+    "change": "Change"
+  },
+  "time": {
+    "heading": "Pick a date & time",
+    "loading": "Finding available times…",
+    "dates": "Choose a date",
+    "parts": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "available": "{count} time available|{count} times available",
+    "closed": {
+      "closed": "Closed",
+      "holiday": "Holiday",
+      "leave": "Doctor away",
+      "past": "No times left",
+      "full": "Fully booked",
+      "beyond_horizon": "Not open yet"
+    },
+    "closedDay": "No appointments on {date}.",
+    "nextAvailable": "Next available: {date}",
+    "none": "No times are open in the next {days} days. Please WhatsApp us and we will find one for you.",
+    "taken": "Booked",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "tz": "Times are in India Standard Time (IST).",
+    "earlier": "Earlier dates",
+    "later": "Later dates",
+    "pick": "Book {time}"
+  },
+  "details": {
+    "heading": "Your details",
+    "lead": "We'll send your confirmation on WhatsApp to this number.",
+    "name": "Full name",
+    "namePlaceholder": "Your name",
+    "phone": "Mobile number",
+    "phoneHint": "Your WhatsApp number, if you have one",
+    "email": "Email",
+    "optional": "optional",
+    "emailHint": "For a calendar invite and receipt",
+    "concern": "What would you like help with?",
+    "concernPlaceholder": "E.g. hair fall for 6 months, acne on the cheeks…",
+    "paymentHeading": "How would you like to pay?",
+    "payOnline": "Pay online now",
+    "payOnlineHint": "UPI, cards or netbanking. Your time is confirmed instantly.",
+    "payAtClinic": "Pay at the clinic",
+    "payAtClinicHint": "Pay at reception on the day of your visit.",
+    "payLater": "Pay later",
+    "payLaterHint": "The clinic will share a payment link before your consultation.",
+    "noFee": "No payment is needed for this visit.",
+    "consent": "I agree that KeshDerma Clinic may use these details to manage my appointment and contact me about it on WhatsApp, SMS or email.",
+    "privacy": "Privacy policy",
+    "submitConfirm": "Confirm booking",
+    "submitPay": "Continue to payment",
+    "submitting": "Booking your time…",
+    "secure": "Your details are kept private and used only for your care.",
+    "holdNote": "We'll hold this time for {minutes} minutes while you pay."
+  },
+  "summary": {
+    "heading": "Your booking",
+    "service": "Service",
+    "mode": "Consultation",
+    "date": "Date",
+    "time": "Time",
+    "fee": "Fee",
+    "doctor": "Doctor",
+    "duration": "Duration",
+    "ref": "Booking ref",
+    "location": "Location",
+    "change": "Change",
+    "videoNote": "A video link will be sent on WhatsApp before your time."
+  },
+  "errors": {
+    "slotTaken": "Sorry, that time was just taken. Please pick another.",
+    "pickAnother": "Pick another time",
+    "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+    "captcha": "Please complete the security check and try again.",
+    "invalid": "Please check the highlighted fields.",
+    "generic": "Something went wrong. Please try again, or WhatsApp us to book.",
+    "serviceUnavailable": "This service can't be booked online right now.",
+    "name": "Please enter your name.",
+    "phone": "Please enter a valid 10-digit mobile number.",
+    "email": "Please enter a valid email address, or leave it empty.",
+    "consent": "Please agree so we can manage your appointment.",
+    "payment": "Please choose how you'd like to pay.",
+    "notFound": "We couldn't find this appointment. The link may be incomplete or expired.",
+    "cutoff": "This can no longer be changed online. Please call or WhatsApp the clinic."
+  },
+  "pay": {
+    "heading": "Complete your payment",
+    "lead": "Your time is reserved. Pay now to confirm it.",
+    "holdLeft": "Reserved until {time}",
+    "expired": "Your reserved time has expired",
+    "expiredLead": "The time was released because payment wasn't completed. Please choose a time again.",
+    "chooseAgain": "Choose a time again",
+    "unavailable": "Online payment isn't available at the moment",
+    "unavailableLead": "You can keep this time and pay at the clinic instead.",
+    "switchToClinic": "Keep my time, pay at the clinic",
+    "switching": "Updating…",
+    "orPayAtClinic": "Prefer to pay at the clinic?",
+    "lost": "Open this page in the browser you booked on, or use the payment link we sent you.",
+    "goToPay": "Open the payment page",
+    "placeholder": "Secure checkout is being set up. This is a placeholder."
+  },
+  "confirmed": {
+    "eyebrow": "Booking confirmed",
+    "heading": "You're booked, {name}",
+    "lead": "We've sent the details to your WhatsApp.",
+    "leadEmail": "We've sent the details to your WhatsApp and email.",
+    "pending": "Confirming your payment…",
+    "pendingLead": "This usually takes a few seconds. You'll get a WhatsApp message as soon as it's done.",
+    "refLabel": "Booking ref",
+    "whatsappClinic": "WhatsApp the clinic",
+    "whatsappText": "Hello, I have booked an appointment. My booking ref is {ref}.",
+    "manage": "Reschedule or cancel",
+    "directions": "Get directions",
+    "bookAnother": "Book another appointment",
+    "payAtClinicNote": "Please pay {fee} at reception when you arrive.",
+    "paidNote": "Paid {fee} online.",
+    "minimal": "Booking {ref} is received. The full details have been sent to your WhatsApp.",
+    "whatNext": "What happens next",
+    "next": [
+      "A WhatsApp reminder a day before and a couple of hours before your visit.",
+      "Bring any previous prescriptions or test reports.",
+      "Need to change? Use the link in your WhatsApp message. No need to call."
+    ]
+  },
+  "manage": {
+    "eyebrow": "Your appointment",
+    "status": "Status",
+    "payment": "Payment",
+    "documents": "Invoices & receipts",
+    "download": "Download",
+    "payNow": "Pay now",
+    "payNowLead": "Your time is reserved until {time}. Pay to confirm it.",
+    "reschedule": "Reschedule",
+    "rescheduleLead": "Pick a new time. Your payment moves with your booking.",
+    "rescheduleUntil": "You can reschedule online until {time}.",
+    "rescheduleClosed": "Online rescheduling closes {hours} hours before your appointment. Please call or WhatsApp us.",
+    "confirmMove": "Move your appointment to {when}?",
+    "confirmMoveButton": "Confirm new time",
+    "moving": "Moving…",
+    "keepCurrent": "Keep current time",
+    "moved": "Done. Your appointment is now on {when}.",
+    "cancel": "Cancel appointment",
+    "cancelLead": "If you can't make it, please cancel so someone else can use the time.",
+    "cancelUntil": "You can cancel online until {time}.",
+    "cancelClosed": "Online cancellation closes {hours} hours before your appointment. Please call or WhatsApp us.",
+    "refundFull": "You'll get a full refund of {amount}.",
+    "refundPartial": "You'll get a {percent}% refund ({amount}) because it's less than {hours} hours before your appointment.",
+    "refundNone": "This cancellation is not eligible for a refund under our policy.",
+    "noCharge": "There's nothing to pay or refund.",
+    "reason": "Reason (optional)",
+    "reasons": ["Can't make it at this time", "Feeling better", "Booked by mistake", "Other"],
+    "cancelConfirm": "Yes, cancel my appointment",
+    "cancelling": "Cancelling…",
+    "cancelled": "Your appointment has been cancelled.",
+    "cancelledRefund": "A refund of {amount} has been initiated. It usually reaches your account in 5–7 working days.",
+    "bookAgain": "Book a new appointment",
+    "past": "This appointment has passed.",
+    "help": "Need help? WhatsApp the clinic",
+    "privacyNote": "This page is private to you. Please don't share the link.",
+    "cancelledOn": "Cancelled on {date}"
+  },
+  "calendar": {
+    "add": "Add to calendar",
+    "google": "Google Calendar",
+    "ics": "Apple / Outlook",
+    "eventTitle": "{service} · KeshDerma Clinic",
+    "eventVideo": "Video consultation. The link will be sent on WhatsApp.",
+    "eventManage": "Reschedule or cancel: {url}"
+  },
+  "status": {
+    "held": "Awaiting payment",
+    "confirmed": "Confirmed",
+    "completed": "Completed",
+    "no_show": "Missed",
+    "cancelled": "Cancelled",
+    "expired": "Expired"
+  },
+  "paymentStatus": {
+    "paid": "Paid online · {amount}",
+    "refunded": "Refunded · {amount}",
+    "partiallyRefunded": "Refunded {amount} of {paid}",
+    "due": "Pay at the clinic · {amount}",
+    "pending": "Payment pending · {amount}",
+    "free": "No fee"
+  },
+  "modes": {
+    "in_clinic": "In-clinic visit",
+    "video": "Video consultation"
+  },
+  "notify": {
+    "dateTime": "{date}, {time}",
+    "refund": {
+      "amount": "A refund of {amount} has been initiated to your original payment method (5–7 working days).",
+      "none": "As per our cancellation policy, this booking is not eligible for a refund.",
+      "nothingPaid": "No payment was taken for this booking.",
+      "pending": "Our team will process any refund due and confirm it with you."
+    },
+    "email": {
+      "footer": "KeshDerma Clinic · {address} · {phone}. You are receiving this because you booked an appointment with us.",
+      "rows": {
+        "service": "Service",
+        "when": "Date & time",
+        "mode": "Consultation",
+        "ref": "Booking ref",
+        "doctor": "Doctor",
+        "payment": "Payment",
+        "location": "Location"
+      },
+      "manageCta": "Reschedule or cancel",
+      "paid": "Paid online · {amount}",
+      "due": "Pay at the clinic · {amount}",
+      "free": "No fee",
+      "confirmed": {
+        "subject": "Confirmed: {service} on {date}",
+        "heading": "Your appointment is confirmed",
+        "intro": "Hello {name}, thank you for booking with KeshDerma Clinic. Your appointment details are below, and a calendar invite is attached."
+      },
+      "received": {
+        "subject": "Booked: {service} on {date}",
+        "heading": "Your appointment is booked",
+        "intro": "Hello {name}, your appointment is booked. Please pay at reception when you arrive. A calendar invite is attached."
+      },
+      "rescheduled": {
+        "subject": "Rescheduled: {service} on {date}",
+        "heading": "Your appointment has moved",
+        "intro": "Hello {name}, your appointment has moved to the new time below. The updated calendar invite is attached."
+      },
+      "cancelled": {
+        "subject": "Cancelled: {service} on {date}",
+        "heading": "Your appointment is cancelled",
+        "intro": "Hello {name}, your appointment below has been cancelled. {refund}",
+        "cta": "Book a new time"
+      },
+      "reminder24": {
+        "subject": "Reminder: {service} on {date}",
+        "heading": "See you soon",
+        "intro": "Hello {name}, this is a reminder of your appointment. Please arrive 10 minutes early and bring any previous reports."
+      },
+      "reminder2": {
+        "subject": "Today at {time}: {service}",
+        "heading": "Your appointment is today",
+        "intro": "Hello {name}, your appointment is in a couple of hours. We look forward to seeing you."
+      },
+      "feedback": {
+        "subject": "How was your visit, {name}?",
+        "heading": "Thank you for visiting",
+        "intro": "Hello {name}, we hope your consultation went well. Could you spare a minute to tell us about your experience?",
+        "cta": "Share feedback"
+      }
+    }
+  }
+}

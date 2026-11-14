@@ -1,0 +1,93 @@
+import type { MetadataRoute } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
+import { localeLabels, locales, type Locale } from '@/i18n/config'
+import { localizedUrl } from '@/lib/seo/metadata'
+import { publicDb } from '@/lib/supabase/clients'
+import { TAGS } from '@/lib/cache-tags'
+import { contentPath, type PageType } from '@/lib/data/content'
+import { getBlogSitemap } from '@/lib/data/blog'
+
+/** Public routes that exist in both languages (paths without the locale prefix). */
+const STATIC_ROUTES: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency'] }[] = [
+  { path: '/', priority: 1, changeFrequency: 'weekly' },
+  { path: '/about', priority: 0.6, changeFrequency: 'monthly' },
+  { path: '/doctor', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/hair-care', priority: 0.9, changeFrequency: 'monthly' },
+  { path: '/skin-care', priority: 0.9, changeFrequency: 'monthly' },
+  { path: '/conditions', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/treatments', priority: 0.8, changeFrequency: 'monthly' },
+  { path: '/hair-skin-tests', priority: 0.7, changeFrequency: 'monthly' },
+  { path: '/results', priority: 0.7, changeFrequency: 'weekly' },
+  { path: '/testimonials', priority: 0.6, changeFrequency: 'weekly' },
+  { path: '/gallery', priority: 0.5, changeFrequency: 'monthly' },
+  { path: '/contact', priority: 0.8, changeFrequency: 'yearly' },
+  { path: '/book', priority: 0.9, changeFrequency: 'monthly' },
+  { path: '/blog', priority: 0.8, changeFrequency: 'weekly' },
+  { path: '/privacy', priority: 0.2, changeFrequency: 'yearly' },
+  { path: '/terms', priority: 0.2, changeFrequency: 'yearly' },
+  { path: '/refund-policy', priority: 0.2, changeFrequency: 'yearly' },
+  { path: '/medical-disclaimer', priority: 0.2, changeFrequency: 'yearly' },
+]
+
+/** hreflang alternates (en-IN, hi-IN, x-default) for the locales a page exists in. */
+function languages(path: string, available: readonly Locale[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const l of available) out[localeLabels[l].intl] = localizedUrl(l, path)
+  if (available.includes('en')) out['x-default'] = localizedUrl('en', path)
+  return out
+}
+
+function entries(
+  path: string,
+  available: readonly Locale[],
+  lastModified: string | Date,
+  extra: Pick<MetadataRoute.Sitemap[number], 'priority' | 'changeFrequency'> = {},
+): MetadataRoute.Sitemap {
+  const alternates = { languages: languages(path, available) }
+  return available.map((l) => ({ url: localizedUrl(l, path), lastModified, alternates, ...extra }))
+}
+
+type PageRow = { type: PageType; slug: string; locale: string; updated_at: string }
+
+/** Published condition / treatment / service pages with the locales they exist in. */
+async function getContentSitemap(): Promise<{ path: string; locales: Locale[]; lastModified: string }[]> {
+  'use cache'
+  cacheLife('hours')
+  cacheTag(TAGS.contentPages)
+  const { data, error } = await publicDb().from('content_pages').select('type, slug, locale, updated_at').eq('status', 'published')
+  if (error) throw new Error(`content_pages: ${error.message}`)
+  const byPath = new Map<string, { path: string; locales: Locale[]; lastModified: string }>()
+  for (const row of data as PageRow[]) {
+    if (!(locales as readonly string[]).includes(row.locale)) continue
+    const path = contentPath(row.type, row.slug)
+    const entry = byPath.get(path) ?? { path, locales: [], lastModified: row.updated_at }
+    entry.locales.push(row.locale as Locale)
+    if (row.updated_at > entry.lastModified) entry.lastModified = row.updated_at
+    byPath.set(path, entry)
+  }
+  return [...byPath.values()]
+}
+
+/** A stable "site last changed" stamp for static routes: the newest content edit, else now (cached). */
+async function siteStamp(): Promise<string> {
+  'use cache'
+  cacheLife('days')
+  return new Date().toISOString()
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [pages, blog, stamp] = await Promise.all([getContentSitemap(), getBlogSitemap(), siteStamp()])
+  const newest = [blog.lastModified, ...pages.map((p) => p.lastModified)].filter((v): v is string => Boolean(v)).sort().at(-1) ?? stamp
+
+  return [
+    ...STATIC_ROUTES.flatMap((r) =>
+      entries(r.path, locales, r.path === '/blog' && blog.lastModified ? blog.lastModified : newest, {
+        priority: r.priority,
+        changeFrequency: r.changeFrequency,
+      }),
+    ),
+    ...pages.flatMap((p) => entries(p.path, p.locales, p.lastModified, { priority: 0.8, changeFrequency: 'monthly' })),
+    ...blog.categories.flatMap((c) => entries(`/blog/category/${c.slug}`, locales, c.lastModified, { priority: 0.5, changeFrequency: 'weekly' })),
+    ...blog.posts.flatMap((p) => entries(`/blog/${p.slug}`, p.locales, p.lastModified, { priority: 0.7, changeFrequency: 'monthly' })),
+  ]
+}

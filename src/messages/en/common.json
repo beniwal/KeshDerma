@@ -1,0 +1,138 @@
+{
+  "brand": {
+    "kesh": "Kesh",
+    "derma": "Derma",
+    "clinic": "Clinic",
+    "keshLine": "Hair care",
+    "dermaLine": "Skin care",
+    "tagline": "Complete Hair & Skin Care with Ayurveda",
+    "taglineHi": "केश और त्वचा की सम्पूर्ण आयुर्वेदिक देखभाल"
+  },
+  "nav": {
+    "home": "Home",
+    "hairCare": "Hair Care",
+    "skinCare": "Skin Care",
+    "conditions": "Conditions",
+    "treatments": "Treatments",
+    "tests": "Hair & Skin Tests",
+    "results": "Results",
+    "testimonials": "Testimonials",
+    "blog": "Blog",
+    "about": "About",
+    "doctor": "Our Doctor",
+    "gallery": "Gallery",
+    "contact": "Contact",
+    "book": "Book Appointment",
+    "bookShort": "Book",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "openMenu": "Open menu",
+    "skipToContent": "Skip to content",
+    "more": "More",
+    "explore": "Explore"
+  },
+  "cta": {
+    "bookAppointment": "Book Appointment",
+    "bookConsultation": "Book a consultation",
+    "whatsapp": "WhatsApp",
+    "chatOnWhatsapp": "Chat on WhatsApp",
+    "call": "Call",
+    "callUs": "Call the clinic",
+    "learnMore": "Learn more",
+    "seeAll": "See all",
+    "readMore": "Read more",
+    "getDirections": "Get directions",
+    "viewOnMap": "View on map",
+    "loadMap": "Tap to load map",
+    "send": "Send",
+    "submit": "Submit",
+    "back": "Back",
+    "next": "Next",
+    "continue": "Continue",
+    "close": "Close"
+  },
+  "language": {
+    "label": "Language",
+    "switchTo": "हिन्दी में पढ़ें",
+    "englishOnly": "This page is not yet available in Hindi. Showing the English version."
+  },
+  "contact": {
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "address": "Address",
+    "hours": "Clinic hours",
+    "closed": "Closed",
+    "visitUs": "Visit the clinic",
+    "regarding": "Regarding"
+  },
+  "footer": {
+    "about": "Ayurvedic hair and skin care, guided by a qualified doctor and personalised to your Prakriti.",
+    "quickLinks": "Quick links",
+    "care": "Care",
+    "legal": "Legal",
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "refunds": "Cancellation & refund policy",
+    "disclaimer": "Medical disclaimer",
+    "rights": "All rights reserved.",
+    "follow": "Follow us",
+    "madeWithCare": "Made with care for every patient."
+  },
+  "forms": {
+    "name": "Full name",
+    "phone": "Mobile number",
+    "phoneHint": "10-digit Indian mobile number",
+    "email": "Email (optional)",
+    "message": "Message",
+    "concern": "What would you like help with?",
+    "preferredTime": "Preferred time to call",
+    "consent": "I agree that KeshDerma Clinic may store these details to contact me about my enquiry, as described in the privacy policy.",
+    "required": "This field is required",
+    "invalidPhone": "Enter a valid 10-digit mobile number",
+    "invalidEmail": "Enter a valid email address",
+    "consentRequired": "Please accept to continue",
+    "sending": "Sending…",
+    "genericError": "Something went wrong. Please try again, or call or WhatsApp us.",
+    "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+    "captchaFailed": "We could not verify that you are human. Please try again."
+  },
+  "enquiry": {
+    "title": "Request a call back",
+    "subtitle": "Share a few details and our team will call you within working hours.",
+    "success": "Thank you. We have received your request and will call you soon.",
+    "concernOptions": {
+      "hair": "Hair fall or scalp",
+      "skin": "Skin concern",
+      "both": "Hair and skin",
+      "other": "Something else"
+    }
+  },
+  "a11y": {
+    "whatsappFloating": "Chat with the clinic on WhatsApp",
+    "callFloating": "Call the clinic",
+    "logo": "KeshDerma Clinic home",
+    "rating": "Rated {rating} out of 5",
+    "external": "(opens in a new tab)"
+  },
+  "disclaimer": {
+    "short": "Information on this website is for general awareness and is not a substitute for a consultation. Treatment plans and results vary from person to person.",
+    "results": "Shared with the patient's written consent. Individual results vary."
+  },
+  "states": {
+    "loading": "Loading…",
+    "empty": "Nothing here yet.",
+    "comingSoon": "Coming soon",
+    "sample": "Sample content",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you are looking for has moved or does not exist.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "Please refresh the page. If the problem continues, call or WhatsApp us.",
+    "retry": "Try again",
+    "goHome": "Go to home page"
+  },
+  "time": {
+    "minutes": "{count} min",
+    "readTime": "{count} min read"
+  }
+}
