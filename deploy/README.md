@@ -1,7 +1,16 @@
 # Deployment
 
-The app runs on the same Plesk server as rnch.org, under PM2, behind Plesk's nginx. The data stays
-in Supabase cloud.
+The site runs at **https://keshderma.scriptertech.net** on the same Plesk server as rnch.org.
+`keshderma.scriptertech.net` is an additional domain in rnch.org's subscription
+(`rnch.scriptertech.net`), so the app runs as rnch.org's user, under the same PM2, and deploys
+with the same SSH key. It listens on port **3400** (rnch.org uses 3300). The data stays in Supabase
+cloud.
+
+The deploy folder is:
+
+```
+/var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
+```
 
 Pushing to `main` deploys to **live**, and pushing to `dev` deploys to **staging** (once a
 `staging` environment is set up). To deploy by hand, go to Actions → Deploy → Run workflow and
@@ -17,7 +26,7 @@ The workflow ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml)):
 3. Builds the app on GitHub with that environment's `.env.production`, as a standalone bundle:
    `server.js` plus only the `node_modules` it needs.
 4. Uploads the bundle over SSH, as the subscription's own user (never root), to
-   `/var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next/releases/<timestamp>-<commit>`.
+   `keshdermanext/releases/<timestamp>-<commit>`.
 5. Points `current` at the new release and restarts it under PM2.
 6. Checks that the new build is answering. If it isn't within 60 seconds, the workflow switches
    back to the previous release and the run fails.
@@ -31,13 +40,11 @@ All secrets and settings live on GitHub. The server only gets:
 
 - the built bundle, never the source repository
 - its `.env.production` file (mode 600), which `server.js` reads when it starts
-- the public half of the deploy key
 
-The server never holds git credentials, a GitHub token or the SSH private key. The folder sits
-next to `httpdocs`, not inside it, so the web server never serves it.
+The server never holds git credentials, a GitHub token or the SSH private key.
 
 ```
-/var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next/
+keshdermanext/
 ├── current -> releases/20261114120000-abc1234
 ├── releases/
 │   ├── 20261114120000-abc1234/   server.js, node_modules/, .next/, public/, .env.production, REVISION
@@ -49,35 +56,42 @@ next to `httpdocs`, not inside it, so the web server never serves it.
 Nothing on the server needs backing up: every release can be rebuilt from git, and all data is in
 Supabase.
 
-## Server setup (once per environment)
+## Server setup
 
-Give the clinic its own Plesk subscription (e.g. for `keshderma.in`). Each subscription has its own
-system user, so it can't touch rnch.org's files. Do all of this as that user. Root is needed only
-for step 3, and for step 4 if you use the script.
+### The user, PM2 and the deploy key
 
-1. In Plesk, set the subscription's SSH access to `/bin/bash`, not the chrooted shell. Leave
-   Plesk's own Node.js app switched off for the domain: PM2 runs the site.
-2. Install PM2 for that user, using Plesk's Node.js 22:
+These come from rnch.org's server setup (its `deploy/README.md`, steps 1–4) and need nothing new:
+SSH access with `/bin/bash`, PM2 installed in `~/.npm-global` with Plesk's Node.js 22,
+`pm2 startup`, and the deploy key in `~/.ssh/authorized_keys`. Both apps run under that user's PM2,
+so `pm2 ls` lists `rnchnext` and `keshdermanext`. Each deploy restarts only its own app, and
+`pm2-logrotate`, if rnch.org's setup installed it, covers both.
+
+If KeshDerma moves to its own subscription later, do the same for that subscription's user and
+unset `SUBSCRIPTION_DOMAIN`:
+
+1. In Plesk, set the subscription's SSH access to `/bin/bash`, not the chrooted shell.
+2. Install PM2 for that user:
    ```bash
    export PATH=/opt/plesk/node/22/bin:$PATH
    npm config set prefix ~/.npm-global
    npm install -g pm2
    echo 'export PATH=$HOME/.npm-global/bin:/opt/plesk/node/22/bin:$PATH' >> ~/.bashrc
    ```
-   The deploy script finds both folders by itself.
-3. Make PM2 start again after a reboot. Run `pm2 startup`; it prints a `sudo …` command that root
-   runs once.
-4. Create the deploy key. As root, copy [setup-deploy-key.sh](setup-deploy-key.sh) to the server
-   and run it with the subscription's user and home:
-   ```bash
-   bash setup-deploy-key.sh <subscription-user> /var/www/vhosts/<DOMAIN>
-   ```
-   It authorizes the key with `restrict` (no tunnels or port forwarding) and prints the private
-   half for the `SSH_PRIVATE_KEY` secret. Or make the key on your own machine (see GitHub setup)
-   and add the public half to `~/.ssh/authorized_keys` yourself, with `restrict ` in front.
-5. nginx: in **Websites & Domains → <DOMAIN> → Hosting & DNS → Apache & nginx Settings**, untick
-   **Proxy mode** and add this under **Additional nginx directives**. 3400 is the default
-   `APP_PORT`; rnch.org already uses 3300.
+3. Run `pm2 startup`; it prints a `sudo …` command that root runs once.
+4. As root, run [setup-deploy-key.sh](setup-deploy-key.sh) with the user and its home
+   (`bash setup-deploy-key.sh <user> /var/www/vhosts/<domain>`). It prints the private half for
+   `SSH_PRIVATE_KEY`.
+
+### The domain
+
+In Plesk, under **Websites & Domains → keshderma.scriptertech.net**:
+
+1. **Document root** (Hosting Settings). Plesk's default for an additional domain is the domain's
+   folder itself, which would put `keshdermanext` inside the web root. Set it to
+   `keshderma.scriptertech.net/httpdocs` so the app folder sits next to the web root, the way
+   rnch.org's `rnchnext` does.
+2. **nginx** (Hosting & DNS → Apache & nginx Settings): untick **Proxy mode** and add this under
+   **Additional nginx directives**:
    ```nginx
    # Admin uploads accept images and consent files up to 10 MB.
    client_max_body_size 12m;
@@ -95,15 +109,9 @@ for step 3, and for step 4 if you use the script.
        proxy_buffering off;
    }
    ```
-   Then issue a Let's Encrypt certificate under **SSL/TLS Certificates** and turn on the permanent
-   301 redirect from HTTP to HTTPS in **Hosting Settings**. The site sends HSTS, so serve it over
-   HTTPS from the start.
-6. Keep PM2's logs from filling the disk, once:
-   ```bash
-   pm2 install pm2-logrotate
-   pm2 set pm2-logrotate:max_size 10M
-   pm2 set pm2-logrotate:retain 14
-   ```
+   Until the first deploy, this shows `502 Bad Gateway`: nothing listens on 3400 yet.
+3. **HTTPS:** a Let's Encrypt certificate under **SSL/TLS Certificates** and the permanent 301
+   redirect from HTTP in **Hosting Settings**. The site sends HSTS, so it must stay on HTTPS.
 
 The bundle is built on Linux x64 with Node 22, the same as Plesk's Node.js 22 on this server.
 `sharp`, which resizes uploaded images, ships as a prebuilt binary for that platform.
@@ -112,10 +120,6 @@ The bundle is built on Linux x64 with Node 22, the same as Plesk's Node.js 22 on
 
 **Once per repository:** set `PROJECT_NAME` as a repository variable (not on an environment) to
 the bare project name. The deploy adds `next`, so `keshderma` gives the folder `keshdermanext`.
-
-```bash
-gh variable set PROJECT_NAME --body keshderma
-```
 
 **Once per environment:** create `live` (and `staging` if you want one) under Settings →
 Environments. Set **Deployment branches** to `main` only for live and `dev` only for staging. For
@@ -127,43 +131,43 @@ public, and GitHub masks secrets in them.
 | Name | Kind | Value |
 | --- | --- | --- |
 | `APP_ENV_FILE` | secret | The whole runtime `.env`, in the format of `.env.example`, with this environment's real URLs and keys. The deploy checks that it sets the Supabase URL and keys, `NEXT_PUBLIC_SITE_URL`, and an `APP_TOKEN_SECRET` and `CRON_SECRET` of at least 32 characters each. |
-| `SSH_PRIVATE_KEY` | secret | Private half of the deploy key |
+| `SSH_PRIVATE_KEY` | secret | The private deploy key: the same one as rnch.org's `SSH_PRIVATE_KEY`. GitHub can't copy secrets between repositories, so paste it again. rnch.org's `setup-deploy-key.sh` keeps it on the server in `~/.ssh/github_actions_deploy`. |
 | `SSH_KNOWN_HOSTS` | secret | The server's host key lines, so the runner can verify the server |
-| `SSH_HOST` | secret | Server hostname or IP (the one rnch.org deploys to) |
-| `SSH_USER` | secret | The subscription's user. `root` is refused. |
+| `SSH_HOST` | secret | The server's IP, the same as rnch.org's |
+| `SSH_USER` | secret | rnch.org's subscription user. `root` is refused. |
 | `SUPABASE_DB_URL` | secret | Optional. The Supabase **session pooler** connection string. When set, each deploy applies new migrations first (see Database migrations). |
-| `PROJECT_NAME` | repository variable | The bare project name, `keshderma`. Set it once on the repo, not per environment. |
-| `DOMAIN` | variable | The Plesk domain whose `/var/www/vhosts/<DOMAIN>` holds the app |
-| `APP_PORT` | variable | Optional, defaults to `3400`: the port PM2's process listens on and nginx proxies to. Every Node app on the server needs its own: rnch.org uses 3300, so give staging another one too. |
-| `PM2_APP_NAME` | variable | Optional, defaults to `<PROJECT_NAME>next-<environment>` |
+| `PROJECT_NAME` | repository variable | `keshderma`. Set it once on the repo, not per environment. |
+| `DOMAIN` | variable | The site's domain: `keshderma.scriptertech.net` |
+| `SUBSCRIPTION_DOMAIN` | variable | The Plesk subscription the domain belongs to: `rnch.scriptertech.net`. The app then goes in `/var/www/vhosts/<SUBSCRIPTION_DOMAIN>/<DOMAIN>/<PROJECT_NAME>next`. Leave it unset for a domain with its own subscription, which uses `/var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next`. |
+| `APP_PORT` | variable | `3400`, the port PM2's process listens on and nginx proxies to. Every Node app on the server needs its own: rnch.org uses 3300, so give staging another one too. |
+| `PM2_APP_NAME` | variable | `keshdermanext`. Defaults to `<PROJECT_NAME>next-<environment>`. |
 | `SSH_PORT` | variable | Optional, defaults to `22` |
 | `KEEP_RELEASES` | variable | Optional, defaults to `5` |
 
 The same setup from a terminal with the GitHub CLI:
 
 ```bash
-ENV=live
-gh api -X PUT repos/beniwal/KeshDerma/environments/$ENV
+R=beniwal/KeshDerma ENV=live
+gh variable set PROJECT_NAME -R $R --body keshderma
 
-# Deploy key, if you didn't use setup-deploy-key.sh: the private half goes to GitHub, the public half on the server (server setup step 4)
-ssh-keygen -t ed25519 -N "" -C "github-deploy-$ENV" -f deploy_key
-gh secret set SSH_PRIVATE_KEY --env $ENV < deploy_key
-cat deploy_key.pub
+gh api -X PUT repos/$R/environments/$ENV \
+  -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/$R/environments/$ENV/deployment-branch-policies -f name=main -f type=branch
 
-# The server's host key. Check the fingerprints against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
-ssh-keyscan -p 22 <server> > known_hosts
-gh secret set SSH_KNOWN_HOSTS --env $ENV < known_hosts
+gh variable set DOMAIN              -R $R --env $ENV --body keshderma.scriptertech.net
+gh variable set SUBSCRIPTION_DOMAIN -R $R --env $ENV --body rnch.scriptertech.net
+gh variable set APP_PORT            -R $R --env $ENV --body 3400
+gh variable set PM2_APP_NAME        -R $R --env $ENV --body keshdermanext
 
-gh secret set SSH_HOST --env $ENV --body <server>
-gh secret set SSH_USER --env $ENV --body <subscription-user>
+# Check the fingerprints against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
+ssh-keyscan <server> | gh secret set SSH_KNOWN_HOSTS -R $R --env $ENV
+gh secret set SSH_HOST -R $R --env $ENV --body <server>
+gh secret set SSH_USER -R $R --env $ENV --body <rnch.org's subscription user>
+gh secret set SSH_PRIVATE_KEY -R $R --env $ENV < <rnch.org's deploy key file>
 
 # Keep this file outside the repo: `next build` would also read a .env.production.local in the project.
-gh secret set APP_ENV_FILE    --env $ENV < ~/env-files/keshderma-$ENV.env
-gh secret set SUPABASE_DB_URL --env $ENV --body 'postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
-
-gh variable set DOMAIN --env $ENV --body keshderma.in
-
-rm deploy_key deploy_key.pub known_hosts
+gh secret set APP_ENV_FILE    -R $R --env $ENV < ~/env-files/keshderma-$ENV.env
+gh secret set SUPABASE_DB_URL -R $R --env $ENV --body 'postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
 ```
 
 Each folder records which environment owns it. A deploy into a folder another environment owns
@@ -220,7 +224,8 @@ jobs and create the first owner account. Then:
   **Re-run all jobs**. This rebuilds that commit with the current settings.
 - **On the server:** point `current` at a previous release and restart:
   ```bash
-  cd /var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next && ln -sfn releases/<id> current && pm2 restart <PM2_APP_NAME>
+  cd /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
+  ln -sfn releases/<id> current && pm2 restart keshdermanext
   ```
 
 Rolling back code doesn't roll back migrations (see Database migrations). The site is down for a
@@ -232,13 +237,14 @@ second or two during each restart.
 | --- | --- |
 | The Check job fails | Lint, type or unit test errors. Its log shows them, and nothing was deployed. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` locally. |
 | `… is not set for live` | A secret or variable from GitHub setup is missing on that environment |
+| `… does not exist on the server` | `DOMAIN` or `SUBSCRIPTION_DOMAIN` doesn't match the folders under `/var/www/vhosts` |
 | Migrations fail with a network error | `SUPABASE_DB_URL` is the direct connection. Use the session pooler string. |
 | Build fails reading data | The build prerenders from Supabase: check the Supabase URL and keys in `APP_ENV_FILE`, and that migrations have been applied |
 | `Host key verification failed` | Redo `SSH_KNOWN_HOSTS` |
-| `Permission denied (publickey)` | The deploy key isn't in the subscription user's `~/.ssh/authorized_keys`, or the user's shell is chrooted (server setup steps 1 and 4) |
-| `node is not installed on the server` / `pm2 is not installed` | Server setup step 2, or step 1 if the shell is chrooted |
+| `Permission denied (publickey)` | `SSH_PRIVATE_KEY` or `SSH_USER` isn't the pair rnch.org deploys with |
 | `did not start serving` | It was rolled back automatically. The PM2 log is in the run. A port another app already uses (rnch.org: 3300) is a common cause. |
 | `502 Bad Gateway` | PM2 isn't running the app, or nginx proxies to a different port than `APP_PORT`. Check `pm2 ls` as the subscription user. |
-| `413 Request Entity Too Large` on upload | `client_max_body_size` is missing (server setup step 5) |
-| `Invalid Server Actions request` | nginx isn't forwarding `Host` (server setup step 5) |
-| Logs | `pm2 logs <PM2_APP_NAME> --lines 100`, as the subscription user |
+| Plesk's "Domain Default page" | The nginx directives aren't saved for the domain, or **Proxy mode** is still on |
+| `413 Request Entity Too Large` on upload | `client_max_body_size` is missing (The domain, step 2) |
+| `Invalid Server Actions request` | nginx isn't forwarding `Host` (The domain, step 2) |
+| Logs | `pm2 logs keshdermanext --lines 100`, as the subscription user |

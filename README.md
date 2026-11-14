@@ -125,7 +125,7 @@ deploy/                  server deploy script and the deployment guide
    - Enable Places API (New) and create an API key restricted to it.
    - Create a service account for Calendar and share the doctor's calendar with it ("Make changes to events").
 6. **Cloudflare Turnstile.** Create a site key for the domain.
-7. **Server and deploys.** The app runs on the Plesk server shared with rnch.org. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the Plesk subscription, nginx and the GitHub secrets, including every variable from `.env.example`.
+7. **Server and deploys.** The app runs at keshderma.scriptertech.net, inside rnch.org's Plesk subscription on the same server. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the domain's nginx and the GitHub secrets, including every variable from `.env.example`.
 
 ### 2. Scheduled jobs
 
