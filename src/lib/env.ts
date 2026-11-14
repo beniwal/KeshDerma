@@ -10,22 +10,13 @@ function opt(name: string): string | undefined {
   return v && v.trim() !== '' ? v.trim() : undefined
 }
 
-function req(name: string): string {
-  const v = opt(name)
-  if (!v) throw new Error(`Missing required environment variable ${name}`)
-  return v
+/** A bare address is sent as "KeshDerma Clinic <address>". */
+function mailFrom(value: string | undefined): string {
+  if (!value) return ''
+  return value.includes('<') ? value : `KeshDerma Clinic <${value}>`
 }
 
 export const env = {
-  get supabaseUrl() {
-    return req('NEXT_PUBLIC_SUPABASE_URL')
-  },
-  get supabaseAnonKey() {
-    return req('NEXT_PUBLIC_SUPABASE_ANON_KEY')
-  },
-  get supabaseServiceKey() {
-    return req('SUPABASE_SERVICE_ROLE_KEY')
-  },
   siteUrl: (opt('NEXT_PUBLIC_SITE_URL') ?? 'http://localhost:3000').replace(/\/$/, ''),
   cronSecret: opt('CRON_SECRET'),
   tokenSecret: opt('APP_TOKEN_SECRET') ?? 'dev-only-token-secret-change-me',
@@ -44,8 +35,13 @@ export const env = {
     templateLang: opt('WHATSAPP_TEMPLATE_LANG') ?? 'en',
   },
   email: {
-    resendKey: opt('RESEND_API_KEY'),
-    from: opt('EMAIL_FROM') ?? 'KeshDerma Clinic <care@keshderma.example>',
+    host: opt('SMTP_HOST'),
+    port: Number(opt('SMTP_PORT')) || 587,
+    // 465 is implicit TLS; 587 and 25 upgrade with STARTTLS.
+    secure: opt('SMTP_SECURE') ? opt('SMTP_SECURE') === 'true' : Number(opt('SMTP_PORT')) === 465,
+    user: opt('SMTP_USER'),
+    password: process.env.SMTP_PASSWORD ?? '',
+    from: mailFrom(opt('MAIL_FROM') ?? opt('SMTP_USER')),
     receptionEmail: opt('RECEPTION_EMAIL'),
   },
   google: {
@@ -68,7 +64,7 @@ export const integrations = {
     return Boolean(env.whatsapp.token && env.whatsapp.phoneNumberId)
   },
   get email() {
-    return Boolean(env.email.resendKey)
+    return Boolean(env.email.host && env.email.from)
   },
   get googleCalendar() {
     return Boolean(env.google.serviceAccountEmail && env.google.serviceAccountKey)

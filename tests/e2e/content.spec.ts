@@ -77,7 +77,7 @@ test.describe('admin content editor', () => {
 
   test.afterAll(async () => {
     // Safety net: never leave the seeded page edited if the in-test restore did not finish.
-    if (original) await sql(`update content_pages set summary = $2 where id = $1 and summary <> $2`, [original.id, original.summary])
+    if (original) await sql(`update content_pages set summary = ? where id = ? and summary <> ?`, [original.summary, original.id, original.summary])
   })
 
   test('the editor edits a summary and sees it on the public page', async ({ page }) => {
@@ -116,9 +116,10 @@ test.describe('admin content editor', () => {
     } finally {
       await save(row.summary)
     }
-    const [after] = await sql<{ summary: string; needs_review: boolean }>(`select summary, needs_review from content_pages where id = $1`, [row.id])
+    // Raw SQL returns booleans as 0/1.
+    const [after] = await sql<{ summary: string; needs_review: number }>(`select summary, needs_review from content_pages where id = ?`, [row.id])
     expect(after.summary).toBe(row.summary)
-    expect(after.needs_review).toBe(true)
+    expect(after.needs_review).toBe(1)
     await expect(async () => {
       await page.goto('/en/conditions/acne')
       await expect(page.getByText(marker, { exact: false })).toHaveCount(0, { timeout: 1_000 })

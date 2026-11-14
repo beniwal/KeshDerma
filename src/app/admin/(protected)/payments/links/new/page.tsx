@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, appointments } from '@/lib/db'
 import { Card, PageHeader } from '@/components/admin/ui'
 import { PaymentLinkForm } from '@/components/payments/admin/PaymentLinkForm'
 import { tx } from '@/lib/i18n-text'
@@ -26,20 +27,20 @@ export default async function NewPaymentLinkPage({ searchParams }: PageProps<'/a
     ref: /^[A-Z0-9]{8}$/.test(ref) ? ref : '',
   }
   if (defaults.ref) {
-    const { data: appt } = await serviceDb()
-      .from('appointments')
-      .select('ref, fee_paise, locale, services(name), patients(name, phone, email)')
-      .eq('ref', defaults.ref)
-      .maybeSingle()
+    const appt = await db.query.appointments.findFirst({
+      columns: { ref: true, fee_paise: true, locale: true },
+      with: { service: { columns: { name: true } }, patient: { columns: { name: true, phone: true, email: true } } },
+      where: eq(appointments.ref, defaults.ref),
+    })
     if (appt) {
-      const patient = appt.patients as unknown as { name: string; phone: string; email: string | null } | null
+      const patient = appt.patient
       defaults = {
         ...defaults,
         name: defaults.name || patient?.name,
         phone: defaults.phone || patient?.phone,
         email: defaults.email || patient?.email || '',
         amount: defaults.amount || (appt.fee_paise ? paiseToDecimal(appt.fee_paise).replace(/\.00$/, '') : ''),
-        purpose: defaults.purpose || (appt.services ? `${tx(appt.services.name, 'en')} (booking ${appt.ref})` : ''),
+        purpose: defaults.purpose || (appt.service ? `${tx(appt.service.name, 'en')} (booking ${appt.ref})` : ''),
         locale: appt.locale === 'hi' ? 'hi' : 'en',
       }
     }

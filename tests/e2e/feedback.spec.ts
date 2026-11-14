@@ -1,9 +1,8 @@
 import { test, expect as baseExpect, type Page } from '@playwright/test'
 import sharp from 'sharp'
-import { createClient } from '@supabase/supabase-js'
-import { readFileSync } from 'node:fs'
+import { rmSync } from 'node:fs'
 import path from 'node:path'
-import { signIn, sql } from '../support/auth'
+import { DATA_DIR, placeholders, signIn, sql } from '../support/auth'
 
 const RUN = `E2E-${Date.now().toString(36)}`
 
@@ -18,36 +17,38 @@ test.describe.configure({ timeout: 240_000 })
 
 test.beforeEach(async () => {
   // The public form and staff logins are rate limited per IP (local test database only).
-  await sql(`delete from public.rate_limits where key like 'feedback:%' or key like 'admin-login:%'`)
+  await sql(`delete from rate_limits where key like 'feedback:%' or key like 'admin-login:%'`)
 })
 
-/** Service-role storage client, used only to clean up files of cases a failed run left behind. */
-function storage() {
-  const env = Object.fromEntries(
-    readFileSync(path.resolve(__dirname, '../../.env.local'), 'utf8')
-      .split('\n')
-      .filter((l) => l && !l.startsWith('#') && l.includes('='))
-      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^"|"$/g, '')]),
-  )
-  return createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).storage
+type CaseFiles = {
+  id: string
+  before_private_path: string | null
+  after_private_path: string | null
+  consent_doc_path: string | null
+  before_public_url: string | null
+  after_public_url: string | null
 }
 
 test.afterAll(async () => {
-  await sql(`delete from public.testimonials where body like $1 or display_name like $1`, [`%${RUN}%`])
-  await sql(`delete from public.notification_log where template = 'staff_alert' and payload::text like $1`, [`%${RUN}%`])
+  await sql(`delete from testimonials where body like ? or display_name like ?`, [`%${RUN}%`, `%${RUN}%`])
+  await sql(`delete from notification_log where template = 'staff_alert' and payload like ?`, [`%${RUN}%`])
   // Cases are deleted through the UI (which also removes their files); this only catches leftovers.
-  const left = await sql<{ id: string; files: (string | null)[]; urls: (string | null)[] }>(
-    `select id, array[before_private_path, after_private_path, consent_doc_path] as files, array[before_public_url, after_public_url] as urls
-     from public.results_cases where title->>'en' like $1`,
+  const left = await sql<CaseFiles>(
+    `select id, before_private_path, after_private_path, consent_doc_path, before_public_url, after_public_url
+     from results_cases where title->>'en' like ?`,
     [`%${RUN}%`],
   )
   if (left.length) {
-    const s = storage()
-    const files = left.flatMap((c) => c.files).filter((f): f is string => Boolean(f))
-    const publicPaths = left.flatMap((c) => c.urls).filter((u): u is string => Boolean(u)).map((u) => u.split('/public-media/')[1])
-    if (files.length) await s.from('private-docs').remove(files)
-    if (publicPaths.length) await s.from('public-media').remove(publicPaths)
-    await sql(`delete from public.results_cases where id = any($1::uuid[])`, [left.map((c) => c.id)])
+    // Private files live in DATA_DIR/private/<path>; public ones are served from DATA_DIR/uploads at /uploads/<path>.
+    const files = left.flatMap((c) => [c.before_private_path, c.after_private_path, c.consent_doc_path]).filter((f): f is string => Boolean(f))
+    const publicPaths = left
+      .flatMap((c) => [c.before_public_url, c.after_public_url])
+      .filter((u): u is string => Boolean(u?.startsWith('/uploads/')))
+      .map((u) => u.slice('/uploads/'.length))
+    for (const f of files) rmSync(path.join(DATA_DIR, 'private', f), { force: true })
+    for (const p of publicPaths) rmSync(path.join(DATA_DIR, 'uploads', p), { force: true })
+    const ids = left.map((c) => c.id)
+    await sql(`delete from results_cases where id in (${placeholders(ids)})`, ids)
   }
 })
 
@@ -109,7 +110,7 @@ test.describe('post-visit feedback', () => {
 
     // The staff alert is sent after the response; give it a moment.
     await expect
-      .poll(async () => (await sql(`select count(*)::int as n from public.notification_log where template = 'staff_alert' and payload::text like $1`, [`%${RUN} P.%`]))[0].n)
+      .poll(async () => (await sql<{ n: number }>(`select count(*) as n from notification_log where template = 'staff_alert' and payload like ?`, [`%${RUN} P.%`]))[0].n)
       .toBeGreaterThan(0)
 
     await signIn(page, 'reception@keshderma.local')
@@ -180,11 +181,12 @@ test.describe('before / after cases', () => {
     await expect(toggle).toBeDisabled()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
 
-    const [row] = await sql<{ published: boolean; before_public_url: string | null; withdrawn: boolean }>(
-      `select published, before_public_url, consent_withdrawn_at is not null as withdrawn from public.results_cases where title->>'en' = $1`,
+    // Raw SQL returns booleans as 0/1.
+    const [row] = await sql<{ published: number; before_public_url: string | null; withdrawn: number }>(
+      `select published, before_public_url, consent_withdrawn_at is not null as withdrawn from results_cases where title->>'en' = ?`,
       [title],
     )
-    expect(row).toEqual({ published: false, before_public_url: null, withdrawn: true })
+    expect(row).toEqual({ published: 0, before_public_url: null, withdrawn: 1 })
 
     await pub.goto('/en/results')
     await expect(pub.getByRole('heading', { name: title })).toHaveCount(0)

@@ -1,5 +1,7 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, inArray } from 'drizzle-orm'
+import { db, appointments, payments } from '@/lib/db'
+import { iso } from '@/lib/db/time'
 import { audit } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
 import { finalizeCapturedPayment } from './capture'
@@ -14,28 +16,26 @@ export type DeskMethod = 'cash' | 'upi' | 'card'
  * The appointment's status is not changed.
  */
 export async function recordDeskPayment(input: { ref: string; amountPaise: number; method: DeskMethod; note?: string | null }, actor: Actor) {
-  const db = serviceDb()
-  const { data: appt } = await db
-    .from('appointments')
-    .select('id, ref, status, patient_id, fee_paise, services(name)')
-    .eq('ref', input.ref.toUpperCase())
-    .maybeSingle()
+  const appt = await db.query.appointments.findFirst({
+    columns: { id: true, ref: true, status: true, patient_id: true, fee_paise: true },
+    with: { service: { columns: { name: true } } },
+    where: eq(appointments.ref, input.ref.toUpperCase()),
+  })
   if (!appt) throw new PaymentError('not_found', 'No booking with that reference.')
   if (!['confirmed', 'completed'].includes(appt.status)) {
     throw new PaymentError('invalid', `This booking is ${appt.status}; desk payments are for confirmed or completed visits.`)
   }
-  const { data: paid } = await db
-    .from('payments')
-    .select('id')
-    .eq('appointment_id', appt.id)
-    .in('status', ['captured', 'partially_refunded', 'authorized'])
-    .limit(1)
-  if (paid?.length) throw new PaymentError('already_paid', 'This booking already has a payment recorded.')
+  const paid = db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(and(eq(payments.appointment_id, appt.id), inArray(payments.status, ['captured', 'partially_refunded', 'authorized'])))
+    .get()
+  if (paid) throw new PaymentError('already_paid', 'This booking already has a payment recorded.')
 
-  const purpose = appt.services ? tx(appt.services.name, 'en') : 'Consultation'
-  const { data: row, error } = await db
-    .from('payments')
-    .insert({
+  const purpose = appt.service ? tx(appt.service.name, 'en') : 'Consultation'
+  const row = db
+    .insert(payments)
+    .values({
       appointment_id: appt.id,
       patient_id: appt.patient_id,
       purpose: input.note ? `${purpose} (${input.note.slice(0, 80)})` : purpose,
@@ -44,12 +44,11 @@ export async function recordDeskPayment(input: { ref: string; amountPaise: numbe
       status: 'captured',
       method: input.method,
       provider: input.method === 'cash' ? 'cash' : 'manual',
-      paid_at: new Date().toISOString(),
+      paid_at: iso(),
       created_by: actor.id,
     })
-    .select('*')
-    .single()
-  if (error) throw new Error(`payments insert: ${error.message}`)
+    .returning()
+    .get()
   await audit(actor, 'payment.record_desk', 'payment', row.id, {
     after: { ref: appt.ref, amount_paise: input.amountPaise, method: input.method, provider: row.provider },
   })

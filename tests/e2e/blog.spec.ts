@@ -128,7 +128,7 @@ test.describe('SEO files and cron', () => {
     const slug = `e2e-scheduled-${Date.now()}`
     await sql(
       `insert into blog_posts (slug, locale, title, content_html, content_text, status, published_at)
-       values ($1, 'en', 'E2E scheduled post', '<p>Scheduled</p>', 'Scheduled', 'scheduled', now() - interval '1 minute')`,
+       values (?, 'en', 'E2E scheduled post', '<p>Scheduled</p>', 'Scheduled', 'scheduled', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 minute'))`,
       [slug],
     )
     try {
@@ -136,10 +136,10 @@ test.describe('SEO files and cron', () => {
       expect(res.status()).toBe(200)
       const body = (await res.json()) as { published: { slug: string }[] }
       expect(body.published.map((p) => p.slug)).toContain(slug)
-      const [row] = await sql<{ status: string }>('select status from blog_posts where slug = $1', [slug])
+      const [row] = await sql<{ status: string }>('select status from blog_posts where slug = ?', [slug])
       expect(row.status).toBe('published')
     } finally {
-      await sql('delete from blog_posts where slug = $1', [slug])
+      await sql('delete from blog_posts where slug = ?', [slug])
     }
   })
 })
@@ -179,7 +179,7 @@ test.describe('admin blog editor', () => {
       await expect(page.locator('#article-body h2').first()).toBeVisible()
 
       // Delete it from the editor.
-      const [row] = await sql<{ id: string }>('select id from blog_posts where slug = $1', [slug])
+      const [row] = await sql<{ id: string }>('select id from blog_posts where slug = ?', [slug])
       await page.goto(`/admin/content/blog/${row.id}`)
       page.once('dialog', (d) => d.accept())
       await page.getByRole('button', { name: 'Delete post' }).click()
@@ -187,7 +187,7 @@ test.describe('admin blog editor', () => {
       await page.goto('/en/blog')
       await expect(page.getByRole('link', { name: title })).toHaveCount(0)
     } finally {
-      await sql('delete from blog_posts where slug = $1', [slug])
+      await sql('delete from blog_posts where slug = ?', [slug])
     }
   })
 })

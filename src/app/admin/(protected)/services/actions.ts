@@ -2,8 +2,10 @@
 import { redirect } from 'next/navigation'
 import { updateTag } from 'next/cache'
 import { z } from 'zod'
+import { eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, services } from '@/lib/db'
+import { isUniqueViolation } from '@/lib/db/errors'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
 import { bool, failure, str, type ActionState } from '@/lib/admin/action-state'
@@ -68,18 +70,19 @@ export async function saveService(id: string | null, _prev: ActionState, fd: For
   const user = await requireRole('servicesEdit')
   const p = parse(fd)
   if ('error' in p) return p.error!
-  const db = serviceDb()
-  if (id) {
-    const { data: before } = await db.from('services').select('*').eq('id', id).maybeSingle()
-    if (!before) return failure('Service not found.')
-    const { error } = await db.from('services').update(p.row).eq('id', id)
-    if (error) return failure(error.code === '23505' ? 'Another service already uses that slug.' : error.message, error.code === '23505' ? { slug: 'Already in use' } : undefined)
-    await audit(user, 'service.update', 'service', id, { before, after: p.row })
-  } else {
-    const { data, error } = await db.from('services').insert(p.row).select('id').single()
-    if (error) return failure(error.code === '23505' ? 'Another service already uses that slug.' : error.message, error.code === '23505' ? { slug: 'Already in use' } : undefined)
-    id = data.id
-    await audit(user, 'service.create', 'service', id, { after: p.row })
+  try {
+    if (id) {
+      const before = db.select().from(services).where(eq(services.id, id)).get()
+      if (!before) return failure('Service not found.')
+      db.update(services).set(p.row).where(eq(services.id, id)).run()
+      await audit(user, 'service.update', 'service', id, { before, after: p.row })
+    } else {
+      id = db.insert(services).values(p.row).returning({ id: services.id }).get().id
+      await audit(user, 'service.create', 'service', id, { after: p.row })
+    }
+  } catch (e) {
+    if (isUniqueViolation(e)) return failure('Another service already uses that slug.', { slug: 'Already in use' })
+    throw e
   }
   updateTag(TAGS.services)
   redirect(`/admin/services?saved=${encodeURIComponent(p.row.slug)}`)

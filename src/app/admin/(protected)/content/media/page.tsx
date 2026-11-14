@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react'
+import { asc, count, desc, eq, type SQL } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, media } from '@/lib/db'
 import { isI18nText } from '@/lib/i18n-text'
 import { formatDate } from '@/lib/format'
 import { Card, Chip, EmptyState, PageHeader, Pagination, Tabs } from '@/components/admin/ui'
@@ -34,26 +35,29 @@ export default async function MediaLibraryPage({ searchParams }: PageProps<'/adm
   const sp = await searchParams
   const view: View = (VIEWS as readonly string[]).includes(String(sp.view)) ? (sp.view as View) : 'all'
   const page = Math.max(1, Number(sp.page) || 1)
-  const db = serviceDb()
 
-  let query = db
-    .from('media')
-    .select('id, path, url, width, height, alt, caption, album, in_gallery, sort, created_at', { count: 'exact' })
-    .order('in_gallery', { ascending: false })
-    .order('sort')
-    .order('created_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (view === 'gallery') query = query.eq('in_gallery', true)
-  else if (view !== 'all') query = query.eq('album', view)
-
-  const [{ data: rows, count, error }, ...counts] = await Promise.all([
-    query,
-    ...VIEWS.map((v) => {
-      const q = db.from('media').select('id', { count: 'exact', head: true })
-      return v === 'all' ? q : v === 'gallery' ? q.eq('in_gallery', true) : q.eq('album', v)
-    }),
-  ])
-  if (error) throw new Error(error.message)
+  const viewFilter = (v: View): SQL | undefined => (v === 'all' ? undefined : v === 'gallery' ? eq(media.in_gallery, true) : eq(media.album, v))
+  const rows = db
+    .select({
+      id: media.id,
+      path: media.path,
+      url: media.url,
+      width: media.width,
+      height: media.height,
+      alt: media.alt,
+      caption: media.caption,
+      album: media.album,
+      in_gallery: media.in_gallery,
+      sort: media.sort,
+      created_at: media.created_at,
+    })
+    .from(media)
+    .where(viewFilter(view))
+    .orderBy(desc(media.in_gallery), asc(media.sort), desc(media.created_at))
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE)
+    .all()
+  const counts = VIEWS.map((v) => db.select({ n: count() }).from(media).where(viewFilter(v)).get()!.n)
   const hrefFor = (v: View, p = 1) => {
     const qs = new URLSearchParams()
     if (v !== 'all') qs.set('view', v)
@@ -75,10 +79,10 @@ export default async function MediaLibraryPage({ searchParams }: PageProps<'/adm
 
       <Tabs
         active={view}
-        items={VIEWS.map((v, i) => ({ key: v, label: VIEW_LABEL[v], href: hrefFor(v), count: counts[i]?.count ?? 0 }))}
+        items={VIEWS.map((v, i) => ({ key: v, label: VIEW_LABEL[v], href: hrefFor(v), count: counts[i] }))}
       />
 
-      {!rows?.length ? (
+      {!rows.length ? (
         <EmptyState
           title={view === 'all' ? 'No photos yet' : `No photos in “${VIEW_LABEL[view]}”`}
           description="Upload clinic, therapy-room or event photos above. Photos marked “Show in the public gallery” appear on the Gallery page."
@@ -172,7 +176,7 @@ export default async function MediaLibraryPage({ searchParams }: PageProps<'/adm
           })}
         </ul>
       )}
-      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} hrefFor={(p) => hrefFor(view, p)} />
+      <Pagination page={page} pageSize={PAGE_SIZE} total={counts[VIEWS.indexOf(view)]} hrefFor={(p) => hrefFor(view, p)} />
     </>
   )
 }

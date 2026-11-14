@@ -1,5 +1,9 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, inArray } from 'drizzle-orm'
+import { db, appointments } from '@/lib/db'
+import { rescheduleAppointment as rescheduleInDb } from '@/lib/db/procedures'
+import { DbError, isSlotTaken } from '@/lib/db/errors'
+import { iso } from '@/lib/db/time'
 import { getBookingSettingsFresh } from '@/lib/settings'
 import { audit } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
@@ -52,37 +56,37 @@ const snapshot = (a: Pick<AppointmentRow, 'status' | 'start_at' | 'ref' | 'payme
  * Returns 'conflict' when the slot was taken after the hold expired (payments then refunds).
  */
 export async function confirmAppointmentAfterPayment(appointmentId: string): Promise<'confirmed' | 'already' | 'conflict' | 'not_found'> {
-  const db = serviceDb()
-  const { data: row, error: readError } = await db.from('appointments').select('id, status, ref').eq('id', appointmentId).maybeSingle()
-  if (readError) throw new Error(`confirm: ${readError.message}`)
+  const row = db
+    .select({ id: appointments.id, status: appointments.status, ref: appointments.ref })
+    .from(appointments)
+    .where(eq(appointments.id, appointmentId))
+    .get()
   if (!row) return 'not_found'
   if (row.status === 'confirmed' || row.status === 'completed' || row.status === 'no_show') return 'already'
   if (row.status === 'cancelled') return 'conflict'
 
   // held or expired → confirmed. If the hold expired and someone else took the time,
-  // the exclusion constraint rejects the update with 23P01.
-  const { data: updated, error } = await db
-    .from('appointments')
-    .update({ status: 'confirmed', hold_expires_at: null })
-    .eq('id', appointmentId)
-    .in('status', ['held', 'expired'])
-    .select('id')
-    .maybeSingle()
-
-  if (error) {
-    if (error.code === '23P01' || error.code === '40P01') {
-      await audit(null, 'appointment.payment_conflict', 'appointment', appointmentId, { before: { status: row.status } })
-      runAfter('payment-conflict-alert', async () => {
-        const ctx = await loadAppointment(appointmentId)
-        if (ctx) await sendStaffAlert(staffText.conflict(alertInput(ctx)), appointmentId)
-      })
-      return 'conflict'
-    }
-    throw new Error(`confirm: ${error.message}`)
+  // the no-overlap trigger rejects the update.
+  let updated: { id: string } | undefined
+  try {
+    updated = db
+      .update(appointments)
+      .set({ status: 'confirmed', hold_expires_at: null })
+      .where(and(eq(appointments.id, appointmentId), inArray(appointments.status, ['held', 'expired'])))
+      .returning({ id: appointments.id })
+      .get()
+  } catch (e) {
+    if (!isSlotTaken(e)) throw e
+    await audit(null, 'appointment.payment_conflict', 'appointment', appointmentId, { before: { status: row.status } })
+    runAfter('payment-conflict-alert', async () => {
+      const ctx = await loadAppointment(appointmentId)
+      if (ctx) await sendStaffAlert(staffText.conflict(alertInput(ctx)), appointmentId)
+    })
+    return 'conflict'
   }
   if (!updated) {
     // Lost a race with another confirmation (webhook + checkout verification arriving together).
-    const { data: again } = await db.from('appointments').select('status').eq('id', appointmentId).maybeSingle()
+    const again = db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, appointmentId)).get()
     if (!again) return 'not_found'
     return again.status === 'confirmed' || again.status === 'completed' ? 'already' : 'conflict'
   }
@@ -126,20 +130,18 @@ export async function cancelAppointment(
   if (ctx.appt.status !== 'held' && ctx.appt.status !== 'confirmed') return { ok: false, error: 'not_cancellable' }
 
   const now = new Date()
-  const { data: updated, error } = await serviceDb()
-    .from('appointments')
-    .update({
+  const updated = db
+    .update(appointments)
+    .set({
       status: 'cancelled',
-      cancelled_at: now.toISOString(),
+      cancelled_at: iso(now),
       cancelled_by: by,
       cancel_reason: reason?.slice(0, 500) || null,
       hold_expires_at: null,
     })
-    .eq('id', id)
-    .in('status', ['held', 'confirmed'])
-    .select('id')
-    .maybeSingle()
-  if (error) throw new Error(`cancel: ${error.message}`)
+    .where(and(eq(appointments.id, id), inArray(appointments.status, ['held', 'confirmed'])))
+    .returning({ id: appointments.id })
+    .get()
   if (!updated) return { ok: false, error: 'not_cancellable' }
 
   const { paid } = await paidPaiseFor(id)
@@ -171,7 +173,7 @@ export async function cancelAppointment(
 
   runAfter('cancelled', async () => {
     await deleteEvent(ctx.doctor.google_calendar_id, ctx.appt.google_event_id)
-    if (ctx.appt.google_event_id) await serviceDb().from('appointments').update({ google_event_id: null }).eq('id', id)
+    if (ctx.appt.google_event_id) db.update(appointments).set({ google_event_id: null }).where(eq(appointments.id, id)).run()
     if (opts.notify !== false) {
       await sendPatientNotice('cancelled', ctx, { refund: { paidPaise: paid, refundedPaise, refundFailed } })
     }
@@ -189,9 +191,9 @@ export type RescheduleResult =
   | { ok: false; error: 'not_found' | 'not_reschedulable' | 'slot_taken' | 'hold_expired' }
 
 /**
- * Move a live appointment to a new start. Atomic in the database (reschedule_appointment):
- * the old row is cancelled with reason "rescheduled", the new row keeps the token hash, fee,
- * payment mode and confirmed status, and payments/invoices move with it.
+ * Move a live appointment to a new start. Atomic in the database (rescheduleAppointment in
+ * src/lib/db/procedures.ts): the old row is cancelled with reason "rescheduled", the new row keeps
+ * the token hash, fee, payment mode and confirmed status, and payments/invoices move with it.
  */
 export async function rescheduleAppointment(id: string, newStartISO: string, actor?: Actor, opts: { notify?: boolean } = {}): Promise<RescheduleResult> {
   const ctx = await loadAppointment(id)
@@ -207,21 +209,21 @@ export async function rescheduleAppointment(id: string, newStartISO: string, act
   if (!slot || !slot.available) return { ok: false, error: 'slot_taken' }
 
   const settings = await getBookingSettingsFresh()
-  const { data, error } = await serviceDb().rpc('reschedule_appointment', {
-    p_appointment_id: id,
-    p_new_start: slot.start,
-    p_hold_minutes: settings.holdMinutes,
-    p_cancelled_by: staff ? 'staff' : 'patient',
-    ...(actor ? { p_actor: actor.id } : {}),
-  })
-  if (error) {
-    // 40P01: a concurrent booking for the same time won the exclusion-constraint race.
-    if (error.code === '23P01' || error.code === '40P01') return { ok: false, error: 'slot_taken' }
-    if (error.message.includes('hold_expired')) return { ok: false, error: 'hold_expired' }
-    if (error.code === '22023' || error.code === 'P0002') return { ok: false, error: 'not_reschedulable' }
-    throw new Error(`reschedule: ${error.message}`)
+  let fresh: AppointmentRow
+  try {
+    fresh = rescheduleInDb({
+      appointmentId: id,
+      newStart: slot.start,
+      holdMinutes: settings.holdMinutes,
+      cancelledBy: staff ? 'staff' : 'patient',
+      actor: actor?.id,
+    })
+  } catch (e) {
+    // A concurrent booking for the same time won the race (no-overlap trigger).
+    if (isSlotTaken(e)) return { ok: false, error: 'slot_taken' }
+    if (e instanceof DbError) return { ok: false, error: e.message === 'hold_expired' ? 'hold_expired' : 'not_reschedulable' }
+    throw e
   }
-  const fresh = data as AppointmentRow
 
   await audit(actor ?? null, 'appointment.reschedule', 'appointment', fresh.id, {
     before: { id, ...snapshot(ctx.appt) },
@@ -252,16 +254,17 @@ export async function confirmByStaff(id: string, actor: Actor): Promise<SimpleRe
   if (ctx.appt.status === 'confirmed') return { ok: true }
   if (ctx.appt.status !== 'held' && ctx.appt.status !== 'expired') return { ok: false, error: `A ${ctx.appt.status} appointment cannot be confirmed.` }
   const { paid } = await paidPaiseFor(id)
-  const { data, error } = await serviceDb()
-    .from('appointments')
-    .update({ status: 'confirmed', hold_expires_at: null, ...(paid > 0 ? {} : { payment_mode: 'at_clinic' as const }) })
-    .eq('id', id)
-    .in('status', ['held', 'expired'])
-    .select('id')
-    .maybeSingle()
-  if (error) {
-    if (error.code === '23P01' || error.code === '40P01') return { ok: false, error: 'That time has been taken by another booking. Reschedule instead.' }
-    throw new Error(error.message)
+  let data: { id: string } | undefined
+  try {
+    data = db
+      .update(appointments)
+      .set({ status: 'confirmed', hold_expires_at: null, ...(paid > 0 ? {} : { payment_mode: 'at_clinic' as const }) })
+      .where(and(eq(appointments.id, id), inArray(appointments.status, ['held', 'expired'])))
+      .returning({ id: appointments.id })
+      .get()
+  } catch (e) {
+    if (isSlotTaken(e)) return { ok: false, error: 'That time has been taken by another booking. Reschedule instead.' }
+    throw e
   }
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
   await audit(actor ?? null, 'appointment.confirm_staff', 'appointment', id, {
@@ -278,13 +281,19 @@ export async function confirmByStaff(id: string, actor: Actor): Promise<SimpleRe
 }
 
 export async function markArrived(id: string, actor: Actor): Promise<SimpleResult> {
-  const { data: before } = await serviceDb().from('appointments').select('status, arrived_at').eq('id', id).maybeSingle()
+  const before = db
+    .select({ status: appointments.status, arrived_at: appointments.arrived_at })
+    .from(appointments)
+    .where(eq(appointments.id, id))
+    .get()
   if (!before) return { ok: false, error: 'Appointment not found.' }
   if (before.status !== 'confirmed') return { ok: false, error: 'Only confirmed appointments can be marked arrived.' }
   if (before.arrived_at) return { ok: true }
-  const at = new Date().toISOString()
-  const { error } = await serviceDb().from('appointments').update({ arrived_at: at }).eq('id', id).eq('status', 'confirmed')
-  if (error) throw new Error(error.message)
+  const at = iso()
+  db.update(appointments)
+    .set({ arrived_at: at })
+    .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed')))
+    .run()
   await audit(actor ?? null, 'appointment.arrived', 'appointment', id, { before: { arrived_at: null }, after: { arrived_at: at } })
   return { ok: true }
 }
@@ -295,21 +304,19 @@ export async function markCompleted(id: string, actor: Actor, opts: { requestFee
   if (!ctx) return { ok: false, error: 'Appointment not found.' }
   if (ctx.appt.status === 'completed') return { ok: true }
   if (ctx.appt.status !== 'confirmed') return { ok: false, error: 'Only confirmed appointments can be completed.' }
-  const at = new Date().toISOString()
+  const at = iso()
   const askFeedback = opts.requestFeedback !== false && !ctx.appt.feedback_requested_at
-  const { data, error } = await serviceDb()
-    .from('appointments')
-    .update({
+  const data = db
+    .update(appointments)
+    .set({
       status: 'completed',
       completed_at: at,
       arrived_at: ctx.appt.arrived_at ?? at,
       ...(askFeedback ? { feedback_requested_at: at } : {}),
     })
-    .eq('id', id)
-    .eq('status', 'confirmed')
-    .select('id')
-    .maybeSingle()
-  if (error) throw new Error(error.message)
+    .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed')))
+    .returning({ id: appointments.id })
+    .get()
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
   await audit(actor ?? null, 'appointment.complete', 'appointment', id, { before: snapshot(ctx.appt), after: { status: 'completed', feedback_requested: askFeedback } })
   if (askFeedback) runAfter('feedback-request', () => sendPatientNotice('feedback', ctx))
@@ -320,14 +327,12 @@ export async function markNoShow(id: string, actor: Actor): Promise<SimpleResult
   const ctx = await loadAppointment(id)
   if (!ctx) return { ok: false, error: 'Appointment not found.' }
   if (ctx.appt.status !== 'confirmed') return { ok: false, error: 'Only confirmed appointments can be marked as no-show.' }
-  const { data, error } = await serviceDb()
-    .from('appointments')
-    .update({ status: 'no_show' })
-    .eq('id', id)
-    .eq('status', 'confirmed')
-    .select('id')
-    .maybeSingle()
-  if (error) throw new Error(error.message)
+  const data = db
+    .update(appointments)
+    .set({ status: 'no_show' })
+    .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed')))
+    .returning({ id: appointments.id })
+    .get()
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
   await audit(actor ?? null, 'appointment.no_show', 'appointment', id, { before: snapshot(ctx.appt), after: { status: 'no_show' } })
   return { ok: true }

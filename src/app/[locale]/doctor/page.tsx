@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { BadgeCheck, CalendarDays, GraduationCap, IdCard, Languages, Quote } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { format } from '@/i18n/translate'
+import { SITE_URL } from '@/config/site'
 import { getClinic, getSiteSettings } from '@/lib/settings'
 import { getPrimaryDoctor } from '@/lib/data/clinic'
 import { tx } from '@/lib/i18n-text'
@@ -60,7 +61,8 @@ export default async function DoctorPage() {
           data={physicianLd({
             name,
             url: localizedUrl(locale, '/doctor'),
-            image: doctor.photo_url,
+            // Uploaded photos are stored as site paths (/uploads/...); structured data needs absolute URLs.
+            image: doctor.photo_url ? new URL(doctor.photo_url, SITE_URL).href : null,
             qualifications: doctor.qualifications,
             description: bio || title,
           })}

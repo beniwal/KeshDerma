@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CalendarPlus, Phone } from 'lucide-react'
-import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { requireRole, can, doctorScope } from '@/lib/auth/staff'
+import { db, appointments, enquiries, patients, staff as staffTable } from '@/lib/db'
 import { PageHeader, Card, DetailList, StatusChip } from '@/components/admin/ui'
 import { formatDate, formatPhone } from '@/lib/format'
 import { telLink, waLink } from '@/lib/phone'
@@ -16,13 +17,30 @@ export const instant = false
 export default async function EnquiryDetailPage({ params }: PageProps<'/admin/enquiries/[id]'>) {
   const user = await requireRole('enquiries')
   const { id } = await params
-  const db = await sessionDb()
-  const { data: e } = await db.from('enquiries').select('*').eq('id', id).maybeSingle()
+  const e = db.select().from(enquiries).where(eq(enquiries.id, id)).get()
   if (!e) notFound()
-  const { data: staff } = can(user, 'enquiriesEdit')
-    ? await db.from('staff').select('user_id, full_name').eq('active', true).order('full_name')
-    : { data: [] }
-  const { data: patient } = await db.from('patients').select('id').eq('phone', e.phone).maybeSingle()
+  const staff = can(user, 'enquiriesEdit')
+    ? db
+        .select({ user_id: staffTable.user_id, full_name: staffTable.full_name })
+        .from(staffTable)
+        .where(eq(staffTable.active, true))
+        .orderBy(asc(staffTable.full_name))
+        .all()
+    : []
+  // A doctor only sees patients who have an appointment with them.
+  const scope = doctorScope(user)
+  const patient = db
+    .select({ id: patients.id })
+    .from(patients)
+    .where(
+      and(
+        eq(patients.phone, e.phone),
+        scope
+          ? inArray(patients.id, db.select({ id: appointments.patient_id }).from(appointments).where(eq(appointments.doctor_id, scope.doctorId)))
+          : undefined,
+      ),
+    )
+    .get()
 
   return (
     <>
@@ -76,7 +94,7 @@ export default async function EnquiryDetailPage({ params }: PageProps<'/admin/en
           <Card title="Follow-up">
             <EnquiryEditForm
               enquiry={{ id: e.id, status: e.status, assigned_to: e.assigned_to, notes: e.notes }}
-              staff={(staff ?? []).map((s) => ({ id: s.user_id, name: s.full_name }))}
+              staff={staff.map((s) => ({ id: s.user_id, name: s.full_name }))}
             />
           </Card>
         )}

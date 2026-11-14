@@ -18,14 +18,13 @@ Not done yet: Lighthouse on throttled mobile, Google Rich Results Test, and a sa
 
 ## How to run it
 
-1. Start the services. Supabase runs in Docker; the app runs on port 3100.
+1. Start the app on port 3100. The first run creates `data/keshderma.db` with the starter content and local staff logins; later runs apply new migrations.
 
    ```bash
-   pnpm db:start
    pnpm dev
    ```
 
-2. Rebuild the database if it is empty or a migration changed.
+2. Start again from a fresh database if earlier runs left data behind.
 
    ```bash
    pnpm db:reset
@@ -91,7 +90,7 @@ All six workstreams finished on 14 Nov. Each section lists what it built, how it
   - Post page with table of contents, reading progress, FAQ, author box, disclaimer, share links, related posts and a booking CTA, plus BlogPosting, FAQPage and breadcrumb JSON-LD and hreflang.
   - Admin blog editor (Tiptap, image upload, SEO preview, scheduling, Hindi copy) and categories.
   - `sitemap.ts`, `robots.ts`, Open Graph images, and the publish-scheduled cron route.
-  - Seed of 6 categories and 7 English and 4 Hindi posts in `supabase/seeds/20_blog.sql`.
+  - Seed of 6 categories and 7 English and 4 Hindi posts in `src/lib/db/seed/starter.json`.
   - `LatestPostsSection` and `RelatedPostsForTopic` render real posts.
 - **Verified:**
   - `tests/e2e/blog.spec.ts` passed 20/20, including a no-JavaScript run.
@@ -110,9 +109,9 @@ All six workstreams finished on 14 Nov. Each section lists what it built, how it
   - 68 unit tests and 6 database tests, including the parallel-booking race.
   - `tests/e2e/booking.spec.ts`, which passes on phone and desktop.
 - **Open items:**
-  - Postgres can report a booking race as a deadlock (`40P01`); callers retry once or treat it as "taken".
+  - Two bookings for the same time can't both succeed: a database trigger refuses the second, and callers report it as "taken".
   - `notification_log.payload.buttonUrlSuffix` stores the signed manage token so messages can be retried. Consider redacting it at rest.
-  - Google Calendar and live WhatsApp or Resend delivery are untested without keys.
+  - Google Calendar and live WhatsApp delivery are untested without keys.
 
 ### 5. Payments: done 14 Nov (agent `a335eba397c3096c6`)
 
@@ -165,7 +164,7 @@ All six workstreams finished on 14 Nov. Each section lists what it built, how it
 
 People, not code, need to do these:
 
-1. **Accounts and keys:** Razorpay (test, then live after KYC), Meta WhatsApp templates in English and Hindi, Resend, Google Places and Calendar, Turnstile, and Supabase in Mumbai. See the README's "Going live" section. The app deploys to the Plesk server shared with rnch.org on every push to `main` ([deploy/README.md](../deploy/README.md)).
+1. **Accounts and keys:** Razorpay (test, then live after KYC), Meta WhatsApp templates in English and Hindi, an SMTP mailbox, Google Places and Calendar, and Turnstile. See the README's "Going live" section. The app deploys to the Plesk server shared with rnch.org on every push to `main` ([deploy/README.md](../deploy/README.md)).
 2. **Clinic facts:** the doctor's full name, qualifications, registration number and photo; the address, hours and phones; GSTIN; the Google Place ID; real fees and the cancellation policy; gallery photos.
 3. **Content review:**
    - The doctor reviews every condition, treatment and blog page; each is flagged until marked reviewed.

@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ExternalLink, Plus, Tags } from 'lucide-react'
+import { and, count, desc, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, blog_post_categories, blog_posts } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
 import { formatDate } from '@/lib/format'
 import { Chip, EmptyState, PageHeader, Pagination, Select, StatusChip, Table, Tabs, TD, TH, THead, TR } from '@/components/admin/ui'
 import { loadCategories, POST_STATUSES, type PostStatus } from './data'
@@ -11,18 +13,6 @@ export const metadata: Metadata = { title: 'Blog' }
 export const instant = false
 
 const PAGE_SIZE = 25
-
-type Row = {
-  id: string
-  slug: string
-  locale: string
-  title: string
-  status: PostStatus
-  published_at: string | null
-  updated_at: string
-  translation_group: string
-  blog_post_categories: { blog_categories: { slug: string; name: { en: string } } | null }[]
-}
 
 export default async function BlogAdminPage({ searchParams }: PageProps<'/admin/content/blog'>) {
   await requireRole('content')
@@ -33,35 +23,33 @@ export default async function BlogAdminPage({ searchParams }: PageProps<'/admin/
   const category = one(sp.category)
   const q = one(sp.q).slice(0, 80)
   const page = Math.max(1, Number(one(sp.page)) || 1)
-  const db = serviceDb()
   const categories = await loadCategories()
   const cat = categories.find((c) => c.slug === category)
 
-  let postIds: string[] | null = null
-  if (cat) {
-    const { data } = await db.from('blog_post_categories').select('post_id').eq('category_id', cat.id)
-    postIds = (data ?? []).map((r) => r.post_id)
-  }
+  const filters: SQL[] = []
+  if (status !== 'all') filters.push(eq(blog_posts.status, status))
+  if (locale) filters.push(eq(blog_posts.locale, locale as 'en' | 'hi'))
+  if (cat) filters.push(inArray(blog_posts.id, db.select({ id: blog_post_categories.post_id }).from(blog_post_categories).where(eq(blog_post_categories.category_id, cat.id))))
+  if (q) filters.push(or(contains(blog_posts.title, q), contains(blog_posts.slug, q))!)
+  const where = and(...filters)
 
-  let query = db
-    .from('blog_posts')
-    .select('id, slug, locale, title, status, published_at, updated_at, translation_group, blog_post_categories(blog_categories(slug, name))', { count: 'exact' })
-    .order('updated_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (status !== 'all') query = query.eq('status', status)
-  if (locale) query = query.eq('locale', locale)
-  if (postIds) query = query.in('id', postIds.length ? postIds : ['00000000-0000-0000-0000-000000000000'])
-  if (q) {
-    const safe = q.replace(/[%_,()\\*:."']/g, ' ').trim()
-    if (safe) query = query.or(`title.ilike.*${safe}*,slug.ilike.*${safe}*`)
-  }
-  const { data, count } = await query
-  const rows = (data ?? []) as unknown as Row[]
+  const rows = await db.query.blog_posts.findMany({
+    columns: { id: true, slug: true, locale: true, title: true, status: true, published_at: true, updated_at: true, translation_group: true },
+    with: { blog_post_categories: { with: { category: { columns: { slug: true, name: true } } } } },
+    where,
+    orderBy: [desc(blog_posts.updated_at)],
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  })
+  const total = db.select({ n: count() }).from(blog_posts).where(where).get()!.n
 
-  const counts = await Promise.all(POST_STATUSES.map((s) => db.from('blog_posts').select('id', { count: 'exact', head: true }).eq('status', s)))
-  const { data: groups } = await db.from('blog_posts').select('translation_group, locale').in('translation_group', rows.map((r) => r.translation_group).length ? rows.map((r) => r.translation_group) : ['00000000-0000-0000-0000-000000000000'])
+  const counts = POST_STATUSES.map((s) => db.select({ n: count() }).from(blog_posts).where(eq(blog_posts.status, s)).get()!.n)
+  const groupIds = rows.map((r) => r.translation_group)
+  const groups = groupIds.length
+    ? db.select({ translation_group: blog_posts.translation_group, locale: blog_posts.locale }).from(blog_posts).where(inArray(blog_posts.translation_group, groupIds)).all()
+    : []
   const localesByGroup = new Map<string, Set<string>>()
-  for (const g of groups ?? []) localesByGroup.set(g.translation_group, (localesByGroup.get(g.translation_group) ?? new Set()).add(g.locale))
+  for (const g of groups) localesByGroup.set(g.translation_group, (localesByGroup.get(g.translation_group) ?? new Set()).add(g.locale))
 
   const qs = (over: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams()
@@ -96,7 +84,7 @@ export default async function BlogAdminPage({ searchParams }: PageProps<'/admin/
         active={status}
         items={[
           { key: 'all', label: 'All', href: qs({ status: '', page: 1 }) },
-          ...POST_STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: qs({ status: s, page: 1 }), count: counts[i].count ?? 0 })),
+          ...POST_STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: qs({ status: s, page: 1 }), count: counts[i] })),
         ]}
       />
       <form className="mb-5 flex flex-wrap items-end gap-3" role="search">
@@ -180,7 +168,7 @@ export default async function BlogAdminPage({ searchParams }: PageProps<'/admin/
                   </TD>
                   <TD className="text-xs text-muted">
                     {r.blog_post_categories
-                      .map((pc) => pc.blog_categories?.name.en)
+                      .map((pc) => pc.category?.name.en)
                       .filter(Boolean)
                       .join(', ') || '—'}
                   </TD>
@@ -199,7 +187,7 @@ export default async function BlogAdminPage({ searchParams }: PageProps<'/admin/
           </tbody>
         </Table>
       )}
-      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} hrefFor={(p) => qs({ page: p })} />
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(p) => qs({ page: p })} />
     </>
   )
 }

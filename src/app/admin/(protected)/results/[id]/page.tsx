@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ExternalLink, ShieldOff } from 'lucide-react'
+import { eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, results_cases } from '@/lib/db'
 import { signedPrivateUrl } from '@/lib/storage'
 import { listContent } from '@/lib/data/content'
 import { formatDate, formatISODate } from '@/lib/format'
@@ -21,17 +22,33 @@ export default async function ResultsCasePage({ params }: PageProps<'/admin/resu
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
 
-  const [{ data: c }, conditions] = await Promise.all([
-    serviceDb()
-      .from('results_cases')
-      .select(
-        'id, brand, condition_slug, title, summary, duration_weeks, sort, before_private_path, after_private_path, before_public_url, after_public_url, consent_on_file, consent_date, consent_scope, consent_doc_path, consent_withdrawn_at, published, published_at, created_at',
-      )
-      .eq('id', id)
-      .maybeSingle(),
-    listContent('condition', 'en').catch(() => []),
-  ])
+  const c = db
+    .select({
+      id: results_cases.id,
+      brand: results_cases.brand,
+      condition_slug: results_cases.condition_slug,
+      title: results_cases.title,
+      summary: results_cases.summary,
+      duration_weeks: results_cases.duration_weeks,
+      sort: results_cases.sort,
+      before_private_path: results_cases.before_private_path,
+      after_private_path: results_cases.after_private_path,
+      before_public_url: results_cases.before_public_url,
+      after_public_url: results_cases.after_public_url,
+      consent_on_file: results_cases.consent_on_file,
+      consent_date: results_cases.consent_date,
+      consent_scope: results_cases.consent_scope,
+      consent_doc_path: results_cases.consent_doc_path,
+      consent_withdrawn_at: results_cases.consent_withdrawn_at,
+      published: results_cases.published,
+      published_at: results_cases.published_at,
+      created_at: results_cases.created_at,
+    })
+    .from(results_cases)
+    .where(eq(results_cases.id, id))
+    .get()
   if (!c) notFound()
+  const conditions = await listContent('condition', 'en').catch(() => [])
 
   const [beforeUrl, afterUrl, consentUrl] = await Promise.all([
     c.before_private_path ? signedPrivateUrl(c.before_private_path, 600) : null,

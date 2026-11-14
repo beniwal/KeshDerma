@@ -1,9 +1,13 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { updateTag } from 'next/cache'
+import { and, eq, inArray, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, blog_categories, blog_post_categories, blog_posts } from '@/lib/db'
+import { isUniqueViolation } from '@/lib/db/errors'
+import { iso } from '@/lib/db/time'
+import type { Json } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
 import { SITE_URL } from '@/config/site'
@@ -11,9 +15,9 @@ import { failure, success, str, type ActionState } from '@/lib/admin/action-stat
 import { cleanFaqs, excerptFromText, isReservedSlug, isValidSlug } from '@/lib/blog/content'
 import { renderPost } from '@/lib/blog/render'
 import { parseTags, resolvePublishState, type EditorStatus } from '@/lib/blog/publishing'
-import type { Json } from '@/lib/supabase/database.types'
 
 const optionalUuid = z.union([z.uuid(), z.literal('')])
+const NO_ID = '00000000-0000-0000-0000-000000000000'
 
 const postSchema = z.object({
   id: optionalUuid,
@@ -25,7 +29,8 @@ const postSchema = z.object({
     .refine(isValidSlug, 'Use lowercase letters, numbers and single hyphens, e.g. hair-fall-in-monsoon.')
     .refine((s) => !isReservedSlug(s), 'This address is reserved. Choose another slug.'),
   excerpt: z.string().max(300, 'Keep the excerpt under 300 characters.'),
-  cover_image: z.union([z.url(), z.literal('')]),
+  // Uploaded covers are site paths (/uploads/blog/...); older posts may hold a full URL.
+  cover_image: z.union([z.url(), z.string().regex(/^\/uploads\/(?:[\w-]+\/)*[\w-]+\.\w+$/), z.literal('')]),
   cover_alt: z.string().max(300),
   content: z.string().max(900_000, 'The article is too long to save in one go.'),
   categories: z.array(z.uuid()).max(6),
@@ -82,24 +87,46 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     return failure('Please correct the highlighted fields.', fieldErrors)
   }
   const v = parsed.data
-  const db = serviceDb()
 
-  const { data: existing } = v.id
-    ? await db.from('blog_posts').select('id, slug, status, published_at, translation_group, cover_image').eq('id', v.id).maybeSingle()
-    : { data: null }
+  const existing = v.id
+    ? (db
+        .select({
+          id: blog_posts.id,
+          slug: blog_posts.slug,
+          status: blog_posts.status,
+          published_at: blog_posts.published_at,
+          translation_group: blog_posts.translation_group,
+          cover_image: blog_posts.cover_image,
+        })
+        .from(blog_posts)
+        .where(eq(blog_posts.id, v.id))
+        .get() ?? null)
+    : null
   if (v.id && !existing) return failure('This post no longer exists.')
 
   // Slug must be unique per language (the database enforces it too; this gives a friendly message).
-  const { data: clash } = await db.from('blog_posts').select('id').eq('slug', v.slug).eq('locale', v.locale).neq('id', v.id || '00000000-0000-0000-0000-000000000000').maybeSingle()
-  if (clash) return failure('Please correct the highlighted fields.', { slug: 'Another post in this language already uses this slug.' })
+  const slugTaken = { slug: 'Another post in this language already uses this slug.' }
+  const clash = db
+    .select({ id: blog_posts.id })
+    .from(blog_posts)
+    .where(and(eq(blog_posts.slug, v.slug), eq(blog_posts.locale, v.locale), ne(blog_posts.id, v.id || NO_ID)))
+    .get()
+  if (clash) return failure('Please correct the highlighted fields.', slugTaken)
 
   // Translations share one slug: renaming must not collide with a sibling's language either.
-  let siblings: { id: string; locale: string }[] = []
+  let siblings: { id: string; locale: 'en' | 'hi' }[] = []
   if (existing && existing.slug !== v.slug) {
-    const { data } = await db.from('blog_posts').select('id, locale').eq('translation_group', existing.translation_group).neq('id', existing.id)
-    siblings = data ?? []
+    siblings = db
+      .select({ id: blog_posts.id, locale: blog_posts.locale })
+      .from(blog_posts)
+      .where(and(eq(blog_posts.translation_group, existing.translation_group), ne(blog_posts.id, existing.id)))
+      .all()
     for (const s of siblings) {
-      const { data: c } = await db.from('blog_posts').select('id').eq('slug', v.slug).eq('locale', s.locale).neq('id', s.id).maybeSingle()
+      const c = db
+        .select({ id: blog_posts.id })
+        .from(blog_posts)
+        .where(and(eq(blog_posts.slug, v.slug), eq(blog_posts.locale, s.locale), ne(blog_posts.id, s.id)))
+        .get()
       if (c) return failure('Please correct the highlighted fields.', { slug: `The ${s.locale === 'hi' ? 'Hindi' : 'English'} version cannot use this slug: it is taken.` })
     }
   }
@@ -128,7 +155,7 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     content: rendered.content as unknown as Json,
     content_html: rendered.html,
     content_text: rendered.text,
-    // jsonb NOT NULL columns: always an array.
+    // JSON NOT NULL columns: always an array.
     toc: (rendered.toc ?? []) as unknown as NonNullable<Json>,
     faqs: (faqs ?? []) as unknown as NonNullable<Json>,
     reading_minutes: rendered.readingMinutes,
@@ -136,27 +163,34 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     reviewed_by: v.reviewed_by || null,
     reviewed_at: v.reviewed_at || null,
     status: publish.status,
-    published_at: publish.publishedAt,
+    // The editor's IST wall-clock input is converted to UTC above; store it in the canonical form.
+    published_at: publish.publishedAt ? iso(publish.publishedAt) : null,
     seo_title: v.seo_title || null,
     seo_description: v.seo_description || null,
     tags: parseTags(v.tags),
   }
 
-  let id = v.id
-  if (existing) {
-    const { error } = await db.from('blog_posts').update(row).eq('id', existing.id)
-    if (error) return failure(`Could not save: ${error.message}`)
-    if (siblings.length) await db.from('blog_posts').update({ slug: v.slug }).in('id', siblings.map((s) => s.id))
-  } else {
-    const { data, error } = await db.from('blog_posts').insert({ ...row, created_by: user.id }).select('id').single()
-    if (error) return failure(`Could not save: ${error.message}`)
-    id = data.id
-  }
-
-  await db.from('blog_post_categories').delete().eq('post_id', id)
-  if (v.categories.length) {
-    const { error } = await db.from('blog_post_categories').insert(v.categories.map((category_id) => ({ post_id: id, category_id })))
-    if (error) return failure(`Saved, but the categories could not be updated: ${error.message}`)
+  // The post, its renamed translations and its categories are saved together or not at all.
+  let id: string
+  try {
+    id = db.transaction((tx) => {
+      let postId: string
+      if (existing) {
+        tx.update(blog_posts).set(row).where(eq(blog_posts.id, existing.id)).run()
+        if (siblings.length) tx.update(blog_posts).set({ slug: v.slug }).where(inArray(blog_posts.id, siblings.map((s) => s.id))).run()
+        postId = existing.id
+      } else {
+        postId = tx.insert(blog_posts).values({ ...row, created_by: user.id }).returning({ id: blog_posts.id }).get().id
+      }
+      tx.delete(blog_post_categories).where(eq(blog_post_categories.post_id, postId)).run()
+      const categories = [...new Set(v.categories)]
+      if (categories.length) tx.insert(blog_post_categories).values(categories.map((category_id) => ({ post_id: postId, category_id }))).run()
+      return postId
+    })
+  } catch (e) {
+    // Another save took the slug between the check above and this write.
+    if (isUniqueViolation(e)) return failure('Please correct the highlighted fields.', slugTaken)
+    throw e
   }
 
   const summary = { slug: row.slug, locale: row.locale, status: row.status, published_at: row.published_at, title: row.title }
@@ -176,11 +210,13 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
 export async function deletePost(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const db = serviceDb()
-  const { data: before } = await db.from('blog_posts').select('slug, locale, title, status').eq('id', id).maybeSingle()
+  const before = db
+    .select({ slug: blog_posts.slug, locale: blog_posts.locale, title: blog_posts.title, status: blog_posts.status })
+    .from(blog_posts)
+    .where(eq(blog_posts.id, id))
+    .get()
   if (before) {
-    const { error } = await db.from('blog_posts').delete().eq('id', id)
-    if (error) throw new Error(error.message)
+    db.delete(blog_posts).where(eq(blog_posts.id, id)).run()
     await audit(user, 'blog.delete', 'blog_post', id, { before })
     invalidate(before.slug)
   }
@@ -191,43 +227,51 @@ export async function deletePost(fd: FormData): Promise<void> {
 export async function createHindiVersion(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const db = serviceDb()
-  const { data: src } = await db.from('blog_posts').select('*, blog_post_categories(category_id)').eq('id', id).maybeSingle()
+  const src = await db.query.blog_posts.findFirst({
+    where: eq(blog_posts.id, id),
+    with: { blog_post_categories: { columns: { category_id: true } } },
+  })
   if (!src) redirect('/admin/content/blog')
-  const { data: existing } = await db.from('blog_posts').select('id').eq('translation_group', src.translation_group).eq('locale', 'hi').maybeSingle()
+  const existing = db
+    .select({ id: blog_posts.id })
+    .from(blog_posts)
+    .where(and(eq(blog_posts.translation_group, src.translation_group), eq(blog_posts.locale, 'hi')))
+    .get()
   if (existing) redirect(`/admin/content/blog/${existing.id}`)
 
-  const { data: copy, error } = await db
-    .from('blog_posts')
-    .insert({
-      slug: src.slug,
-      locale: 'hi',
-      translation_group: src.translation_group,
-      title: src.title,
-      excerpt: src.excerpt,
-      cover_image: src.cover_image,
-      cover_alt: src.cover_alt,
-      content: src.content,
-      content_html: src.content_html,
-      content_text: src.content_text,
-      toc: src.toc,
-      faqs: src.faqs,
-      reading_minutes: src.reading_minutes,
-      author_id: src.author_id,
-      reviewed_by: src.reviewed_by,
-      reviewed_at: null,
-      status: 'draft',
-      published_at: null,
-      seo_title: src.seo_title,
-      seo_description: src.seo_description,
-      tags: src.tags,
-      created_by: user.id,
-    })
-    .select('id')
-    .single()
-  if (error) throw new Error(error.message)
-  const cats = (src as unknown as { blog_post_categories: { category_id: string }[] }).blog_post_categories ?? []
-  if (cats.length) await db.from('blog_post_categories').insert(cats.map((c) => ({ post_id: copy.id, category_id: c.category_id })))
+  const copy = db.transaction((tx) => {
+    const created = tx
+      .insert(blog_posts)
+      .values({
+        slug: src.slug,
+        locale: 'hi',
+        translation_group: src.translation_group,
+        title: src.title,
+        excerpt: src.excerpt,
+        cover_image: src.cover_image,
+        cover_alt: src.cover_alt,
+        content: src.content,
+        content_html: src.content_html,
+        content_text: src.content_text,
+        toc: src.toc,
+        faqs: src.faqs,
+        reading_minutes: src.reading_minutes,
+        author_id: src.author_id,
+        reviewed_by: src.reviewed_by,
+        reviewed_at: null,
+        status: 'draft',
+        published_at: null,
+        seo_title: src.seo_title,
+        seo_description: src.seo_description,
+        tags: src.tags,
+        created_by: user.id,
+      })
+      .returning({ id: blog_posts.id })
+      .get()
+    const cats = src.blog_post_categories
+    if (cats.length) tx.insert(blog_post_categories).values(cats.map((c) => ({ post_id: created.id, category_id: c.category_id }))).run()
+    return created
+  })
   await audit(user, 'blog.translate', 'blog_post', copy.id, { after: { from: id, locale: 'hi', slug: src.slug } })
   redirect(`/admin/content/blog/${copy.id}?created=1`)
 }
@@ -263,9 +307,13 @@ export async function saveCategory(_prev: ActionState, fd: FormData): Promise<Ac
     return failure('Please correct the highlighted fields.', fieldErrors)
   }
   const v = parsed.data
-  const db = serviceDb()
-  const { data: clash } = await db.from('blog_categories').select('id').eq('slug', v.slug).neq('id', v.id || '00000000-0000-0000-0000-000000000000').maybeSingle()
-  if (clash) return failure('Please correct the highlighted fields.', { slug: 'Another category already uses this slug.' })
+  const slugTaken = { slug: 'Another category already uses this slug.' }
+  const clash = db
+    .select({ id: blog_categories.id })
+    .from(blog_categories)
+    .where(and(eq(blog_categories.slug, v.slug), ne(blog_categories.id, v.id || NO_ID)))
+    .get()
+  if (clash) return failure('Please correct the highlighted fields.', slugTaken)
   const row = {
     slug: v.slug,
     name: { en: v.name_en, ...(v.name_hi ? { hi: v.name_hi } : {}) },
@@ -273,10 +321,17 @@ export async function saveCategory(_prev: ActionState, fd: FormData): Promise<Ac
     brand: v.brand,
     sort: v.sort,
   }
-  const { data, error } = v.id
-    ? await db.from('blog_categories').update(row).eq('id', v.id).select('id').single()
-    : await db.from('blog_categories').insert(row).select('id').single()
-  if (error) return failure(`Could not save: ${error.message}`)
+  let data: { id: string } | undefined
+  try {
+    data = v.id
+      ? db.update(blog_categories).set(row).where(eq(blog_categories.id, v.id)).returning({ id: blog_categories.id }).get()
+      : db.insert(blog_categories).values(row).returning({ id: blog_categories.id }).get()
+  } catch (e) {
+    // Another save took the slug between the check above and this write.
+    if (isUniqueViolation(e)) return failure('Please correct the highlighted fields.', slugTaken)
+    throw e
+  }
+  if (!data) return failure('Could not save: this category no longer exists.')
   await audit(user, v.id ? 'blog_category.update' : 'blog_category.create', 'blog_category', data.id, { after: row })
   updateTag(TAGS.blogCategories)
   updateTag(TAGS.blog)
@@ -286,11 +341,9 @@ export async function saveCategory(_prev: ActionState, fd: FormData): Promise<Ac
 export async function deleteCategory(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const db = serviceDb()
-  const { data: before } = await db.from('blog_categories').select('slug, name').eq('id', id).maybeSingle()
+  const before = db.select({ slug: blog_categories.slug, name: blog_categories.name }).from(blog_categories).where(eq(blog_categories.id, id)).get()
   if (before) {
-    const { error } = await db.from('blog_categories').delete().eq('id', id)
-    if (error) throw new Error(error.message)
+    db.delete(blog_categories).where(eq(blog_categories.id, id)).run()
     await audit(user, 'blog_category.delete', 'blog_category', id, { before })
     updateTag(TAGS.blogCategories)
     updateTag(TAGS.blog)

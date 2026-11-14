@@ -546,10 +546,10 @@
           "We may also disclose data when the law requires it. Some providers may process data outside India, with appropriate safeguards."
         ],
         "items": [
-          "Supabase: secure database, file storage and staff sign-in.",
+          "Our web host: the server that runs this website and stores its database and files.",
           "Razorpay: online payments and refunds.",
           "WhatsApp (Meta Platforms): appointment confirmations, reminders and replies.",
-          "Resend: transactional emails such as confirmations and receipts.",
+          "Our email provider: transactional emails such as confirmations and receipts.",
           "Google: the map on our contact page, reviews, calendar scheduling and, only if enabled, website analytics."
         ]
       },

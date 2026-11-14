@@ -7,7 +7,7 @@
  * - Candidate starts step by the rule's `slot_minutes` from the session start.
  * - A start is valid only if its *block* [start, start + duration + buffer) fits inside the session
  *   and overlaps no busy range (existing held/confirmed bookings use the same [start, block_end)
- *   range as the database exclusion constraint, so the engine and the constraint agree).
+ *   range as the database no-overlap trigger, so the engine and the trigger agree).
  * - Time off (holidays, leave) blocks the consultation window [start, start + duration):
  *   the buffer is clean-up time and may run into the doctor's leave.
  * - Lead time, booking horizon and the daily cap apply on top.

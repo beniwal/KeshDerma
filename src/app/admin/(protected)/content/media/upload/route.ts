@@ -5,7 +5,7 @@ import { TAGS } from '@/lib/cache-tags'
 import { UploadError, uploadPublicImage } from '@/lib/storage'
 
 /**
- * Upload one photo to the media library (public bucket, folder "gallery"). A route handler
+ * Upload one photo to the media library (public storage, folder "gallery"). A route handler
  * rather than a server action because photos are often larger than the 1 MB server-action body
  * limit. Same checks as an admin action: same-origin request, staff session, two-factor where
  * required and the `content` permission.

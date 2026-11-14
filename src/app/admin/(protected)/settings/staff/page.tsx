@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
+import { asc, desc, eq, sql } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, doctors as doctorsTable, staff as staffTable, users } from '@/lib/db'
 import { Card, Table, THead, TH, TR, TD, Chip } from '@/components/admin/ui'
 import { Dialog } from '@/components/admin/client'
 import { tx } from '@/lib/i18n-text'
 import { formatDate } from '@/lib/format'
 import { resetStaffMfa } from '../actions'
-import { InviteForm, StaffRowForm } from './StaffForms'
+import { InviteForm, ResendInviteForm, StaffRowForm } from './StaffForms'
 
 export const metadata: Metadata = { title: 'Staff' }
 export const instant = false
@@ -20,23 +21,25 @@ const ROLE_HELP: Record<string, string> = {
 
 export default async function StaffPage() {
   const me = await requireRole('settings')
-  const db = serviceDb()
-  const [{ data: staff }, { data: doctors }, users] = await Promise.all([
-    db.from('staff').select('*').order('active', { ascending: false }).order('full_name'),
-    db.from('doctors').select('id, name').order('sort'),
-    db.auth.admin.listUsers({ perPage: 200 }),
-  ])
-  const authById = new Map((users.data?.users ?? []).map((u) => [u.id, u]))
-  // The user listing does not include MFA factors; ask for each staff member's verified factors.
-  const factorCounts = new Map(
-    await Promise.all(
-      (staff ?? []).map(async (s) => {
-        const { data } = await db.auth.admin.mfa.listFactors({ userId: s.user_id })
-        return [s.user_id, (data?.factors ?? []).filter((f) => f.status === 'verified').length] as const
-      }),
-    ),
-  )
-  const doctorOptions = (doctors ?? []).map((d) => ({ id: d.id, name: tx(d.name, 'en') }))
+  // Only what the screen needs from users: never the password hash or two-factor secrets.
+  const staff = db
+    .select({
+      user_id: staffTable.user_id,
+      full_name: staffTable.full_name,
+      email: staffTable.email,
+      role: staffTable.role,
+      doctor_id: staffTable.doctor_id,
+      active: staffTable.active,
+      last_sign_in_at: users.last_sign_in_at,
+      invited: sql<boolean>`${users.password_hash} is null`.mapWith(Boolean),
+      mfa_on: sql<boolean>`${users.totp_confirmed_at} is not null`.mapWith(Boolean),
+    })
+    .from(staffTable)
+    .innerJoin(users, eq(users.id, staffTable.user_id))
+    .orderBy(desc(staffTable.active), asc(staffTable.full_name))
+    .all()
+  const doctors = db.select({ id: doctorsTable.id, name: doctorsTable.name }).from(doctorsTable).orderBy(asc(doctorsTable.sort)).all()
+  const doctorOptions = doctors.map((d) => ({ id: d.id, name: tx(d.name, 'en') }))
 
   return (
     <div className="space-y-6">
@@ -51,40 +54,37 @@ export default async function StaffPage() {
             </tr>
           </THead>
           <tbody>
-            {(staff ?? []).map((s) => {
-              const auth = authById.get(s.user_id)
-              const factors = factorCounts.get(s.user_id) ?? 0
-              return (
-                <TR key={s.user_id} className={s.active ? '' : 'opacity-60'}>
-                  <TD>
-                    <div className="font-semibold">{s.full_name}</div>
-                    <div className="text-xs text-muted">{s.email}</div>
-                    {!s.active && <Chip tone="muted" className="mt-1">deactivated</Chip>}
-                  </TD>
-                  <TD>
-                    <StaffRowForm staff={{ user_id: s.user_id, role: s.role, doctor_id: s.doctor_id, active: s.active }} doctors={doctorOptions} isSelf={s.user_id === me.id} />
-                  </TD>
-                  <TD className="text-xs text-muted">
-                    {auth?.last_sign_in_at ? `Last sign-in ${formatDate(auth.last_sign_in_at, 'dateTime')}` : auth?.invited_at ? 'Invitation sent' : '—'}
-                  </TD>
-                  <TD className="text-right">
-                    {factors > 0 ? (
-                      <div className="flex items-center justify-end gap-2">
-                        <Chip tone="green">on</Chip>
-                        {s.user_id !== me.id && (
-                          <form action={resetStaffMfa}>
-                            <input type="hidden" name="user_id" value={s.user_id} />
-                            <button className="text-xs font-semibold text-muted underline hover:text-danger">Reset</button>
-                          </form>
-                        )}
-                      </div>
-                    ) : (
-                      <Chip tone={s.role === 'owner' ? 'gold' : 'muted'}>{s.role === 'owner' ? 'required at next sign-in' : 'off'}</Chip>
-                    )}
-                  </TD>
-                </TR>
-              )
-            })}
+            {staff.map((s) => (
+              <TR key={s.user_id} className={s.active ? '' : 'opacity-60'}>
+                <TD>
+                  <div className="font-semibold">{s.full_name}</div>
+                  <div className="text-xs text-muted">{s.email}</div>
+                  {!s.active && <Chip tone="muted" className="mt-1">deactivated</Chip>}
+                </TD>
+                <TD>
+                  <StaffRowForm staff={{ user_id: s.user_id, role: s.role, doctor_id: s.doctor_id, active: s.active }} doctors={doctorOptions} isSelf={s.user_id === me.id} />
+                </TD>
+                <TD className="text-xs text-muted">
+                  {s.last_sign_in_at ? `Last sign-in ${formatDate(s.last_sign_in_at, 'dateTime')}` : s.invited ? 'Invitation sent' : '—'}
+                  {s.invited && s.active && <ResendInviteForm userId={s.user_id} />}
+                </TD>
+                <TD className="text-right">
+                  {s.mfa_on ? (
+                    <div className="flex items-center justify-end gap-2">
+                      <Chip tone="green">on</Chip>
+                      {s.user_id !== me.id && (
+                        <form action={resetStaffMfa}>
+                          <input type="hidden" name="user_id" value={s.user_id} />
+                          <button className="text-xs font-semibold text-muted underline hover:text-danger">Reset</button>
+                        </form>
+                      )}
+                    </div>
+                  ) : (
+                    <Chip tone={s.role === 'owner' ? 'gold' : 'muted'}>{s.role === 'owner' ? 'required at next sign-in' : 'off'}</Chip>
+                  )}
+                </TD>
+              </TR>
+            ))}
           </tbody>
         </Table>
       </Card>

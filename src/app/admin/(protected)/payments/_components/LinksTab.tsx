@@ -39,7 +39,7 @@ export async function LinksTab({ filters, page, canEdit }: { filters: PaymentFil
           </THead>
           <tbody>
             {rows.map((r) => {
-              const patient = r.patients as unknown as { name: string; phone: string } | null
+              const patient = r.patient
               const expired = r.status === 'created' && isPast(r.link_expires_at)
               const active = r.status === 'created' && !expired
               return (

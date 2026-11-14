@@ -1,11 +1,29 @@
 'use client'
 import { useActionState, useState } from 'react'
-import { inviteStaff, updateStaff } from '../actions'
+import { inviteStaff, resendInvite, updateStaff, type InviteState } from '../actions'
 import { Field, FormNotice, Input, Select } from '@/components/admin/ui'
-import { SubmitButton } from '@/components/admin/client'
+import { CopyButton, SubmitButton } from '@/components/admin/client'
+import { cn } from '@/components/ui/cn'
 import { initialActionState } from '@/lib/admin/action-state'
 
 type Doctor = { id: string; name: string }
+
+/** Result of an invitation: the message, then the link in a read-only field the owner can copy. */
+function InviteNotice({ state, compact }: { state: InviteState; compact?: boolean }) {
+  if (!state.ok || !state.link || !state.message) {
+    if (!compact) return <FormNotice state={state} />
+    return state.error ? <p className="mt-1 text-xs text-danger">{state.error}</p> : null
+  }
+  return (
+    <div role="status" className={cn('space-y-2 rounded-xl border border-green-200 bg-green-50 text-green-900', compact ? 'mt-2 w-72 p-2.5 text-xs' : 'px-4 py-2.5 text-sm')}>
+      <p>{state.message.replace(state.link, '').trim()}</p>
+      <div className="flex items-center gap-2">
+        <Input readOnly value={state.link} aria-label="Invitation link" onFocus={(e) => e.currentTarget.select()} className="h-9 min-w-0 flex-1 text-xs" />
+        <CopyButton text={state.link} />
+      </div>
+    </div>
+  )
+}
 
 export function InviteForm({ doctors }: { doctors: Doctor[] }) {
   const [state, action] = useActionState(inviteStaff, initialActionState)
@@ -38,8 +56,22 @@ export function InviteForm({ doctors }: { doctors: Doctor[] }) {
           </Select>
         </Field>
       )}
-      <FormNotice state={state} />
+      <InviteNotice state={state} />
       <SubmitButton pendingLabel="Sending…">Send invitation</SubmitButton>
+    </form>
+  )
+}
+
+/** For someone who has not chosen a password yet: a fresh invitation link (the old one stops working). */
+export function ResendInviteForm({ userId }: { userId: string }) {
+  const [state, action] = useActionState(resendInvite, initialActionState)
+  return (
+    <form action={action} className="mt-1">
+      <input type="hidden" name="user_id" value={userId} />
+      <SubmitButton variant="light" className="h-7 px-3 text-xs" pendingLabel="Sending…">
+        Resend invitation
+      </SubmitButton>
+      <InviteNotice state={state} compact />
     </form>
   )
 }

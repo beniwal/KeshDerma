@@ -1,14 +1,16 @@
 import 'server-only'
-import type { Database } from '@/lib/supabase/database.types'
+import { asc, sql } from 'drizzle-orm'
+import { db, content_pages } from '@/lib/db'
+import type { Row } from '@/lib/db/types'
 import type { PageType } from '@/lib/data/content'
-import { sessionDb } from '@/lib/supabase/clients'
 import { normalizeBody } from '@/components/content/schema'
 import type { EditorPage, RelatedOption } from './PageEditor'
 
-type Row = Database['public']['Tables']['content_pages']['Row']
+/** Page types in their natural order (condition, treatment, service) rather than alphabetical. */
+export const pageTypeOrder = sql`case ${content_pages.type} when 'condition' then 0 when 'treatment' then 1 else 2 end`
 
 /** Map a row to the editor's plain, fully controlled shape. */
-export function toEditorPage(row: Row): EditorPage {
+export function toEditorPage(row: Row<'content_pages'>): EditorPage {
   return {
     id: row.id,
     type: row.type,
@@ -49,10 +51,13 @@ export function blankEditorPage(type: PageType, locale: 'en' | 'hi'): EditorPage
 
 /** Every page (English title preferred) for the "Related pages" picker. */
 export async function relatedOptions(): Promise<RelatedOption[]> {
-  const db = await sessionDb()
-  const { data } = await db.from('content_pages').select('type, slug, title, locale').order('type').order('sort').order('slug')
+  const rows = db
+    .select({ type: content_pages.type, slug: content_pages.slug, title: content_pages.title, locale: content_pages.locale })
+    .from(content_pages)
+    .orderBy(pageTypeOrder, asc(content_pages.sort), asc(content_pages.slug))
+    .all()
   const bySlug = new Map<string, RelatedOption>()
-  for (const r of data ?? []) {
+  for (const r of rows) {
     const key = `${r.type}:${r.slug}`
     if (!bySlug.has(key) || r.locale === 'en') bySlug.set(key, { type: r.type, slug: r.slug, title: r.title })
   }

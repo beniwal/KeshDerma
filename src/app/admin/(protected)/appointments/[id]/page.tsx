@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Phone } from 'lucide-react'
-import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm'
+import { requireRole, doctorScope } from '@/lib/auth/staff'
+import { db, appointments, notification_log, payments } from '@/lib/db'
 import { PageHeader, Card, DetailList, StatusChip, Chip, Textarea, Checkbox, Input, Field, EmptyState } from '@/components/admin/ui'
 import { Dialog, SubmitButton, CopyButton } from '@/components/admin/client'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
@@ -35,34 +36,54 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
   const user = await requireRole('appointments')
   const [{ id }, sp] = await Promise.all([params, searchParams])
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
-  const db = await sessionDb()
-  // RLS gate: a doctor only finds their own appointments.
-  const { data: visible } = await db.from('appointments').select('id').eq('id', id).maybeSingle()
-  if (!visible) notFound()
   const ctx = await loadAppointment(id)
   if (!ctx) notFound()
+  // A doctor only finds their own appointments.
+  const scope = doctorScope(user)
+  if (scope && ctx.appt.doctor_id !== scope.doctorId) notFound()
   const a = ctx.appt
   const now = new Date()
 
-  const [history, payments, messages, child, money, settings] = await Promise.all([
-    db
-      .from('appointments')
-      .select('id, ref, start_at, status, service:services(name)')
-      .eq('patient_id', a.patient_id)
-      .neq('id', a.id)
-      .order('start_at', { ascending: false })
-      .limit(12),
-    db.from('payments').select('id, amount_paise, refunded_paise, status, method, provider, paid_at, created_at').eq('appointment_id', a.id).order('created_at'),
-    db
-      .from('notification_log')
-      .select('id, channel, template, status, error, created_at, recipient')
-      .in('appointment_id', [a.id, ...(a.rescheduled_from ? [a.rescheduled_from] : [])])
-      .order('created_at', { ascending: false })
-      .limit(40),
-    db.from('appointments').select('id, ref').eq('rescheduled_from', a.id).maybeSingle(),
-    paidPaiseFor(a.id),
-    getBookingSettingsFresh(),
-  ])
+  // Visit history: doctors see only the visits they took.
+  const history = db.query.appointments.findMany({
+    columns: { id: true, ref: true, start_at: true, status: true },
+    with: { service: { columns: { name: true } } },
+    where: and(eq(appointments.patient_id, a.patient_id), ne(appointments.id, a.id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined),
+    orderBy: [desc(appointments.start_at)],
+    limit: 12,
+  }).sync()
+  const paymentRows = db
+    .select({
+      id: payments.id,
+      amount_paise: payments.amount_paise,
+      refunded_paise: payments.refunded_paise,
+      status: payments.status,
+      method: payments.method,
+      provider: payments.provider,
+      paid_at: payments.paid_at,
+      created_at: payments.created_at,
+    })
+    .from(payments)
+    .where(eq(payments.appointment_id, a.id))
+    .orderBy(asc(payments.created_at))
+    .all()
+  const messages = db
+    .select({
+      id: notification_log.id,
+      channel: notification_log.channel,
+      template: notification_log.template,
+      status: notification_log.status,
+      error: notification_log.error,
+      created_at: notification_log.created_at,
+      recipient: notification_log.recipient,
+    })
+    .from(notification_log)
+    .where(inArray(notification_log.appointment_id, [a.id, ...(a.rescheduled_from ? [a.rescheduled_from] : [])]))
+    .orderBy(desc(notification_log.created_at))
+    .limit(40)
+    .all()
+  const child = db.select({ id: appointments.id, ref: appointments.ref }).from(appointments).where(eq(appointments.rescheduled_from, a.id)).get()
+  const [money, settings] = await Promise.all([paidPaiseFor(a.id), getBookingSettingsFresh()])
 
   const live = isLive(a, now)
   const started = Date.parse(a.start_at) <= now.getTime()
@@ -153,7 +174,7 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
                 ...(a.rescheduled_from
                   ? ([['Moved from', <Link key="f" className="text-green-800 underline" href={`/admin/appointments/${a.rescheduled_from}`}>previous booking</Link>]] as [string, React.ReactNode][])
                   : []),
-                ...(child.data ? ([['Moved to', <Link key="t" className="text-green-800 underline" href={`/admin/appointments/${child.data.id}`}>{child.data.ref}</Link>]] as [string, React.ReactNode][]) : []),
+                ...(child ? ([['Moved to', <Link key="t" className="text-green-800 underline" href={`/admin/appointments/${child.id}`}>{child.ref}</Link>]] as [string, React.ReactNode][]) : []),
                 ['Booked', formatDate(a.created_at, 'dateTime')],
               ]}
             />
@@ -230,9 +251,9 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
           </Card>
 
           <Card title="Messages" padded={false}>
-            {messages.data?.length ? (
+            {messages.length ? (
               <ol className="divide-y divide-line">
-                {messages.data.map((m) => (
+                {messages.map((m) => (
                   <li key={m.id} className="flex items-start gap-3 px-5 py-3 text-sm">
                     <Chip tone={m.channel === 'whatsapp' ? 'green' : 'blue'}>{m.channel === 'whatsapp' ? 'WhatsApp' : 'Email'}</Chip>
                     <span className="min-w-0 flex-1">
@@ -274,12 +295,12 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
               </div>
             )}
             <h3 className="mt-5 text-xs font-semibold tracking-wide text-muted uppercase">Visit history</h3>
-            {history.data?.length ? (
+            {history.length ? (
               <ul className="mt-2 space-y-1.5 text-sm">
-                {history.data.map((h) => (
+                {history.map((h) => (
                   <li key={h.id} className="flex items-center justify-between gap-2">
                     <Link href={`/admin/appointments/${h.id}`} className="hover:underline">
-                      {formatDate(h.start_at, 'date')} · {tx((h.service as unknown as { name: never } | null)?.name, 'en')}
+                      {formatDate(h.start_at, 'date')} · {tx(h.service?.name, 'en')}
                     </Link>
                     <StatusChip status={h.status} label={STATUS_LABELS[h.status]} />
                   </li>
@@ -291,9 +312,9 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
           </Card>
 
           <Card title="Payments" padded={false}>
-            {payments.data?.length ? (
+            {paymentRows.length ? (
               <ul className="divide-y divide-line">
-                {payments.data.map((p) => (
+                {paymentRows.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                     <span>
                       <span className="font-semibold">{formatINR(p.amount_paise)}</span>

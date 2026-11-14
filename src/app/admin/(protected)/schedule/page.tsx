@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Trash2 } from 'lucide-react'
-import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm'
+import { requireRole, can, doctorScope } from '@/lib/auth/staff'
+import { db, appointments, availability_rules, doctors as doctorsTable, patients, services as servicesTable, time_off } from '@/lib/db'
 import { PageHeader, Card, Tabs, Field, Input, EmptyState, StatusChip, Chip } from '@/components/admin/ui'
 import { SubmitButton } from '@/components/admin/client'
 import { formatDate, formatHHMM, formatISODate, formatPhone } from '@/lib/format'
@@ -32,9 +33,21 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
   const user = await requireRole('schedule')
   const sp = await searchParams
   const tab = one(sp.tab) === 'holidays' ? 'holidays' : 'hours'
-  const db = await sessionDb()
-  const { data: doctorsAll } = await db.from('doctors').select('id, name, buffer_min, lead_time_min, horizon_days, daily_cap, google_calendar_id').eq('active', true).order('sort')
-  const doctors = (doctorsAll ?? []).filter((d) => user.role !== 'doctor' || d.id === user.doctorId)
+  const doctorsAll = db
+    .select({
+      id: doctorsTable.id,
+      name: doctorsTable.name,
+      buffer_min: doctorsTable.buffer_min,
+      lead_time_min: doctorsTable.lead_time_min,
+      horizon_days: doctorsTable.horizon_days,
+      daily_cap: doctorsTable.daily_cap,
+      google_calendar_id: doctorsTable.google_calendar_id,
+    })
+    .from(doctorsTable)
+    .where(eq(doctorsTable.active, true))
+    .orderBy(asc(doctorsTable.sort))
+    .all()
+  const doctors = doctorsAll.filter((d) => user.role !== 'doctor' || d.id === user.doctorId)
   const doctor = doctors.find((d) => d.id === one(sp.doctor)) ?? doctors[0]
   const canEdit = can(user, 'scheduleEdit')
   const today = istToday()
@@ -74,28 +87,41 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
   // ------------------------------------------------------------------ holidays tab
   if (tab === 'holidays') {
     const since = daysAgoISO(1)
-    const { data: offs } = await db
-      .from('time_off')
-      .select('id, doctor_id, starts_at, ends_at, reason, created_at')
-      .or(`doctor_id.is.null,doctor_id.eq.${doctor.id}`)
-      .gt('ends_at', since)
-      .order('starts_at')
-    const conflictsFor = async (o: { doctor_id: string | null; starts_at: string; ends_at: string }) => {
-      let q = db
-        .from('appointments')
-        .select('id, ref, start_at, status, payment_mode, patient:patients(name, phone)')
-        .in('status', ['held', 'confirmed'])
-        .lt('start_at', o.ends_at)
-        .gt('end_at', o.starts_at)
-        .order('start_at')
-      if (o.doctor_id) q = q.eq('doctor_id', o.doctor_id)
-      const { data } = await q
-      return (data ?? []) as unknown as { id: string; ref: string; start_at: string; status: string; payment_mode: string; patient: { name: string; phone: string } | null }[]
-    }
-    const counts = await Promise.all((offs ?? []).map(conflictsFor))
+    const offs = db
+      .select({ id: time_off.id, doctor_id: time_off.doctor_id, starts_at: time_off.starts_at, ends_at: time_off.ends_at, reason: time_off.reason, created_at: time_off.created_at })
+      .from(time_off)
+      .where(and(or(isNull(time_off.doctor_id), eq(time_off.doctor_id, doctor.id)), gt(time_off.ends_at, since)))
+      .orderBy(asc(time_off.starts_at))
+      .all()
+    // Bookings that fall in each time off. Doctors only ever see their own.
+    const scope = doctorScope(user)
+    const conflictsFor = (o: { doctor_id: string | null; starts_at: string; ends_at: string }) =>
+      db
+        .select({
+          id: appointments.id,
+          ref: appointments.ref,
+          start_at: appointments.start_at,
+          status: appointments.status,
+          payment_mode: appointments.payment_mode,
+          patient: { name: patients.name, phone: patients.phone },
+        })
+        .from(appointments)
+        .leftJoin(patients, eq(patients.id, appointments.patient_id))
+        .where(
+          and(
+            inArray(appointments.status, ['held', 'confirmed']),
+            lt(appointments.start_at, o.ends_at),
+            gt(appointments.end_at, o.starts_at),
+            o.doctor_id ? eq(appointments.doctor_id, o.doctor_id) : undefined,
+            scope ? eq(appointments.doctor_id, scope.doctorId) : undefined,
+          ),
+        )
+        .orderBy(asc(appointments.start_at))
+        .all()
+    const counts = offs.map(conflictsFor)
     const focusId = one(sp.conflicts)
-    const focusIdx = (offs ?? []).findIndex((o) => o.id === focusId)
-    const focus = focusIdx >= 0 ? { off: offs![focusIdx], rows: counts[focusIdx] } : null
+    const focusIdx = offs.findIndex((o) => o.id === focusId)
+    const focus = focusIdx >= 0 ? { off: offs[focusIdx], rows: counts[focusIdx] } : null
 
     return (
       <>
@@ -131,7 +157,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
         )}
         <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
           <Card title="Upcoming holidays & leave" padded={false}>
-            {offs?.length ? (
+            {offs.length ? (
               <ul className="divide-y divide-line">
                 {offs.map((o, i) => (
                   <li key={o.id} className="flex items-center gap-3 px-5 py-3 text-sm">
@@ -180,12 +206,27 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
   }
 
   // ------------------------------------------------------------------ weekly hours tab
-  const [{ data: rules }, { data: services }] = await Promise.all([
-    db.from('availability_rules').select('id, weekday, start_time, end_time, slot_minutes, active').eq('doctor_id', doctor.id).order('weekday').order('start_time'),
-    db.from('services').select('slug, name, duration_min').eq('active', true).order('sort'),
-  ])
-  const previewSlug = one(sp.preview) || services?.[0]?.slug || ''
-  const previewService = services?.find((s) => s.slug === previewSlug)
+  const rules = db
+    .select({
+      id: availability_rules.id,
+      weekday: availability_rules.weekday,
+      start_time: availability_rules.start_time,
+      end_time: availability_rules.end_time,
+      slot_minutes: availability_rules.slot_minutes,
+      active: availability_rules.active,
+    })
+    .from(availability_rules)
+    .where(eq(availability_rules.doctor_id, doctor.id))
+    .orderBy(asc(availability_rules.weekday), asc(availability_rules.start_time))
+    .all()
+  const services = db
+    .select({ slug: servicesTable.slug, name: servicesTable.name, duration_min: servicesTable.duration_min })
+    .from(servicesTable)
+    .where(eq(servicesTable.active, true))
+    .orderBy(asc(servicesTable.sort))
+    .all()
+  const previewSlug = one(sp.preview) || services[0]?.slug || ''
+  const previewService = services.find((s) => s.slug === previewSlug)
   const fullDoctor = await getActiveDoctor(doctor.id)
   const preview = previewService && fullDoctor ? await loadAvailability(fullDoctor, previewService, today, 7) : []
 
@@ -199,7 +240,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
               key={doctor.id}
               action={saveWeek.bind(null, doctor.id)}
               readOnly={!canEdit}
-              initial={(rules ?? []).map((r) => ({ id: r.id, weekday: r.weekday, start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), slot: r.slot_minutes, active: r.active }))}
+              initial={rules.map((r) => ({ id: r.id, weekday: r.weekday, start: r.start_time.slice(0, 5), end: r.end_time.slice(0, 5), slot: r.slot_minutes, active: r.active }))}
             />
           </Card>
           <Card title="Booking rules">
@@ -240,7 +281,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
             <form className="flex items-center gap-2">
               <input type="hidden" name="doctor" value={doctor.id} />
               <AutoSubmitSelect name="preview" defaultValue={previewSlug} className="h-9 max-w-[12rem] rounded-xl border border-line-strong bg-white px-2 text-xs" aria-label="Service">
-                {(services ?? []).map((s) => (
+                {services.map((s) => (
                   <option key={s.slug} value={s.slug}>
                     {tx(s.name, 'en')}
                   </option>

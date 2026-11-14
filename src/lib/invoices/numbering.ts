@@ -5,8 +5,8 @@ import { financialYear } from '@/lib/time'
  * financial year (April–March, IST), as GST rules expect:
  *   invoice      KDC/2026-27/0001
  *   credit note  KDC/CN/2026-27/0001
- * The counter itself is the database function next_document_number(series, fy), called inside
- * issue_document() so a number is only consumed when the document row is written.
+ * The counter (document_counters) is advanced inside issueDocument() in src/lib/db/procedures.ts,
+ * in the same transaction as the insert, so a number is only consumed when the document row is written.
  */
 export type DocumentSeries = 'INV' | 'CN'
 

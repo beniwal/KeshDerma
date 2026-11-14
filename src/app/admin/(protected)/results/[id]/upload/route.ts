@@ -1,15 +1,16 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { eq } from 'drizzle-orm'
 import { can, getStaff, needsMfa } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
-import { PRIVATE_BUCKET, UploadError, uploadPrivateFile } from '@/lib/storage'
+import { db, results_cases } from '@/lib/db'
+import type { NewRow } from '@/lib/db/types'
+import { UploadError, removePrivate, uploadPrivateFile } from '@/lib/storage'
 import { audit } from '@/lib/audit'
-import type { Database } from '@/lib/supabase/database.types'
 
-type CaseUpdate = Database['public']['Tables']['results_cases']['Update']
+type CaseUpdate = Partial<NewRow<'results_cases'>>
 
 /**
- * Upload a before/after photo or the signed consent form for a case, into the private bucket.
+ * Upload a before/after photo or the signed consent form for a case, into private storage.
  * A route handler rather than a server action because photos and scanned forms are often larger
  * than the 1 MB server-action body limit. Same checks as an admin action: staff session, two-factor
  * where required, the `results` permission, and a same-origin request.
@@ -44,12 +45,18 @@ export async function POST(request: Request, ctx: RouteContext<'/admin/results/[
   if (!(kind in KINDS)) return json(400, { error: 'Unknown upload type.' })
   if (!(file instanceof File) || file.size === 0) return json(400, { error: 'Choose a file to upload.' })
 
-  const db = serviceDb()
-  const { data: row } = await db
-    .from('results_cases')
-    .select('id, published, consent_withdrawn_at, before_private_path, after_private_path, consent_doc_path')
-    .eq('id', id)
-    .maybeSingle()
+  const row = db
+    .select({
+      id: results_cases.id,
+      published: results_cases.published,
+      consent_withdrawn_at: results_cases.consent_withdrawn_at,
+      before_private_path: results_cases.before_private_path,
+      after_private_path: results_cases.after_private_path,
+      consent_doc_path: results_cases.consent_doc_path,
+    })
+    .from(results_cases)
+    .where(eq(results_cases.id, id))
+    .get()
   if (!row) return json(404, { error: 'This case no longer exists.' })
   if (row.consent_withdrawn_at) return json(409, { error: 'Consent was withdrawn for this case, so it is locked.' })
   if (kind !== 'consent' && row.published) return json(409, { error: 'Unpublish the case before replacing its photos.' })
@@ -65,15 +72,14 @@ export async function POST(request: Request, ctx: RouteContext<'/admin/results/[
   const column = KINDS[kind]
   const previous = row[column]
   const patch: CaseUpdate = kind === 'before' ? { before_private_path: path } : kind === 'after' ? { after_private_path: path } : { consent_doc_path: path }
-  const { error } = await db.from('results_cases').update(patch).eq('id', id)
-  if (error) {
-    await db.storage.from(PRIVATE_BUCKET).remove([path])
-    return json(500, { error: `Could not save: ${error.message}` })
+  try {
+    db.update(results_cases).set(patch).where(eq(results_cases.id, id)).run()
+  } catch (err) {
+    await removePrivate([path])
+    return json(500, { error: `Could not save: ${err instanceof Error ? err.message : String(err)}` })
   }
-  if (previous && previous !== path) {
-    const { error: rmErr } = await db.storage.from(PRIVATE_BUCKET).remove([previous])
-    if (rmErr) console.error('[results] could not delete replaced file', rmErr.message)
-  }
+  // Failures are logged by the storage helper, never thrown.
+  if (previous && previous !== path) await removePrivate([previous])
 
   await audit(user, kind === 'consent' ? 'results.consent_form_uploaded' : `results.${kind}_photo_uploaded`, 'results_case', id, {
     before: { [column]: previous },

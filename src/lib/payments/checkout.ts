@@ -1,5 +1,6 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, appointments, payments } from '@/lib/db'
 import { fetchPayment, fetchPaymentLink } from '@/lib/razorpay/client'
 import { keySecret, razorpayMode } from '@/lib/razorpay/config'
 import { verifyCheckoutSignature, verifyPaymentLinkSignature, type PaymentLinkCallbackParams } from '@/lib/razorpay/signature'
@@ -13,8 +14,8 @@ export type CheckoutConfirmation =
 
 async function refFor(appointmentId: string | null): Promise<string | null> {
   if (!appointmentId) return null
-  const { data } = await serviceDb().from('appointments').select('ref').eq('id', appointmentId).maybeSingle()
-  return data?.ref ?? null
+  const row = db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, appointmentId)).get()
+  return row?.ref ?? null
 }
 
 /**
@@ -31,7 +32,7 @@ export async function confirmCheckout(
 ): Promise<CheckoutConfirmation> {
   if (razorpayMode() !== 'live') return { ok: false, error: 'invalid', ref: null }
   if (!verifyCheckoutSignature(orderId, paymentId, signature, keySecret())) return { ok: false, error: 'invalid', ref: null }
-  const { data: row } = await serviceDb().from('payments').select('*').eq('razorpay_order_id', orderId).maybeSingle()
+  const row = db.select().from(payments).where(eq(payments.razorpay_order_id, orderId)).get()
   if (!row) return { ok: false, error: 'not_found', ref: null }
   const ref = await refFor(row.appointment_id)
 

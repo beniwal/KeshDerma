@@ -1,8 +1,9 @@
 'use server'
 import { redirect, forbidden } from 'next/navigation'
 import { z } from 'zod'
-import { requireRole, type StaffUser } from '@/lib/auth/staff'
-import { sessionDb, serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { requireRole, doctorScope, type StaffUser } from '@/lib/auth/staff'
+import { db, appointments, enquiries } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { normalizePhone } from '@/lib/phone'
 import { failure, success, str, bool, type ActionState } from '@/lib/admin/action-state'
@@ -20,18 +21,18 @@ import {
 
 const actor = (u: StaffUser) => ({ id: u.id, email: u.email })
 
-/** RLS check with the staff member's own session: doctors may only touch their own appointments. */
-async function assertVisible(id: string): Promise<void> {
+/** The appointment must exist, and doctors may only touch their own appointments. */
+async function assertVisible(user: StaffUser, id: string): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) forbidden()
-  const db = await sessionDb()
-  const { data } = await db.from('appointments').select('id').eq('id', id).maybeSingle()
-  if (!data) forbidden()
+  const row = db.select({ doctor_id: appointments.doctor_id }).from(appointments).where(eq(appointments.id, id)).get()
+  const scope = doctorScope(user)
+  if (!row || (scope && row.doctor_id !== scope.doctorId)) forbidden()
 }
 
 /** Confirm / arrived / completed / no-show / resend confirmation. */
 export async function appointmentAction(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  await assertVisible(id)
+  await assertVisible(user, id)
   const op = str(fd, 'op')
   const a = actor(user)
   const res =
@@ -60,7 +61,7 @@ export async function appointmentAction(id: string, _prev: ActionState, fd: Form
 /** Staff cancellation. Owners may set the refund percentage; others get the policy refund. */
 export async function cancelByStaff(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  await assertVisible(id)
+  await assertVisible(user, id)
   const reason = str(fd, 'reason').slice(0, 300) || 'Cancelled by the clinic'
   const raw = str(fd, 'refund_percent')
   let refundPercent: number | undefined
@@ -78,7 +79,7 @@ export async function cancelByStaff(id: string, _prev: ActionState, fd: FormData
 /** Staff reschedule to a slot picked on the detail page. Goes to the new appointment. */
 export async function rescheduleByStaff(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  await assertVisible(id)
+  await assertVisible(user, id)
   const start = z.iso.datetime().safeParse(str(fd, 'start'))
   if (!start.success) return failure('Pick a new time first.')
   const res = await rescheduleAppointment(id, start.data, actor(user), { notify: bool(fd, 'notify') })
@@ -96,12 +97,10 @@ export async function rescheduleByStaff(id: string, _prev: ActionState, fd: Form
 
 export async function saveNotes(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  await assertVisible(id)
+  await assertVisible(user, id)
   const notes = str(fd, 'internal_notes').slice(0, 4000)
-  const db = serviceDb()
-  const { data: before } = await db.from('appointments').select('internal_notes').eq('id', id).maybeSingle()
-  const { error } = await db.from('appointments').update({ internal_notes: notes || null }).eq('id', id)
-  if (error) return failure(error.message)
+  const before = db.select({ internal_notes: appointments.internal_notes }).from(appointments).where(eq(appointments.id, id)).get()
+  db.update(appointments).set({ internal_notes: notes || null }).where(eq(appointments.id, id)).run()
   await audit(user, 'appointment.notes', 'appointment', id, { before: { internal_notes: before?.internal_notes ?? null }, after: { internal_notes: notes || null } })
   return success('Notes saved.')
 }
@@ -175,10 +174,13 @@ export async function createWalkIn(_prev: ActionState, fd: FormData): Promise<Ac
   if (bool(fd, 'arrived') && result.appointment.status === 'confirmed') await markArrived(id, actor(user))
 
   if (v.enquiry) {
-    const db = serviceDb()
-    const { data: before } = await db.from('enquiries').select('status, appointment_id').eq('id', v.enquiry).maybeSingle()
+    const before = db
+      .select({ status: enquiries.status, appointment_id: enquiries.appointment_id })
+      .from(enquiries)
+      .where(eq(enquiries.id, v.enquiry))
+      .get()
     if (before) {
-      await db.from('enquiries').update({ status: 'booked', appointment_id: id }).eq('id', v.enquiry)
+      db.update(enquiries).set({ status: 'booked', appointment_id: id }).where(eq(enquiries.id, v.enquiry)).run()
       await audit(user, 'enquiry.booked', 'enquiry', v.enquiry, { before, after: { status: 'booked', appointment_id: id } })
     }
   }

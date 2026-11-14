@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CalendarPlus, Link2, PenLine, AlertTriangle, CheckCircle2 } from 'lucide-react'
-import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, asc, count, eq, gt, gte, inArray, lt, type SQL } from 'drizzle-orm'
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
+import { requireRole, can, doctorScope } from '@/lib/auth/staff'
+import { db, appointments, content_pages, enquiries, notification_log, payments, testimonials } from '@/lib/db'
+import { iso } from '@/lib/db/time'
 import { PageHeader, Card, Stat, StatusChip, EmptyState, Chip } from '@/components/admin/ui'
 import { formatDate, formatINR } from '@/lib/format'
 import { istDayRange, istToday, utcToIstParts } from '@/lib/time'
@@ -30,55 +33,71 @@ function greeting(): string {
   return 'Good evening'
 }
 
+function countWhere(table: SQLiteTable, where: SQL | undefined): number {
+  return db.select({ n: count() }).from(table).where(where).get()?.n ?? 0
+}
+
 export default async function DashboardPage() {
   const user = await requireRole('dashboard')
-  // Session client: RLS scopes everything to this role (doctors see only their own patients).
-  const db = await sessionDb()
+  // Doctors see only their own appointments; everything else is gated by permission below.
+  const scope = doctorScope(user)
+  const mine = scope ? eq(appointments.doctor_id, scope.doctorId) : undefined
   const today = istToday()
   const { start, end } = istDayRange(today)
   const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00+05:30`)
   const { weekAgo, soon, now } = timeWindows()
   const showMoney = can(user, 'paymentsEdit')
 
-  const [appts, payToday, payMonth, enquiries, pendingFeedback, failedPayments, failedMessages, expiringHolds, needsReview, samples, clinic] =
-    await Promise.all([
-      db
-        .from('appointments')
-        .select('id, ref, start_at, status, mode, arrived_at, payment_mode, patient:patients(name, phone), service:services(name)')
-        .gte('start_at', start.toISOString())
-        .lt('start_at', end.toISOString())
-        .in('status', ['held', 'confirmed', 'completed', 'no_show'])
-        .order('start_at'),
-      showMoney
-        ? db.from('payments').select('amount_paise, refunded_paise').eq('status', 'captured').gte('paid_at', start.toISOString()).lt('paid_at', end.toISOString())
-        : Promise.resolve({ data: [] as { amount_paise: number; refunded_paise: number }[] }),
-      showMoney
-        ? db.from('payments').select('amount_paise, refunded_paise').in('status', ['captured', 'partially_refunded']).gte('paid_at', monthStart.toISOString())
-        : Promise.resolve({ data: [] as { amount_paise: number; refunded_paise: number }[] }),
-      can(user, 'enquiries') ? db.from('enquiries').select('id', { count: 'exact', head: true }).eq('status', 'new') : Promise.resolve({ count: 0 }),
-      can(user, 'feedback') ? db.from('testimonials').select('id', { count: 'exact', head: true }).eq('status', 'pending') : Promise.resolve({ count: 0 }),
-      showMoney ? db.from('payments').select('id', { count: 'exact', head: true }).eq('status', 'failed').gte('created_at', weekAgo) : Promise.resolve({ count: 0 }),
-      can(user, 'notifications')
-        ? db.from('notification_log').select('id', { count: 'exact', head: true }).eq('status', 'failed').gte('created_at', weekAgo)
-        : Promise.resolve({ count: 0 }),
-      db.from('appointments').select('id', { count: 'exact', head: true }).eq('status', 'held').lt('hold_expires_at', soon).gt('hold_expires_at', now),
-      can(user, 'content') ? db.from('content_pages').select('id', { count: 'exact', head: true }).eq('needs_review', true) : Promise.resolve({ count: 0 }),
-      can(user, 'feedback') ? db.from('testimonials').select('id', { count: 'exact', head: true }).eq('is_sample', true).eq('status', 'approved') : Promise.resolve({ count: 0 }),
-      user.role === 'owner' ? getClinicFresh() : Promise.resolve(null),
-    ])
+  const todays = await db.query.appointments.findMany({
+    columns: { id: true, ref: true, start_at: true, status: true, mode: true, arrived_at: true, payment_mode: true },
+    with: { patient: { columns: { name: true, phone: true } }, service: { columns: { name: true } } },
+    where: and(
+      gte(appointments.start_at, iso(start)),
+      lt(appointments.start_at, iso(end)),
+      inArray(appointments.status, ['held', 'confirmed', 'completed', 'no_show']),
+      mine,
+    ),
+    orderBy: [asc(appointments.start_at)],
+  })
+  const paid = { amount_paise: payments.amount_paise, refunded_paise: payments.refunded_paise }
+  const payToday = showMoney
+    ? db
+        .select(paid)
+        .from(payments)
+        .where(and(eq(payments.status, 'captured'), gte(payments.paid_at, iso(start)), lt(payments.paid_at, iso(end))))
+        .all()
+    : []
+  const payMonth = showMoney
+    ? db
+        .select(paid)
+        .from(payments)
+        .where(and(inArray(payments.status, ['captured', 'partially_refunded']), gte(payments.paid_at, iso(monthStart))))
+        .all()
+    : []
+  const newEnquiries = can(user, 'enquiries') ? countWhere(enquiries, eq(enquiries.status, 'new')) : 0
+  const pendingFeedback = can(user, 'feedback') ? countWhere(testimonials, eq(testimonials.status, 'pending')) : 0
+  const failedPayments = showMoney ? countWhere(payments, and(eq(payments.status, 'failed'), gte(payments.created_at, weekAgo))) : 0
+  const failedMessages = can(user, 'notifications')
+    ? countWhere(notification_log, and(eq(notification_log.status, 'failed'), gte(notification_log.created_at, weekAgo)))
+    : 0
+  const expiringHolds = countWhere(
+    appointments,
+    and(eq(appointments.status, 'held'), lt(appointments.hold_expires_at, soon), gt(appointments.hold_expires_at, now), mine),
+  )
+  const needsReview = can(user, 'content') ? countWhere(content_pages, eq(content_pages.needs_review, true)) : 0
+  const samples = can(user, 'feedback') ? countWhere(testimonials, and(eq(testimonials.is_sample, true), eq(testimonials.status, 'approved'))) : 0
+  const clinic = user.role === 'owner' ? await getClinicFresh() : null
 
-  const sum = (rows: { amount_paise: number; refunded_paise: number }[] | null) =>
-    (rows ?? []).reduce((s, r) => s + r.amount_paise - (r.refunded_paise ?? 0), 0)
+  const sum = (rows: { amount_paise: number; refunded_paise: number }[]) => rows.reduce((s, r) => s + r.amount_paise - (r.refunded_paise ?? 0), 0)
 
-  const todays = appts.data ?? []
   const upcoming = todays.filter((a) => a.status === 'confirmed' || a.status === 'held')
 
   const alerts: { tone: 'danger' | 'gold'; text: string; href: string }[] = []
-  if ((failedPayments.count ?? 0) > 0) alerts.push({ tone: 'danger', text: `${failedPayments.count} failed payment(s) in the last 7 days`, href: '/admin/payments?status=failed' })
-  if ((failedMessages.count ?? 0) > 0) alerts.push({ tone: 'danger', text: `${failedMessages.count} WhatsApp/email message(s) failed to send`, href: '/admin/notifications?status=failed' })
-  if ((expiringHolds.count ?? 0) > 0) alerts.push({ tone: 'gold', text: `${expiringHolds.count} held slot(s) expire in the next few minutes without payment`, href: '/admin/appointments?status=held' })
-  if ((needsReview.count ?? 0) > 0) alerts.push({ tone: 'gold', text: `${needsReview.count} medical page(s) are waiting for the doctor's review`, href: '/admin/content/pages?review=1' })
-  if ((samples.count ?? 0) > 0) alerts.push({ tone: 'gold', text: `${samples.count} sample testimonial(s) are live — replace them with real patient feedback before launch`, href: '/admin/feedback' })
+  if (failedPayments > 0) alerts.push({ tone: 'danger', text: `${failedPayments} failed payment(s) in the last 7 days`, href: '/admin/payments?status=failed' })
+  if (failedMessages > 0) alerts.push({ tone: 'danger', text: `${failedMessages} WhatsApp/email message(s) failed to send`, href: '/admin/notifications?status=failed' })
+  if (expiringHolds > 0) alerts.push({ tone: 'gold', text: `${expiringHolds} held slot(s) expire in the next few minutes without payment`, href: '/admin/appointments?status=held' })
+  if (needsReview > 0) alerts.push({ tone: 'gold', text: `${needsReview} medical page(s) are waiting for the doctor's review`, href: '/admin/content/pages?review=1' })
+  if (samples > 0) alerts.push({ tone: 'gold', text: `${samples} sample testimonial(s) are live — replace them with real patient feedback before launch`, href: '/admin/feedback' })
   if (clinic && (clinic.phone === defaultClinic.phone || clinic.address.city === defaultClinic.address.city)) {
     alerts.push({ tone: 'gold', text: 'Clinic phone, address or city still use placeholder values', href: '/admin/settings' })
   }
@@ -113,16 +132,16 @@ export default async function DashboardPage() {
         <Stat label="Today's bookings" value={todays.length} hint={`${todays.filter((a) => a.arrived_at).length} arrived`} href="/admin/appointments" />
         {showMoney ? (
           <>
-            <Stat label="Collected today" value={formatINR(sum(payToday.data))} tone="green" href="/admin/payments" />
-            <Stat label="This month" value={formatINR(sum(payMonth.data))} tone="green" href="/admin/payments?tab=totals" />
+            <Stat label="Collected today" value={formatINR(sum(payToday))} tone="green" href="/admin/payments" />
+            <Stat label="This month" value={formatINR(sum(payMonth))} tone="green" href="/admin/payments?tab=totals" />
           </>
         ) : (
           <Stat label="Completed today" value={todays.filter((a) => a.status === 'completed').length} tone="green" />
         )}
         {can(user, 'enquiries') ? (
-          <Stat label="New enquiries" value={enquiries.count ?? 0} tone={(enquiries.count ?? 0) > 0 ? 'gold' : 'neutral'} href="/admin/enquiries" />
+          <Stat label="New enquiries" value={newEnquiries} tone={newEnquiries > 0 ? 'gold' : 'neutral'} href="/admin/enquiries" />
         ) : (
-          <Stat label="Feedback waiting" value={pendingFeedback.count ?? 0} href="/admin/feedback" />
+          <Stat label="Feedback waiting" value={pendingFeedback} href="/admin/feedback" />
         )}
       </div>
 
@@ -135,8 +154,7 @@ export default async function DashboardPage() {
           ) : (
             <ol className="divide-y divide-line">
               {todays.map((a) => {
-                const patient = a.patient as unknown as { name: string; phone: string } | null
-                const service = a.service as unknown as { name: unknown } | null
+                const { patient, service } = a
                 return (
                   <li key={a.id}>
                     <Link href={`/admin/appointments/${a.id}`} className="flex items-center gap-4 px-5 py-3 hover:bg-ivory/70">
@@ -144,7 +162,7 @@ export default async function DashboardPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{patient?.name ?? 'Patient'}</span>
                         <span className="block truncate text-xs text-muted">
-                          {tx(service?.name as never, 'en')} · {a.mode === 'video' ? 'Video' : 'In clinic'} · {a.payment_mode === 'online' ? 'Prepaid' : 'Pay at clinic'}
+                          {tx(service?.name, 'en')} · {a.mode === 'video' ? 'Video' : 'In clinic'} · {a.payment_mode === 'online' ? 'Prepaid' : 'Pay at clinic'}
                         </span>
                       </span>
                       {a.arrived_at && a.status === 'confirmed' ? <Chip tone="blue">arrived</Chip> : <StatusChip status={a.status} />}

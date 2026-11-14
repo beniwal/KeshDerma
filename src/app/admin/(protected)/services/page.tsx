@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
+import { asc } from 'drizzle-orm'
 import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, services as servicesTable } from '@/lib/db'
 import { PageHeader, Table, THead, TH, TR, TD, Chip, EmptyState } from '@/components/admin/ui'
 import { formatINR } from '@/lib/format'
 import { hasHindi, tx } from '@/lib/i18n-text'
@@ -15,8 +16,8 @@ const PAY = { online: 'Online only', at_clinic: 'At clinic only', both: 'Online 
 export default async function ServicesPage({ searchParams }: PageProps<'/admin/services'>) {
   const user = await requireRole('services')
   const sp = await searchParams
-  const db = await sessionDb()
-  const { data: services } = await db.from('services').select('*').order('sort').order('created_at')
+  // Staff see every service, including inactive and staff-only ones.
+  const services = db.select().from(servicesTable).orderBy(asc(servicesTable.sort), asc(servicesTable.created_at)).all()
   const canEdit = can(user, 'servicesEdit')
   const saved = typeof sp.saved === 'string' ? sp.saved : ''
 
@@ -38,7 +39,7 @@ export default async function ServicesPage({ searchParams }: PageProps<'/admin/s
           Saved “{saved}”.
         </p>
       )}
-      {!services?.length ? (
+      {!services.length ? (
         <EmptyState title="No services yet" description="Add the consultations patients can book online." />
       ) : (
         <Table>

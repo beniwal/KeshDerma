@@ -20,5 +20,13 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: 'pnpm dev --port 3100', url: baseURL, reuseExistingServer: true, timeout: 120_000 },
+    : {
+        command: 'pnpm dev --port 3100',
+        url: baseURL,
+        reuseExistingServer: true,
+        timeout: 120_000,
+        // Email off, so tests never send real mail (Next keeps variables already in the environment,
+        // even empty ones, over .env.local).
+        env: { SMTP_HOST: '' },
+      },
 })

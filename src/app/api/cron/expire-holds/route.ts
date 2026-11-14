@@ -1,19 +1,22 @@
-import { serviceDb } from '@/lib/supabase/clients'
+import { expireStaleHolds } from '@/lib/db/procedures'
+import { errorMessage } from '@/lib/db/errors'
 import { isCronAuthorized, unauthorized } from '@/lib/booking/cron'
 
 /**
- * Release unpaid holds whose payment window has passed. pg_cron already runs
- * `select public.expire_stale_holds()` every minute ("kd-expire-holds"); this route lets an
- * external scheduler do the same. Auth: `Authorization: Bearer <CRON_SECRET>`.
+ * Release unpaid holds whose payment window has passed. The built-in scheduler
+ * (src/lib/scheduler.ts) calls this every minute; an external scheduler can call it instead.
+ * Auth: `Authorization: Bearer <CRON_SECRET>`.
  */
 export async function POST(request: Request) {
   if (!isCronAuthorized(request)) return unauthorized()
-  const { data, error } = await serviceDb().rpc('expire_stale_holds')
-  if (error) {
-    console.error('[cron:expire-holds]', error.message)
+  let expired: number
+  try {
+    expired = expireStaleHolds()
+  } catch (e) {
+    console.error('[cron:expire-holds]', errorMessage(e))
     return Response.json({ ok: false, error: 'failed' }, { status: 500 })
   }
-  return Response.json({ ok: true, expired: data ?? 0 }, { headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ ok: true, expired }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 export const GET = POST

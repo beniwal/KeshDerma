@@ -1,5 +1,9 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm'
+import { db, payments, refunds } from '@/lib/db'
+import { DbError } from '@/lib/db/errors'
+import { reserveRefund, syncPaymentRefunds } from '@/lib/db/procedures'
+import { iso } from '@/lib/db/time'
 import { audit } from '@/lib/audit'
 import { formatINR } from '@/lib/format'
 import { createRefund, RazorpayError } from '@/lib/razorpay/client'
@@ -16,15 +20,12 @@ function mapRefundStatus(s: string): 'pending' | 'processed' | 'failed' {
   return s === 'processed' ? 'processed' : s === 'failed' ? 'failed' : 'pending'
 }
 
-async function syncRefunds(paymentId: string) {
-  const { error } = await serviceDb().rpc('sync_payment_refunds', { p_payment_id: paymentId })
-  if (error) throw new Error(`sync_payment_refunds: ${error.message}`)
-}
-
 /** After a refund is processed: stamp it, issue the credit note, email the patient. Idempotent. */
 export async function onRefundProcessed(refundId: string): Promise<void> {
-  const db = serviceDb()
-  await db.from('refunds').update({ processed_at: new Date().toISOString() }).eq('id', refundId).is('processed_at', null)
+  db.update(refunds)
+    .set({ processed_at: iso() })
+    .where(and(eq(refunds.id, refundId), isNull(refunds.processed_at)))
+    .run()
   await createCreditNoteForRefund(refundId)
   await sendRefundNotice(refundId)
 }
@@ -35,53 +36,46 @@ export async function onRefundProcessed(refundId: string): Promise<void> {
  * Razorpay dashboard get a new row. Terminal states (processed/failed) are never overwritten.
  */
 export async function applyRefundEntity(r: RazorpayRefund): Promise<RefundRow | null> {
-  const db = serviceDb()
-  let { data: row } = await db.from('refunds').select('*').eq('razorpay_refund_id', r.id).maybeSingle()
+  let row: RefundRow | null = db.select().from(refunds).where(eq(refunds.razorpay_refund_id, r.id)).get() ?? null
   if (!row) {
     const kd = notesOf(r.notes).kd_refund_id
     if (isUuid(kd)) {
-      const res = await db.from('refunds').select('*').eq('id', kd).maybeSingle()
-      if (res.data && (!res.data.razorpay_refund_id || res.data.razorpay_refund_id === r.id)) row = res.data
+      const byId = db.select().from(refunds).where(eq(refunds.id, kd)).get()
+      if (byId && (!byId.razorpay_refund_id || byId.razorpay_refund_id === r.id)) row = byId
     }
   }
   if (!row) {
-    const { data: payment } = await db.from('payments').select('id').eq('razorpay_payment_id', r.payment_id).maybeSingle()
+    const payment = db.select({ id: payments.id }).from(payments).where(eq(payments.razorpay_payment_id, r.payment_id)).get()
     if (!payment) return null
-    const ins = await db
-      .from('refunds')
-      .insert({
+    const inserted = db
+      .insert(refunds)
+      .values({
         payment_id: payment.id,
         amount_paise: r.amount,
         razorpay_refund_id: r.id,
         status: mapRefundStatus(r.status),
         reason: notesOf(r.notes).reason ?? 'Refund issued from the Razorpay dashboard',
       })
-      .select('*')
-      .single()
-    if (ins.error) {
-      // A concurrent delivery inserted it first.
-      const again = await db.from('refunds').select('*').eq('razorpay_refund_id', r.id).maybeSingle()
-      if (!again.data) throw new Error(`refunds insert: ${ins.error.message}`)
-      row = again.data
-    } else {
-      row = ins.data
-      await audit(null, 'refund.external', 'refund', row.id, { after: { razorpay_refund_id: r.id, amount_paise: r.amount } })
-    }
+      .onConflictDoNothing({ target: refunds.razorpay_refund_id })
+      .returning()
+      .get()
+    if (inserted) await audit(null, 'refund.external', 'refund', inserted.id, { after: { razorpay_refund_id: r.id, amount_paise: r.amount } })
+    // Nothing inserted: a concurrent delivery inserted it first.
+    row = inserted ?? db.select().from(refunds).where(eq(refunds.razorpay_refund_id, r.id)).get()!
   }
 
   const next = mapRefundStatus(r.status)
   if (!TERMINAL.has(row.status)) {
-    const { data: updated } = await db
-      .from('refunds')
-      .update({
+    const updated = db
+      .update(refunds)
+      .set({
         razorpay_refund_id: r.id,
         status: next,
-        processed_at: next === 'processed' ? new Date().toISOString() : null,
+        processed_at: next === 'processed' ? iso() : null,
       })
-      .eq('id', row.id)
-      .not('status', 'in', '(processed,failed)')
-      .select('*')
-      .maybeSingle()
+      .where(and(eq(refunds.id, row.id), notInArray(refunds.status, ['processed', 'failed'])))
+      .returning()
+      .get()
     if (updated) {
       row = updated
       if (next !== 'pending') {
@@ -89,15 +83,26 @@ export async function applyRefundEntity(r: RazorpayRefund): Promise<RefundRow | 
       }
     }
   } else if (!row.razorpay_refund_id) {
-    await db.from('refunds').update({ razorpay_refund_id: r.id }).eq('id', row.id)
+    db.update(refunds).set({ razorpay_refund_id: r.id }).where(eq(refunds.id, row.id)).run()
   }
 
-  await syncRefunds(row.payment_id)
+  syncPaymentRefunds(row.payment_id)
   if (row.status === 'processed') await onRefundProcessed(row.id)
   if (row.status === 'failed' && next === 'failed') {
     await alertStaff(`Refund ${r.id} of ${formatINR(row.amount_paise)} failed at Razorpay. Please review it in Payments.`)
   }
   return row
+}
+
+/** Reserve the amount in the database (see reserveRefund), mapping its refusals to PaymentError. */
+function reserve(p: Parameters<typeof reserveRefund>[0]): RefundRow | null {
+  try {
+    return reserveRefund(p)
+  } catch (err) {
+    if (err instanceof DbError && err.message === 'refund_exceeds_payment') throw new PaymentError('refund_exceeds_payment')
+    if (err instanceof DbError && err.message === 'payment_not_refundable') throw new PaymentError('not_refundable')
+    throw err
+  }
 }
 
 /**
@@ -113,38 +118,33 @@ export async function refundPayment(
   reason: string,
   actor: Actor | null,
 ): Promise<RefundRow | null> {
-  const db = serviceDb()
-  const { data, error } = await db.rpc('reserve_refund', {
-    p_payment_id: payment.id,
-    p_amount: (req.amountPaise ?? null) as number,
-    p_target_total: (req.targetPaise ?? null) as number,
-    p_reason: reason,
-    p_created_by: (actor?.id ?? null) as string,
+  const reserved = reserve({
+    paymentId: payment.id,
+    amount: req.amountPaise ?? null,
+    targetTotal: req.targetPaise ?? null,
+    reason,
+    createdBy: actor?.id ?? null,
   })
-  if (error) {
-    if (error.message.includes('refund_exceeds_payment')) throw new PaymentError('refund_exceeds_payment')
-    if (error.message.includes('payment_not_refundable')) throw new PaymentError('not_refundable')
-    throw new Error(`reserve_refund: ${error.message}`)
-  }
-  const reserved = (data ?? [])[0]
   if (!reserved) return null
-  await syncRefunds(payment.id)
+  syncPaymentRefunds(payment.id)
   await audit(actor, 'refund.create', 'refund', reserved.id, {
     after: { payment_id: payment.id, amount_paise: reserved.amount_paise, reason, provider: payment.provider },
   })
 
+  const reload = () => db.select().from(refunds).where(eq(refunds.id, reserved.id)).get() ?? null
+
   const fail = async (message: string) => {
-    await db.from('refunds').update({ status: 'failed' }).eq('id', reserved.id)
-    await syncRefunds(payment.id)
+    db.update(refunds).set({ status: 'failed' }).where(eq(refunds.id, reserved.id)).run()
+    syncPaymentRefunds(payment.id)
     await audit(actor, 'refund.failed', 'refund', reserved.id, { after: { error: message } })
   }
 
   if (payment.provider !== 'razorpay') {
     // Cash or manual payments are refunded in person at the desk.
-    await db.from('refunds').update({ status: 'processed', processed_at: new Date().toISOString() }).eq('id', reserved.id)
-    await syncRefunds(payment.id)
+    db.update(refunds).set({ status: 'processed', processed_at: iso() }).where(eq(refunds.id, reserved.id)).run()
+    syncPaymentRefunds(payment.id)
     await onRefundProcessed(reserved.id)
-    return (await db.from('refunds').select('*').eq('id', reserved.id).single()).data
+    return reload()
   }
 
   if (!payment.razorpay_payment_id) {
@@ -164,7 +164,7 @@ export async function refundPayment(
     })
     const { simulateRefundProcessed } = await import('./mock')
     await simulateRefundProcessed(entity)
-    return (await db.from('refunds').select('*').eq('id', reserved.id).single()).data
+    return reload()
   }
 
   let entity: RazorpayRefund
@@ -193,15 +193,13 @@ export async function refundAppointmentPayments(
   actor: Actor | null,
 ): Promise<{ refundedPaise: number }> {
   if (!(percent > 0)) return { refundedPaise: 0 }
-  const { data: rows, error } = await serviceDb()
-    .from('payments')
-    .select('*')
-    .eq('appointment_id', appointmentId)
-    .eq('provider', 'razorpay')
-    .in('status', ['captured', 'partially_refunded'])
-  if (error) throw new Error(`payments: ${error.message}`)
+  const rows = db
+    .select()
+    .from(payments)
+    .where(and(eq(payments.appointment_id, appointmentId), eq(payments.provider, 'razorpay'), inArray(payments.status, ['captured', 'partially_refunded'])))
+    .all()
   let total = 0
-  for (const row of rows ?? []) {
+  for (const row of rows) {
     const target = refundTargetPaise(row.amount_paise, percent)
     if (target <= 0) continue
     try {

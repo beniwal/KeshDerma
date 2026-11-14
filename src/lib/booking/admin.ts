@@ -1,5 +1,9 @@
 import 'server-only'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, asc, count, desc, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm'
+import { db, appointments, patients, services } from '@/lib/db'
+import { iso } from '@/lib/db/time'
+import { contains } from '@/lib/db/sql'
+import { doctorScope, type StaffUser } from '@/lib/auth/staff'
 import { addDays, istDayRange, istToday, isISODate, weekdayOf } from '@/lib/time'
 
 /** Admin appointment list filters, parsed from the URL (shared by the list, calendar and CSV export). */
@@ -60,9 +64,6 @@ export function weekStart(date: string): string {
   return addDays(date, wd === 0 ? -6 : 1 - wd)
 }
 
-export const APPT_SELECT =
-  'id, ref, start_at, end_at, status, mode, source, payment_mode, fee_paise, arrived_at, hold_expires_at, doctor_id, created_at, concern, patient:patients!inner(id, name, phone), service:services(id, name, slug)'
-
 export type AdminApptRow = {
   id: string
   ref: string
@@ -83,50 +84,88 @@ export type AdminApptRow = {
 }
 
 /**
- * Appointments for the signed-in staff member. Uses the session client so RLS applies:
- * doctors only ever see their own appointments.
+ * Appointments the signed-in staff member may see: doctors only ever see their own
+ * (doctorScope), everyone else sees all.
  */
-export async function queryAppointments(f: AppointmentFilters, opts: { pageSize?: number; range?: { from: Date; to: Date }; all?: boolean } = {}) {
-  const db = await sessionDb()
+export async function queryAppointments(
+  user: Pick<StaffUser, 'role' | 'doctorId'>,
+  f: AppointmentFilters,
+  opts: { pageSize?: number; range?: { from: Date; to: Date }; all?: boolean } = {},
+) {
   const pageSize = opts.pageSize ?? 30
-  let q = db.from('appointments').select(APPT_SELECT, { count: 'exact' })
-  const now = new Date().toISOString()
+  const now = iso()
+  const where: (SQL | undefined)[] = []
+  let order = asc(appointments.start_at)
 
   if (opts.range) {
-    q = q.gte('start_at', opts.range.from.toISOString()).lt('start_at', opts.range.to.toISOString()).order('start_at')
+    where.push(gte(appointments.start_at, iso(opts.range.from)), lt(appointments.start_at, iso(opts.range.to)))
   } else if (f.date) {
     const { start, end } = istDayRange(f.date)
-    q = q.gte('start_at', start.toISOString()).lt('start_at', end.toISOString()).order('start_at')
+    where.push(gte(appointments.start_at, iso(start)), lt(appointments.start_at, iso(end)))
   } else if (f.tab === 'today') {
     const { start, end } = istDayRange(istToday())
-    q = q.gte('start_at', start.toISOString()).lt('start_at', end.toISOString()).order('start_at')
+    where.push(gte(appointments.start_at, iso(start)), lt(appointments.start_at, iso(end)))
   } else if (f.tab === 'upcoming') {
-    q = q.gte('start_at', now).order('start_at')
-    if (!f.status) q = q.in('status', ['held', 'confirmed'])
+    where.push(gte(appointments.start_at, now))
+    if (!f.status) where.push(inArray(appointments.status, ['held', 'confirmed']))
   } else if (f.tab === 'past') {
-    q = q.lt('start_at', now).order('start_at', { ascending: false })
+    where.push(lt(appointments.start_at, now))
+    order = desc(appointments.start_at)
   } else {
-    q = q.order('start_at', { ascending: false })
+    order = desc(appointments.start_at)
   }
-  if (f.status) q = q.eq('status', f.status as (typeof STATUSES)[number])
-  if (f.service) q = q.eq('service_id', f.service)
-  if (f.payment) q = q.eq('payment_mode', f.payment)
-  if (f.source) q = q.eq('source', f.source)
-  if (f.doctor) q = q.eq('doctor_id', f.doctor)
+  const scope = doctorScope(user)
+  if (scope) where.push(eq(appointments.doctor_id, scope.doctorId))
+  if (f.status) where.push(eq(appointments.status, f.status as (typeof STATUSES)[number]))
+  if (f.service) where.push(eq(appointments.service_id, f.service))
+  if (f.payment) where.push(eq(appointments.payment_mode, f.payment))
+  if (f.source) where.push(eq(appointments.source, f.source))
+  if (f.doctor) where.push(eq(appointments.doctor_id, f.doctor))
   if (f.q) {
     const ref = f.q.toUpperCase().replace(/[^A-Z0-9]/g, '')
-    if (/^[A-F0-9]{8}$/.test(ref)) q = q.eq('ref', ref)
+    if (/^[A-F0-9]{8}$/.test(ref)) where.push(eq(appointments.ref, ref))
     else {
-      const name = f.q.replace(/[%,()*]/g, '')
       const digits = f.q.replace(/\D/g, '')
-      q = q.or(digits.length >= 4 ? `name.ilike.%${name}%,phone.ilike.%${digits}%` : `name.ilike.%${name}%`, { referencedTable: 'patients' })
+      where.push(digits.length >= 4 ? or(contains(patients.name, f.q), contains(patients.phone, digits)) : contains(patients.name, f.q))
     }
   }
-  if (!opts.all && !opts.range) q = q.range((f.page - 1) * pageSize, f.page * pageSize - 1)
-  else q = q.limit(2000)
-  const { data, count, error } = await q
-  if (error) throw new Error(`appointments: ${error.message}`)
-  return { rows: (data ?? []) as unknown as AdminApptRow[], count: count ?? 0, pageSize }
+  const filter = and(...where)
+  const paged = !opts.all && !opts.range
+
+  const rows: AdminApptRow[] = db
+    .select({
+      id: appointments.id,
+      ref: appointments.ref,
+      start_at: appointments.start_at,
+      end_at: appointments.end_at,
+      status: appointments.status,
+      mode: appointments.mode,
+      source: appointments.source,
+      payment_mode: appointments.payment_mode,
+      fee_paise: appointments.fee_paise,
+      arrived_at: appointments.arrived_at,
+      hold_expires_at: appointments.hold_expires_at,
+      doctor_id: appointments.doctor_id,
+      created_at: appointments.created_at,
+      concern: appointments.concern,
+      patient: { id: patients.id, name: patients.name, phone: patients.phone },
+      service: { id: services.id, name: services.name, slug: services.slug },
+    })
+    .from(appointments)
+    .innerJoin(patients, eq(patients.id, appointments.patient_id))
+    .leftJoin(services, eq(services.id, appointments.service_id))
+    .where(filter)
+    .orderBy(order)
+    .limit(paged ? pageSize : 2000)
+    .offset(paged ? (f.page - 1) * pageSize : 0)
+    .all()
+  const total = db
+    .select({ n: count() })
+    .from(appointments)
+    .innerJoin(patients, eq(patients.id, appointments.patient_id))
+    .where(filter)
+    .get()
+  return { rows, count: total?.n ?? 0, pageSize }
 }
 
 export const STATUS_LABELS: Record<string, string> = {

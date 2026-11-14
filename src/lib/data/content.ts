@@ -1,16 +1,17 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { publicDb } from '@/lib/supabase/clients'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { db, content_pages } from '@/lib/db'
 import { TAGS } from '@/lib/cache-tags'
 import type { Locale } from '@/i18n/config'
-import type { Database } from '@/lib/supabase/database.types'
+import type { Enums, Row as DbRow } from '@/lib/db/types'
 
-export type PageType = Database['public']['Enums']['page_type']
-export type Brand = Database['public']['Enums']['brand_line']
-type Row = Database['public']['Tables']['content_pages']['Row']
+export type PageType = Enums['page_type']
+export type Brand = Enums['brand_line']
+type Row = DbRow<'content_pages'>
 
 /**
- * Structured body of a condition / treatment / service page (content_pages.body jsonb).
+ * Structured body of a condition / treatment / service page (content_pages.body JSON).
  * All fields are optional so editors can publish progressively.
  */
 export type ContentBody = {
@@ -49,7 +50,23 @@ export type ContentCard = Pick<ContentPage, 'id' | 'type' | 'slug' | 'locale' | 
   alternate_name?: string | null
 }
 
-const CARD_COLUMNS = 'id, type, slug, locale, brand, title, headline, summary, icon, hero_image, sort, alternate_name:body->>alternateName'
+const CARD_COLUMNS = {
+  id: content_pages.id,
+  type: content_pages.type,
+  slug: content_pages.slug,
+  locale: content_pages.locale,
+  brand: content_pages.brand,
+  title: content_pages.title,
+  headline: content_pages.headline,
+  summary: content_pages.summary,
+  icon: content_pages.icon,
+  hero_image: content_pages.hero_image,
+  sort: content_pages.sort,
+  alternate_name: sql<string | null>`json_extract(${content_pages.body}, '$.alternateName')`,
+}
+
+// The public site only ever reads published pages: every query below filters on this.
+const published = eq(content_pages.status, 'published')
 
 /**
  * Published pages of a type for a locale (cards for grids and menus).
@@ -59,12 +76,21 @@ export async function listContent(type: PageType, locale: Locale, brand?: Brand)
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.contentPages)
-  let q = publicDb().from('content_pages').select(CARD_COLUMNS).eq('type', type).eq('status', 'published').in('locale', locale === 'en' ? ['en'] : ['en', locale])
-  if (brand && brand !== 'both') q = q.in('brand', [brand, 'both'])
-  const { data, error } = await q.order('sort').order('title')
-  if (error) throw new Error(`content_pages: ${error.message}`)
+  const rows: ContentCard[] = db
+    .select(CARD_COLUMNS)
+    .from(content_pages)
+    .where(
+      and(
+        eq(content_pages.type, type),
+        published,
+        inArray(content_pages.locale, locale === 'en' ? ['en'] : ['en', locale]),
+        brand && brand !== 'both' ? inArray(content_pages.brand, [brand, 'both']) : undefined,
+      ),
+    )
+    .orderBy(asc(content_pages.sort), asc(content_pages.title))
+    .all()
   const bySlug = new Map<string, ContentCard>()
-  for (const row of data as ContentCard[]) {
+  for (const row of rows) {
     const existing = bySlug.get(row.slug)
     if (!existing || row.locale === locale) bySlug.set(row.slug, row)
   }
@@ -83,14 +109,12 @@ export async function getContentPage(
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.contentPages, TAGS.contentPage(type, slug))
-  const { data, error } = await publicDb()
-    .from('content_pages')
-    .select('*')
-    .eq('type', type)
-    .eq('slug', slug)
-    .eq('status', 'published')
-  if (error) throw new Error(`content_pages: ${error.message}`)
-  if (!data?.length) return null
+  const data = db
+    .select()
+    .from(content_pages)
+    .where(and(eq(content_pages.type, type), eq(content_pages.slug, slug), published))
+    .all()
+  if (!data.length) return null
   const rows = data as unknown as ContentPage[]
   const exact = rows.find((r) => r.locale === locale)
   const en = rows.find((r) => r.locale === 'en')
@@ -104,9 +128,12 @@ export async function listContentSlugs(type: PageType): Promise<string[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.contentPages)
-  const { data, error } = await publicDb().from('content_pages').select('slug').eq('type', type).eq('status', 'published')
-  if (error) throw new Error(`content_pages: ${error.message}`)
-  return [...new Set(data.map((r) => r.slug))]
+  const data = db
+    .selectDistinct({ slug: content_pages.slug })
+    .from(content_pages)
+    .where(and(eq(content_pages.type, type), published))
+    .all()
+  return data.map((r) => r.slug)
 }
 
 /**

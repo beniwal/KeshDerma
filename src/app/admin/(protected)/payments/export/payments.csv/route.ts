@@ -16,8 +16,8 @@ export async function GET(request: NextRequest) {
   for (let page = 1; page <= 50; page++) {
     const { rows: batch } = await listPayments(filters, page, 1000)
     for (const r of batch) {
-      const patient = r.patients as unknown as { name: string; phone: string } | null
-      const appt = r.appointments as unknown as { ref: string } | null
+      const patient = r.patient
+      const appt = r.appointment
       rows.push([
         ist(r.created_at),
         ist(r.paid_at),

@@ -117,7 +117,7 @@ export function placesErrorMessage(status: number, json: unknown): string {
   return `Places API HTTP ${status}${detail ? ` – ${detail}` : ''}`.slice(0, 500)
 }
 
-/** Validates the reviews jsonb read back from the database (drops anything malformed). */
+/** Validates the stored reviews JSON read back from the database (drops anything malformed). */
 const storedReview = z.object({
   author: z.string(),
   authorUri: z.string().nullable().catch(null),

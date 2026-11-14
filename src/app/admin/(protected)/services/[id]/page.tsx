@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { eq } from 'drizzle-orm'
 import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, services } from '@/lib/db'
 import { PageHeader, Card } from '@/components/admin/ui'
 import { isI18nText, tx } from '@/lib/i18n-text'
 import { ServiceForm } from '@/components/booking/admin/ServiceForm'
@@ -14,8 +15,7 @@ export default async function EditServicePage({ params }: PageProps<'/admin/serv
   const user = await requireRole('services')
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
-  const db = await sessionDb()
-  const { data: s } = await db.from('services').select('*').eq('id', id).maybeSingle()
+  const s = db.select().from(services).where(eq(services.id, id)).get()
   if (!s) notFound()
   const canEdit = can(user, 'servicesEdit')
   const hi = (v: unknown) => (isI18nText(v) ? (v.hi ?? '') : '')

@@ -1,12 +1,13 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, appointments, patients, payments } from '@/lib/db'
 import { isLocale, type Locale } from '@/i18n/config'
-import type { Database } from '@/lib/supabase/database.types'
+import type { Row } from '@/lib/db/types'
 
-export type PaymentRow = Database['public']['Tables']['payments']['Row']
-export type RefundRow = Database['public']['Tables']['refunds']['Row']
-export type InvoiceRow = Database['public']['Tables']['invoices']['Row']
-export type AppointmentRow = Database['public']['Tables']['appointments']['Row']
+export type PaymentRow = Row<'payments'>
+export type RefundRow = Row<'refunds'>
+export type InvoiceRow = Row<'invoices'>
+export type AppointmentRow = Row<'appointments'>
 
 export type Actor = { id: string; email: string }
 
@@ -36,22 +37,37 @@ export class PaymentError extends Error {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v)
 
-export const APPOINTMENT_SELECT =
-  'id, ref, status, mode, start_at, end_at, hold_expires_at, payment_mode, fee_paise, locale, patient_id, service_id, doctor_id, services(id, slug, name, sac_code, gst_rate), patients(id, name, phone, email, locale)'
+const PATIENT_COLUMNS = { id: true, name: true, phone: true, email: true, locale: true } as const
 
 export async function loadAppointment(where: { id: string } | { ref: string }) {
-  const db = serviceDb()
-  const q = db.from('appointments').select(APPOINTMENT_SELECT)
-  const { data, error } = await ('id' in where ? q.eq('id', where.id) : q.eq('ref', where.ref.toUpperCase())).maybeSingle()
-  if (error) throw new Error(`appointments: ${error.message}`)
-  return data
+  const appt = await db.query.appointments.findFirst({
+    columns: {
+      id: true,
+      ref: true,
+      status: true,
+      mode: true,
+      start_at: true,
+      end_at: true,
+      hold_expires_at: true,
+      payment_mode: true,
+      fee_paise: true,
+      locale: true,
+      patient_id: true,
+      service_id: true,
+      doctor_id: true,
+    },
+    with: {
+      service: { columns: { id: true, slug: true, name: true, sac_code: true, gst_rate: true } },
+      patient: { columns: PATIENT_COLUMNS },
+    },
+    where: 'id' in where ? eq(appointments.id, where.id) : eq(appointments.ref, where.ref.toUpperCase()),
+  })
+  return appt ?? null
 }
 export type LoadedAppointment = NonNullable<Awaited<ReturnType<typeof loadAppointment>>>
 
 export async function loadPayment(id: string): Promise<PaymentRow | null> {
-  const { data, error } = await serviceDb().from('payments').select('*').eq('id', id).maybeSingle()
-  if (error) throw new Error(`payments: ${error.message}`)
-  return data
+  return db.select().from(payments).where(eq(payments.id, id)).get() ?? null
 }
 
 /** Everything needed to describe a payment to the patient: who, what, which language. */
@@ -59,18 +75,14 @@ export async function loadPaymentContext(paymentId: string) {
   const payment = await loadPayment(paymentId)
   if (!payment) return null
   const appointment = payment.appointment_id ? await loadAppointment({ id: payment.appointment_id }) : null
-  let patient = appointment?.patients ?? null
+  let patient = appointment?.patient ?? null
   if (payment.patient_id && (!patient || patient.id !== payment.patient_id)) {
-    const { data } = await serviceDb()
-      .from('patients')
-      .select('id, name, phone, email, locale')
-      .eq('id', payment.patient_id)
-      .maybeSingle()
-    patient = data ?? patient
+    const row = await db.query.patients.findFirst({ columns: PATIENT_COLUMNS, where: eq(patients.id, payment.patient_id) })
+    patient = row ?? patient
   }
   const rawLocale = appointment?.locale ?? patient?.locale
   const locale: Locale = isLocale(rawLocale) ? rawLocale : 'en'
-  return { payment, appointment, patient, service: appointment?.services ?? null, locale }
+  return { payment, appointment, patient, service: appointment?.service ?? null, locale }
 }
 export type PaymentContext = NonNullable<Awaited<ReturnType<typeof loadPaymentContext>>>
 

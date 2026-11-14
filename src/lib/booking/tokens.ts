@@ -1,6 +1,7 @@
 import 'server-only'
 import { randomToken, sha256, signValue, verifySignedValue } from '@/lib/security/tokens'
-import { serviceDb } from '@/lib/supabase/clients'
+import { desc, eq } from 'drizzle-orm'
+import { db, appointments } from '@/lib/db'
 import { env } from '@/lib/env'
 
 /**
@@ -31,18 +32,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Follow reschedules forward so old links always open the latest version of the booking. */
 export async function latestInChain(appointmentId: string): Promise<string> {
-  const db = serviceDb()
   let current = appointmentId
   for (let i = 0; i < 10; i++) {
-    const { data } = await db
-      .from('appointments')
-      .select('id')
-      .eq('rescheduled_from', current)
-      .order('created_at', { ascending: false })
+    const next = db
+      .select({ id: appointments.id })
+      .from(appointments)
+      .where(eq(appointments.rescheduled_from, current))
+      .orderBy(desc(appointments.created_at))
       .limit(1)
-      .maybeSingle()
-    if (!data) break
-    current = data.id
+      .get()
+    if (!next) break
+    current = next.id
   }
   return current
 }
@@ -58,8 +58,8 @@ export async function appointmentIdForToken(token: string): Promise<string | nul
     return latestInChain(id)
   }
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null
-  const { data } = await serviceDb().from('appointments').select('id').eq('manage_token_hash', sha256(token)).maybeSingle()
-  return data?.id ?? null
+  const row = db.select({ id: appointments.id }).from(appointments).where(eq(appointments.manage_token_hash, sha256(token))).get()
+  return row?.id ?? null
 }
 
 /** Stable calendar UID across reschedules (the token hash moves with the booking). Not a secret. */

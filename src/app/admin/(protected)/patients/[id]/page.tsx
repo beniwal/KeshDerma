@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CalendarPlus, Phone } from 'lucide-react'
-import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, desc, eq, inArray } from 'drizzle-orm'
+import { requireRole, can, doctorScope } from '@/lib/auth/staff'
+import { db, appointments, invoices as invoicesTable, patients, payments as paymentsTable, testimonials } from '@/lib/db'
 import { PageHeader, Card, DetailList, StatusChip, EmptyState, Field, Input, Select, Textarea } from '@/components/admin/ui'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
 import { StarRating } from '@/components/ui/primitives'
@@ -21,24 +22,55 @@ export default async function PatientDetailPage({ params }: PageProps<'/admin/pa
   const user = await requireRole('patients')
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
-  const db = await sessionDb()
-  const { data: p } = await db.from('patients').select('*').eq('id', id).maybeSingle()
+  const p = db.select().from(patients).where(eq(patients.id, id)).get()
   if (!p) notFound()
+  // Doctors see only patients who have an appointment with them, and only those visits and payments.
+  const scope = doctorScope(user)
+  const ownAppointments = scope ? db.select({ id: appointments.id }).from(appointments).where(eq(appointments.doctor_id, scope.doctorId)) : undefined
 
-  const [visits, payments, invoices, feedback] = await Promise.all([
-    db.from('appointments').select('id, ref, start_at, status, mode, source, fee_paise, payment_mode, service:services(name)').eq('patient_id', id).order('start_at', { ascending: false }),
-    can(user, 'payments')
-      ? db.from('payments').select('id, amount_paise, refunded_paise, status, method, provider, purpose, paid_at, created_at').eq('patient_id', id).order('created_at', { ascending: false })
-      : Promise.resolve({ data: [] as never[] }),
-    can(user, 'payments')
-      ? db.from('invoices').select('id, number, kind, total_paise, issued_at').eq('patient_id', id).order('issued_at', { ascending: false })
-      : Promise.resolve({ data: [] as never[] }),
-    can(user, 'feedback')
-      ? db.from('testimonials').select('id, rating, body, status, created_at').eq('patient_id', id).order('created_at', { ascending: false })
-      : Promise.resolve({ data: [] as never[] }),
-  ])
+  const visits = db.query.appointments.findMany({
+    columns: { id: true, ref: true, start_at: true, status: true, mode: true, source: true, fee_paise: true, payment_mode: true },
+    with: { service: { columns: { name: true } } },
+    where: and(eq(appointments.patient_id, id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined),
+    orderBy: [desc(appointments.start_at)],
+  }).sync()
+  if (scope && !visits.length) notFound()
+  const payments = can(user, 'payments')
+    ? db
+        .select({
+          id: paymentsTable.id,
+          amount_paise: paymentsTable.amount_paise,
+          refunded_paise: paymentsTable.refunded_paise,
+          status: paymentsTable.status,
+          method: paymentsTable.method,
+          provider: paymentsTable.provider,
+          purpose: paymentsTable.purpose,
+          paid_at: paymentsTable.paid_at,
+          created_at: paymentsTable.created_at,
+        })
+        .from(paymentsTable)
+        .where(and(eq(paymentsTable.patient_id, id), ownAppointments ? inArray(paymentsTable.appointment_id, ownAppointments) : undefined))
+        .orderBy(desc(paymentsTable.created_at))
+        .all()
+    : []
+  const invoices = can(user, 'payments')
+    ? db
+        .select({ id: invoicesTable.id, number: invoicesTable.number, kind: invoicesTable.kind, total_paise: invoicesTable.total_paise, issued_at: invoicesTable.issued_at })
+        .from(invoicesTable)
+        .where(eq(invoicesTable.patient_id, id))
+        .orderBy(desc(invoicesTable.issued_at))
+        .all()
+    : []
+  const feedback = can(user, 'feedback')
+    ? db
+        .select({ id: testimonials.id, rating: testimonials.rating, body: testimonials.body, status: testimonials.status, created_at: testimonials.created_at })
+        .from(testimonials)
+        .where(eq(testimonials.patient_id, id))
+        .orderBy(desc(testimonials.created_at))
+        .all()
+    : []
   const editable = user.role === 'owner' || user.role === 'reception'
-  const live = (visits.data ?? []).filter((v) => v.status !== 'expired')
+  const live = visits.filter((v) => v.status !== 'expired')
 
   return (
     <>
@@ -79,7 +111,7 @@ export default async function PatientDetailPage({ params }: PageProps<'/admin/pa
                         <span className="text-xs text-muted">{formatDate(v.start_at, 'time')}</span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{tx((v.service as unknown as { name: never } | null)?.name, 'en')}</span>
+                        <span className="block truncate font-medium">{tx(v.service?.name, 'en')}</span>
                         <span className="text-xs text-muted">
                           {v.mode === 'video' ? 'Video' : 'In clinic'} · {SOURCE_LABELS[v.source]} · {v.fee_paise > 0 ? formatINR(v.fee_paise) : 'Free'} · <span className="font-mono">{v.ref}</span>
                         </span>
@@ -98,9 +130,9 @@ export default async function PatientDetailPage({ params }: PageProps<'/admin/pa
 
           {can(user, 'payments') && (
             <Card title="Payments & invoices" padded={false}>
-              {payments.data?.length || invoices.data?.length ? (
+              {payments.length || invoices.length ? (
                 <ul className="divide-y divide-line text-sm">
-                  {(payments.data ?? []).map((pay) => (
+                  {payments.map((pay) => (
                     <li key={pay.id} className="flex items-center justify-between gap-3 px-5 py-3">
                       <span>
                         <span className="font-semibold">{formatINR(pay.amount_paise)}</span> · {pay.purpose}
@@ -112,7 +144,7 @@ export default async function PatientDetailPage({ params }: PageProps<'/admin/pa
                       <StatusChip status={pay.status} />
                     </li>
                   ))}
-                  {(invoices.data ?? []).map((inv) => (
+                  {invoices.map((inv) => (
                     <li key={inv.id} className="flex items-center justify-between gap-3 px-5 py-3">
                       <span>
                         <span className="font-semibold">{inv.number}</span> · {inv.kind === 'credit_note' ? 'Credit note' : 'Invoice'}
@@ -132,10 +164,10 @@ export default async function PatientDetailPage({ params }: PageProps<'/admin/pa
             </Card>
           )}
 
-          {can(user, 'feedback') && (feedback.data?.length ?? 0) > 0 && (
+          {can(user, 'feedback') && feedback.length > 0 && (
             <Card title="Feedback" padded={false}>
               <ul className="divide-y divide-line text-sm">
-                {(feedback.data ?? []).map((f) => (
+                {feedback.map((f) => (
                   <li key={f.id} className="space-y-1 px-5 py-3">
                     <div className="flex items-center justify-between gap-3">
                       {f.rating ? <StarRating value={f.rating} size={14} /> : <span />}

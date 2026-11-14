@@ -1,5 +1,6 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { bookAppointment } from '@/lib/db/procedures'
+import { DbError, errorMessage, isSlotTaken } from '@/lib/db/errors'
 import { getBookingSettingsFresh } from '@/lib/settings'
 import { tx } from '@/lib/i18n-text'
 import { audit } from '@/lib/audit'
@@ -35,10 +36,10 @@ export type BookSlotResult =
   | { ok: false; error: 'slot_taken' | 'mode_not_offered' | 'payment_not_allowed' | 'unavailable' | 'failed' }
 
 /**
- * Book one slot: re-check it with the slot engine, then insert through book_appointment, which
- * the exclusion constraint makes race-safe (two patients clicking the same time: one wins, the
- * other gets 23P01 → "slot just taken"). Confirmed bookings get messages and a calendar event
- * after the response; online bookings stay "held" until payment.
+ * Book one slot: re-check it with the slot engine, then insert through bookAppointment, which
+ * the no-overlap trigger makes race-safe (two patients clicking the same time: one wins, the
+ * other gets the trigger error → "slot just taken"). Confirmed bookings get messages and a
+ * calendar event after the response; online bookings stay "held" until payment.
  */
 export async function bookSlot(input: BookSlotInput): Promise<BookSlotResult> {
   const { service, doctor } = input
@@ -55,35 +56,33 @@ export async function bookSlot(input: BookSlotInput): Promise<BookSlotResult> {
 
   const settings = await getBookingSettingsFresh()
   const { token, hash } = newManageToken()
-  const call = () => serviceDb().rpc('book_appointment', {
-    p_doctor_id: doctor.id,
-    p_service_id: service.id,
-    p_start_at: slot.start,
-    p_mode: input.mode,
-    p_patient_name: input.name,
-    p_phone: input.phone,
-    p_email: input.email ?? '',
-    p_concern: input.concern ?? '',
-    p_payment_mode: input.paymentMode,
-    p_source: input.source,
-    p_hold_minutes: settings.holdMinutes,
-    p_token_hash: hash,
-    p_locale: input.locale,
-    ...(input.actor ? { p_created_by: input.actor.id } : {}),
-  })
-  let { data, error } = await call()
-  // Two simultaneous inserts for overlapping slots can make Postgres abort one of them as a
-  // deadlock (40P01) while checking the exclusion constraint. Retry once: by then the winner has
-  // committed and the retry fails cleanly with 23P01 (or succeeds if the winner rolled back).
-  if (error?.code === '40P01' || error?.code === '40001') ({ data, error } = await call())
-  if (error) {
-    if (error.code === '23P01' || error.code === '40P01' || error.code === '40001') return { ok: false, error: 'slot_taken' }
-    if (error.code === '22023') return { ok: false, error: 'mode_not_offered' }
-    if (error.code === 'P0002') return { ok: false, error: 'unavailable' }
-    console.error('[booking] book_appointment failed', error.code, error.message)
+  // The booking runs in one immediate SQLite transaction, so simultaneous requests for
+  // overlapping slots are serialised: the first commits and the next fails cleanly on the trigger.
+  let appointment: AppointmentRow
+  try {
+    appointment = bookAppointment({
+      doctorId: doctor.id,
+      serviceId: service.id,
+      startAt: slot.start,
+      mode: input.mode,
+      patientName: input.name,
+      phone: input.phone,
+      email: input.email,
+      concern: input.concern,
+      paymentMode: input.paymentMode,
+      source: input.source,
+      holdMinutes: settings.holdMinutes,
+      tokenHash: hash,
+      locale: input.locale,
+      createdBy: input.actor?.id ?? null,
+    })
+  } catch (e) {
+    if (isSlotTaken(e)) return { ok: false, error: 'slot_taken' }
+    // mode_not_offered is 'invalid'; service_not_found / doctor_not_found are 'not_found'.
+    if (e instanceof DbError) return { ok: false, error: e.code === 'invalid' ? 'mode_not_offered' : 'unavailable' }
+    console.error('[booking] bookAppointment failed', errorMessage(e))
     return { ok: false, error: 'failed' }
   }
-  const appointment = data as AppointmentRow
 
   await audit(input.actor ?? null, staff ? 'appointment.create_staff' : 'appointment.book_online', 'appointment', appointment.id, {
     after: {

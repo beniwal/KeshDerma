@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ImageOff, Plus } from 'lucide-react'
+import { asc, desc } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, results_cases } from '@/lib/db'
 import { signedPrivateUrl } from '@/lib/storage'
 import { listContent } from '@/lib/data/content'
 import { tx } from '@/lib/i18n-text'
@@ -17,19 +18,31 @@ const BRAND = { kesh: 'Kesh · hair', derma: 'Derma · skin', both: 'Hair & skin
 
 export default async function ResultsAdminPage() {
   await requireRole('results')
-  const [{ data: rows, error }, conditions] = await Promise.all([
-    serviceDb()
-      .from('results_cases')
-      .select(
-        'id, brand, condition_slug, title, duration_weeks, before_private_path, after_private_path, consent_on_file, consent_date, consent_scope, consent_doc_path, consent_withdrawn_at, published, published_at, updated_at, sort',
-      )
-      .order('published', { ascending: false })
-      .order('sort')
-      .order('updated_at', { ascending: false }),
-    listContent('condition', 'en').catch(() => []),
-  ])
+  const rows = db
+    .select({
+      id: results_cases.id,
+      brand: results_cases.brand,
+      condition_slug: results_cases.condition_slug,
+      title: results_cases.title,
+      duration_weeks: results_cases.duration_weeks,
+      before_private_path: results_cases.before_private_path,
+      after_private_path: results_cases.after_private_path,
+      consent_on_file: results_cases.consent_on_file,
+      consent_date: results_cases.consent_date,
+      consent_scope: results_cases.consent_scope,
+      consent_doc_path: results_cases.consent_doc_path,
+      consent_withdrawn_at: results_cases.consent_withdrawn_at,
+      published: results_cases.published,
+      published_at: results_cases.published_at,
+      updated_at: results_cases.updated_at,
+      sort: results_cases.sort,
+    })
+    .from(results_cases)
+    .orderBy(desc(results_cases.published), asc(results_cases.sort), desc(results_cases.updated_at))
+    .all()
+  const conditions = await listContent('condition', 'en').catch(() => [])
   const conditionTitle = new Map(conditions.map((c) => [c.slug, c.title]))
-  const thumbs = await Promise.all((rows ?? []).map((r) => (r.after_private_path ? signedPrivateUrl(r.after_private_path, 600) : null)))
+  const thumbs = await Promise.all(rows.map((r) => (r.after_private_path ? signedPrivateUrl(r.after_private_path, 600) : null)))
 
   return (
     <>
@@ -42,9 +55,7 @@ export default async function ResultsAdminPage() {
           </Link>
         }
       />
-      {error ? (
-        <EmptyState title="Could not load cases" description={error.message} />
-      ) : !rows?.length ? (
+      {!rows.length ? (
         <EmptyState
           title="No cases yet"
           description="Create a case, upload the before and after photos and the signed consent form. It is published only when you switch it on."

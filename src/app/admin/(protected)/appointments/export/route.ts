@@ -12,12 +12,12 @@ const cell = (v: unknown) => {
   return `"${safe.replace(/"/g, '""')}"`
 }
 
-/** CSV export of the current appointment filters (RLS applies: doctors export only their own). */
+/** CSV export of the current appointment filters (doctors export only their own). */
 export async function GET(request: NextRequest) {
   const user = await requireRole('appointments')
   const sp = Object.fromEntries(request.nextUrl.searchParams.entries())
   const f = parseFilters(sp)
-  const { rows } = await queryAppointments(f, { all: true })
+  const { rows } = await queryAppointments(user, f, { all: true })
   const header = ['Ref', 'Date', 'Time', 'Patient', 'Phone', 'Service', 'Mode', 'Status', 'Arrived', 'Source', 'Payment', 'Fee (INR)', 'Concern', 'Booked at']
   const lines = rows.map((a) =>
     [

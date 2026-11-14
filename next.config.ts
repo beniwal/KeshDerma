@@ -1,8 +1,5 @@
 import type { NextConfig } from 'next'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:54321'
-const supabase = new URL(supabaseUrl)
-
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -12,8 +9,6 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
-  // The deploy ships .next/standalone (server.js plus only the node_modules it needs) to the server.
-  output: 'standalone',
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -28,26 +23,20 @@ const nextConfig: NextConfig = {
     authInterrupts: true,
     globalNotFound: true,
   },
-  // PDF rendering uses Node APIs and native font handling; keep it out of the bundle.
-  serverExternalPackages: ['@react-pdf/renderer'],
+  // PDF rendering uses Node APIs and native font handling, and better-sqlite3 is a native module:
+  // keep both out of the bundle.
+  serverExternalPackages: ['@react-pdf/renderer', 'better-sqlite3'],
   // Files read with fs at request time (invoice PDFs, social preview images).
   outputFileTracingIncludes: {
     '/**': ['src/lib/invoices/fonts/*.ttf', 'src/lib/blog/og/fonts/*.ttf', 'public/brand/emblem-128.png'],
   },
   images: {
     formats: ['image/avif', 'image/webp'],
+    // Uploaded images are local (/uploads/…); these are the remote ones.
     remotePatterns: [
-      {
-        protocol: supabase.protocol.replace(':', '') as 'http' | 'https',
-        hostname: supabase.hostname,
-        port: supabase.port,
-        pathname: '/storage/v1/object/public/**',
-      },
       { protocol: 'https', hostname: 'i.ytimg.com' },
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
     ],
-    // Local Supabase runs on 127.0.0.1; allow optimising it in development only.
-    dangerouslyAllowLocalIP: process.env.NODE_ENV !== 'production',
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]

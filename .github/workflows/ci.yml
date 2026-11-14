@@ -1,9 +1,9 @@
 name: Check
 
-# Lint, type-check and unit tests. Runs on pull requests, and the deploy
-# workflow calls it first, so a commit that fails here never reaches the
-# database or the server. The database tests need a local Supabase, so they
-# run on developer machines only (README, Testing notes).
+# Lint, type-check, and unit and database tests (the database tests use a
+# throwaway SQLite file). Runs on pull requests, and the deploy workflow calls
+# it first, so a commit that fails here never reaches the server, where its
+# migrations would already run before the build failed.
 on:
   pull_request:
   workflow_call:
@@ -28,4 +28,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm exec vitest run tests/unit
+      - run: pnpm test

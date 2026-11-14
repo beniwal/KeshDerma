@@ -175,15 +175,17 @@ describe('helpers', () => {
   })
 })
 
-describe('seeded content (supabase/seeds/10_content.sql)', () => {
-  const sql = fs.readFileSync(path.resolve(import.meta.dirname, '../../../supabase/seeds/10_content.sql'), 'utf8')
-  const rows = [...sql.matchAll(/\('(condition|treatment)', '([a-z0-9-]+)', '(en|hi)', md5\('kd-content:\1:\2'\)::uuid, '(kesh|derma|both)', ([\s\S]*?)'published', true, (\d+)\)/g)]
-  const bodies = [...sql.matchAll(/\$kd\$(\{"[\s\S]*?\})\$kd\$::jsonb/g)].map((m) => JSON.parse(m[1]) as unknown)
+describe('seeded content (src/lib/db/seed/starter.json)', () => {
+  type SeedPage = { type: string; slug: string; locale: string; headline: string | null; seo_title: string | null; body: unknown; status: string; needs_review: boolean }
+  const starter = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../../src/lib/db/seed/starter.json'), 'utf8')) as { content_pages: SeedPage[] }
+  const rows = starter.content_pages.filter((p) => p.type === 'condition' || p.type === 'treatment')
+  const bodies = rows.map((r) => r.body)
 
   it('has 8 conditions and 6 treatments in both English and Hindi, all published and awaiting review', () => {
     expect(rows).toHaveLength(28)
-    const count = (type: string, locale: string) => rows.filter((r) => r[1] === type && r[3] === locale).length
+    const count = (type: string, locale: string) => rows.filter((r) => r.type === type && r.locale === locale).length
     expect([count('condition', 'en'), count('condition', 'hi'), count('treatment', 'en'), count('treatment', 'hi')]).toEqual([8, 8, 6, 6])
+    for (const r of rows) expect([r.status, r.needs_review], `${r.type}/${r.slug}/${r.locale}`).toEqual(['published', true])
   })
 
   it('every body passes the editor schema unchanged', () => {
@@ -204,15 +206,15 @@ describe('seeded content (supabase/seeds/10_content.sql)', () => {
   })
 
   it('makes no cure or guarantee claims in English copy', () => {
-    const english = sql
-      .split('\n')
-      .filter((line) => line.includes(", 'en', md5("))
-      .join('\n')
+    const english = JSON.stringify(rows.filter((r) => r.locale === 'en'))
     expect(english).not.toMatch(/\b(guaranteed? (cure|results?)|permanent cure is possible|100% (cure|results?))\b/i)
     expect(english).toMatch(/Results vary from person to person/)
   })
 
   it('uses {city} in every headline and SEO title', () => {
-    for (const r of rows) expect(r[5]).toContain('{city}')
+    for (const r of rows) {
+      expect(r.headline, `${r.slug}/${r.locale}`).toContain('{city}')
+      expect(r.seo_title, `${r.slug}/${r.locale}`).toContain('{city}')
+    }
   })
 })

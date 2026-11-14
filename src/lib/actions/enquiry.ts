@@ -2,7 +2,8 @@
 import { after } from 'next/server'
 import { isLocale, type Locale } from '@/i18n/config'
 import { dictionaryFor } from '@/i18n/dictionaries'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, enquiries } from '@/lib/db'
+import { errorMessage } from '@/lib/db/errors'
 import { guardPublicForm } from '@/lib/security/guard'
 import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
@@ -77,22 +78,24 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
 
   const data = parsed.data
   const source = cleanSourcePage(fd.get('source'))
-  const { data: row, error } = await serviceDb()
-    .from('enquiries')
-    .insert({
-      name: data.name,
-      phone: data.phone,
-      concern: data.concern,
-      message: data.message,
-      preferred_time: data.preferredTime,
-      source_page: source,
-      consent: true,
-      locale,
-    })
-    .select('id')
-    .single()
-  if (error || !row) {
-    console.error('[enquiry] insert failed', error?.message)
+  let row: { id: string }
+  try {
+    row = db
+      .insert(enquiries)
+      .values({
+        name: data.name,
+        phone: data.phone,
+        concern: data.concern,
+        message: data.message,
+        preferred_time: data.preferredTime,
+        source_page: source,
+        consent: true,
+        locale,
+      })
+      .returning({ id: enquiries.id })
+      .get()
+  } catch (err) {
+    console.error('[enquiry] insert failed', errorMessage(err))
     return { ok: false, error: f.genericError, at: Date.now() }
   }
 

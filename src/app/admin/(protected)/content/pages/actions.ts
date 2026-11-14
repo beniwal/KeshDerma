@@ -1,13 +1,16 @@
 'use server'
 import { revalidatePath, updateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { can, requireRole, type StaffUser } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, content_pages, doctors } from '@/lib/db'
+import { isUniqueViolation } from '@/lib/db/errors'
+import { iso } from '@/lib/db/time'
+import type { Json } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
 import { failure, success, str, zodFailure, type ActionState } from '@/lib/admin/action-state'
-import type { Json } from '@/lib/supabase/database.types'
 import { pageFieldsSchema, parseBody, parseSlugList } from '@/components/content/schema'
 
 const LIST = '/admin/content/pages'
@@ -27,8 +30,8 @@ function canReview(user: StaffUser) {
 
 async function reviewerDoctorId(user: StaffUser): Promise<string | null> {
   if (user.doctorId) return user.doctorId
-  const { data } = await serviceDb().from('doctors').select('id').eq('active', true).order('sort').limit(1).maybeSingle()
-  return data?.id ?? null
+  const row = db.select({ id: doctors.id }).from(doctors).where(eq(doctors.active, true)).orderBy(asc(doctors.sort)).limit(1).get()
+  return row?.id ?? null
 }
 
 function readFields(fd: FormData) {
@@ -73,37 +76,39 @@ export async function savePage(_prev: ActionState, fd: FormData): Promise<Action
   if (!fields.success) return zodFailure(fields.error)
   const { body, error } = readBody(fd)
   if (error) return error
-  const db = serviceDb()
   const id = str(fd, 'id')
 
   if (!id) {
     // A new page joins the translation group of an existing page with the same type and slug.
-    const { data: sibling } = await db
-      .from('content_pages')
-      .select('translation_group')
-      .eq('type', fields.data.type)
-      .eq('slug', fields.data.slug)
+    const sibling = db
+      .select({ translation_group: content_pages.translation_group })
+      .from(content_pages)
+      .where(and(eq(content_pages.type, fields.data.type), eq(content_pages.slug, fields.data.slug)))
       .limit(1)
-      .maybeSingle()
-    const { data: created, error: insertError } = await db
-      .from('content_pages')
-      .insert({
-        ...fields.data,
-        body: body as NonNullable<Json>,
-        status: 'draft',
-        needs_review: true,
-        ...(sibling ? { translation_group: sibling.translation_group } : {}),
-      })
-      .select('id')
-      .single()
-    if (insertError) return dbFailure(insertError)
+      .get()
+    let created: { id: string }
+    try {
+      created = db
+        .insert(content_pages)
+        .values({
+          ...fields.data,
+          body: body as NonNullable<Json>,
+          status: 'draft',
+          needs_review: true,
+          ...(sibling ? { translation_group: sibling.translation_group } : {}),
+        })
+        .returning({ id: content_pages.id })
+        .get()
+    } catch (e) {
+      return dbFailure(e)
+    }
     await audit(user, 'content_page.create', 'content_page', created.id, { after: { ...fields.data, body } })
     refresh(fields.data.type, fields.data.slug)
     redirect(`${LIST}/${created.id}?saved=created`)
   }
 
   if (!idSchema.safeParse(id).success) return failure('Unknown page.')
-  const { data: before } = await db.from('content_pages').select('*').eq('id', id).maybeSingle()
+  const before = db.select().from(content_pages).where(eq(content_pages.id, id)).get()
   if (!before) return failure('This page no longer exists.')
 
   // Type and language are fixed once a page exists (they decide its URL and translation pair).
@@ -114,29 +119,30 @@ export async function savePage(_prev: ActionState, fd: FormData): Promise<Action
 
   if (slugChanged) {
     // The slug is shared by every language version; rename them together.
-    const { data: clash } = await db
-      .from('content_pages')
-      .select('id')
-      .eq('type', before.type)
-      .eq('slug', next.slug)
-      .neq('translation_group', before.translation_group)
+    const clash = db
+      .select({ id: content_pages.id })
+      .from(content_pages)
+      .where(and(eq(content_pages.type, before.type), eq(content_pages.slug, next.slug), ne(content_pages.translation_group, before.translation_group)))
       .limit(1)
-    if (clash?.length) return failure('Another page already uses this slug.', { slug: 'Choose a different slug.' })
+      .get()
+    if (clash) return failure('Another page already uses this slug.', { slug: 'Choose a different slug.' })
   }
 
-  const { error: updateError } = await db
-    .from('content_pages')
-    .update({ ...next, needs_review: needsReview, ...(needsReview && !before.needs_review ? { reviewed_at: null, reviewed_by: null } : {}) })
-    .eq('id', id)
-  if (updateError) return dbFailure(updateError)
-  if (slugChanged) {
-    const { error: renameError } = await db
-      .from('content_pages')
-      .update({ slug: next.slug })
-      .eq('translation_group', before.translation_group)
-      .eq('type', before.type)
-      .neq('id', id)
-    if (renameError) return dbFailure(renameError)
+  try {
+    db.transaction((tx) => {
+      tx.update(content_pages)
+        .set({ ...next, needs_review: needsReview, ...(needsReview && !before.needs_review ? { reviewed_at: null, reviewed_by: null } : {}) })
+        .where(eq(content_pages.id, id))
+        .run()
+      if (slugChanged) {
+        tx.update(content_pages)
+          .set({ slug: next.slug })
+          .where(and(eq(content_pages.translation_group, before.translation_group), eq(content_pages.type, before.type), ne(content_pages.id, id)))
+          .run()
+      }
+    })
+  } catch (e) {
+    return dbFailure(e)
   }
 
   await audit(user, 'content_page.update', 'content_page', id, {
@@ -154,12 +160,14 @@ export async function setPublished(_prev: ActionState, fd: FormData): Promise<Ac
   const id = idSchema.safeParse(str(fd, 'id'))
   if (!id.success) return failure('Unknown page.')
   const publish = str(fd, 'publish') === '1'
-  const db = serviceDb()
-  const { data: before } = await db.from('content_pages').select('id, type, slug, locale, status, title').eq('id', id.data).maybeSingle()
+  const before = db
+    .select({ id: content_pages.id, type: content_pages.type, slug: content_pages.slug, locale: content_pages.locale, status: content_pages.status, title: content_pages.title })
+    .from(content_pages)
+    .where(eq(content_pages.id, id.data))
+    .get()
   if (!before) return failure('This page no longer exists.')
   const status = publish ? 'published' : 'draft'
-  const { error } = await db.from('content_pages').update({ status }).eq('id', id.data)
-  if (error) return dbFailure(error)
+  db.update(content_pages).set({ status }).where(eq(content_pages.id, id.data)).run()
   await audit(user, publish ? 'content_page.publish' : 'content_page.unpublish', 'content_page', id.data, {
     before: { status: before.status },
     after: { status },
@@ -175,19 +183,21 @@ export async function markReviewed(_prev: ActionState, fd: FormData): Promise<Ac
   const id = idSchema.safeParse(str(fd, 'id'))
   if (!id.success) return failure('Unknown page.')
   const reviewed = str(fd, 'reviewed') !== '0'
-  const db = serviceDb()
-  const { data: before } = await db.from('content_pages').select('type, slug, needs_review, reviewed_by, reviewed_at').eq('id', id.data).maybeSingle()
+  const before = db
+    .select({ type: content_pages.type, slug: content_pages.slug, needs_review: content_pages.needs_review, reviewed_by: content_pages.reviewed_by, reviewed_at: content_pages.reviewed_at })
+    .from(content_pages)
+    .where(eq(content_pages.id, id.data))
+    .get()
   if (!before) return failure('This page no longer exists.')
   let after: { needs_review: boolean; reviewed_by?: string | null; reviewed_at?: string | null }
   if (reviewed) {
     const doctorId = await reviewerDoctorId(user)
     if (!doctorId) return failure('No doctor profile is set up to record the review.')
-    after = { needs_review: false, reviewed_by: doctorId, reviewed_at: new Date().toISOString() }
+    after = { needs_review: false, reviewed_by: doctorId, reviewed_at: iso() }
   } else {
     after = { needs_review: true }
   }
-  const { error } = await db.from('content_pages').update(after).eq('id', id.data)
-  if (error) return dbFailure(error)
+  db.update(content_pages).set(after).where(eq(content_pages.id, id.data)).run()
   await audit(user, reviewed ? 'content_page.review' : 'content_page.review_requested', 'content_page', id.data, { before, after })
   refresh(before.type, before.slug)
   return success(reviewed ? 'Marked as reviewed by the doctor.' : 'Sent back to the doctor’s review queue.')
@@ -198,36 +208,43 @@ export async function createHindiVersion(_prev: ActionState, fd: FormData): Prom
   const user = await requireRole('content')
   const id = idSchema.safeParse(str(fd, 'id'))
   if (!id.success) return failure('Unknown page.')
-  const db = serviceDb()
-  const { data: en } = await db.from('content_pages').select('*').eq('id', id.data).maybeSingle()
+  const en = db.select().from(content_pages).where(eq(content_pages.id, id.data)).get()
   if (!en) return failure('This page no longer exists.')
   if (en.locale !== 'en') return failure('Start from the English version.')
-  const { data: existing } = await db.from('content_pages').select('id').eq('type', en.type).eq('slug', en.slug).eq('locale', 'hi').maybeSingle()
+  const existing = db
+    .select({ id: content_pages.id })
+    .from(content_pages)
+    .where(and(eq(content_pages.type, en.type), eq(content_pages.slug, en.slug), eq(content_pages.locale, 'hi')))
+    .get()
   if (existing) redirect(`${LIST}/${existing.id}`)
-  const { data: created, error } = await db
-    .from('content_pages')
-    .insert({
-      type: en.type,
-      slug: en.slug,
-      locale: 'hi',
-      translation_group: en.translation_group,
-      brand: en.brand,
-      title: en.title,
-      headline: en.headline,
-      summary: en.summary,
-      body: en.body,
-      icon: en.icon,
-      hero_image: en.hero_image,
-      related_slugs: en.related_slugs,
-      seo_title: en.seo_title,
-      seo_description: en.seo_description,
-      sort: en.sort,
-      status: 'draft',
-      needs_review: true,
-    })
-    .select('id')
-    .single()
-  if (error) return dbFailure(error)
+  let created: { id: string }
+  try {
+    created = db
+      .insert(content_pages)
+      .values({
+        type: en.type,
+        slug: en.slug,
+        locale: 'hi',
+        translation_group: en.translation_group,
+        brand: en.brand,
+        title: en.title,
+        headline: en.headline,
+        summary: en.summary,
+        body: en.body,
+        icon: en.icon,
+        hero_image: en.hero_image,
+        related_slugs: en.related_slugs,
+        seo_title: en.seo_title,
+        seo_description: en.seo_description,
+        sort: en.sort,
+        status: 'draft',
+        needs_review: true,
+      })
+      .returning({ id: content_pages.id })
+      .get()
+  } catch (e) {
+    return dbFailure(e)
+  }
   await audit(user, 'content_page.translate', 'content_page', created.id, { after: { from: en.id, locale: 'hi' } })
   revalidatePath(LIST)
   redirect(`${LIST}/${created.id}?saved=translation`)
@@ -238,11 +255,9 @@ export async function deletePage(_prev: ActionState, fd: FormData): Promise<Acti
   const user = await requireRole('content')
   const id = idSchema.safeParse(str(fd, 'id'))
   if (!id.success) return failure('Unknown page.')
-  const db = serviceDb()
-  const { data: before } = await db.from('content_pages').select('*').eq('id', id.data).maybeSingle()
+  const before = db.select().from(content_pages).where(eq(content_pages.id, id.data)).get()
   if (!before) redirect(LIST)
-  const { error } = await db.from('content_pages').delete().eq('id', id.data)
-  if (error) return dbFailure(error)
+  db.delete(content_pages).where(eq(content_pages.id, id.data)).run()
   await audit(user, 'content_page.delete', 'content_page', id.data, { before })
   refresh(before.type, before.slug)
   redirect(`${LIST}?deleted=1`)
@@ -256,8 +271,8 @@ function pick(row: Record<string, unknown>) {
   return out
 }
 
-function dbFailure(error: { code?: string; message: string }): ActionState {
-  if (error.code === '23505') return failure('A page with this slug already exists in this language.', { slug: 'Already used for this page type and language.' })
-  if (error.code === '23514') return failure('One of the values is not allowed. Check the slug and language.')
-  return failure(error.message)
+/** A duplicate type + slug + language (unique index) becomes a field error; anything else is unexpected and rethrown. */
+function dbFailure(e: unknown): ActionState {
+  if (isUniqueViolation(e)) return failure('A page with this slug already exists in this language.', { slug: 'Already used for this page type and language.' })
+  throw e
 }

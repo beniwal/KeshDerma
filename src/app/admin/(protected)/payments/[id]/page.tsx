@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { can, requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { asc, eq, or, sql, type SQL } from 'drizzle-orm'
+import { can, doctorScope, requireRole } from '@/lib/auth/staff'
+import { db, invoices, payment_events, payments, refunds as refundsTable, staff } from '@/lib/db'
 import { Card, Chip, DetailList, EmptyState, PageHeader, StatusChip, Table, TD, TH, THead, TR } from '@/components/admin/ui'
 import { CopyButton, SubmitButton } from '@/components/admin/client'
 import { RefundForm } from '@/components/payments/admin/RefundForm'
@@ -21,39 +22,59 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
   const user = await requireRole('payments')
   const [{ id }, sp] = await Promise.all([params, searchParams])
   if (!UUID_RE.test(id)) notFound()
-  const db = await sessionDb()
-  const { data: p } = await db
-    .from('payments')
-    .select('*, appointments(id, ref, start_at, status, mode, payment_mode), patients(name, phone, email)')
-    .eq('id', id)
-    .maybeSingle()
+  const p = await db.query.payments.findFirst({
+    with: {
+      appointment: { columns: { id: true, ref: true, start_at: true, status: true, mode: true, payment_mode: true, doctor_id: true } },
+      patient: { columns: { name: true, phone: true, email: true } },
+    },
+    where: eq(payments.id, id),
+  })
   if (!p) notFound()
-  const appt = p.appointments as unknown as { id: string; ref: string; start_at: string; status: string; mode: string; payment_mode: string } | null
-  const patient = p.patients as unknown as { name: string; phone: string; email: string | null } | null
+  // A doctor may open only payments for their own appointments.
+  const scope = doctorScope(user)
+  if (scope && p.appointment?.doctor_id !== scope.doctorId) notFound()
+  const appt = p.appointment
+  const patient = p.patient
 
   const isOwner = user.role === 'owner'
-  const [{ data: refunds }, { data: docs }, events, createdBy] = await Promise.all([
-    db.from('refunds').select('*').eq('payment_id', id).order('created_at', { ascending: true }),
-    db.from('invoices').select('id, number, kind, total_paise, issued_at, refund_id').eq('payment_id', id).order('issued_at', { ascending: true }),
-    isOwner
+  // As before: refund rows are shown to owner and reception, webhook events to the owner, and the
+  // "Created by" name to the owner (others see it only on payments they created).
+  const refunds = scope
+    ? []
+    : db.select().from(refundsTable).where(eq(refundsTable.payment_id, id)).orderBy(asc(refundsTable.created_at)).all()
+  const docs = db
+    .select({ id: invoices.id, number: invoices.number, kind: invoices.kind, total_paise: invoices.total_paise, issued_at: invoices.issued_at, refund_id: invoices.refund_id })
+    .from(invoices)
+    .where(eq(invoices.payment_id, id))
+    .orderBy(asc(invoices.issued_at))
+    .all()
+  const payload = (path: string) => sql`json_extract(${payment_events.payload}, ${path})`
+  const eventMatches = [
+    p.razorpay_payment_id && eq(payload('$.payload.payment.entity.id'), p.razorpay_payment_id),
+    p.razorpay_order_id && eq(payload('$.payload.payment.entity.order_id'), p.razorpay_order_id),
+    p.razorpay_payment_link_id && eq(payload('$.payload.payment_link.entity.id'), p.razorpay_payment_link_id),
+    p.razorpay_payment_id && eq(payload('$.payload.refund.entity.payment_id'), p.razorpay_payment_id),
+  ].filter((c): c is SQL => Boolean(c))
+  const events =
+    isOwner && eventMatches.length
       ? db
-          .from('payment_events')
-          .select('id, event, received_at, processed_at, error')
-          .or(
-            [
-              p.razorpay_payment_id && `payload->payload->payment->entity->>id.eq.${p.razorpay_payment_id}`,
-              p.razorpay_order_id && `payload->payload->payment->entity->>order_id.eq.${p.razorpay_order_id}`,
-              p.razorpay_payment_link_id && `payload->payload->payment_link->entity->>id.eq.${p.razorpay_payment_link_id}`,
-              p.razorpay_payment_id && `payload->payload->refund->entity->>payment_id.eq.${p.razorpay_payment_id}`,
-            ]
-              .filter(Boolean)
-              .join(',') || 'id.eq.__none__',
-          )
-          .order('received_at', { ascending: true })
+          .select({
+            id: payment_events.id,
+            event: payment_events.event,
+            received_at: payment_events.received_at,
+            processed_at: payment_events.processed_at,
+            error: payment_events.error,
+          })
+          .from(payment_events)
+          .where(or(...eventMatches))
+          .orderBy(asc(payment_events.received_at))
           .limit(50)
-      : Promise.resolve({ data: null }),
-    p.created_by ? db.from('staff').select('full_name').eq('user_id', p.created_by).maybeSingle() : Promise.resolve({ data: null }),
-  ])
+          .all()
+      : []
+  const createdBy =
+    p.created_by && (isOwner || p.created_by === user.id)
+      ? db.select({ full_name: staff.full_name }).from(staff).where(eq(staff.user_id, p.created_by)).get()
+      : undefined
 
   const canEdit = can(user, 'paymentsEdit')
   const canRefund = can(user, 'refunds') && ['captured', 'partially_refunded'].includes(p.status) && p.amount_paise - p.refunded_paise > 0
@@ -61,7 +82,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
   const linkActive = isLink && p.status === 'created' && !isPast(p.link_expires_at)
   const mock = isMockId(p.razorpay_order_id) || isMockId(p.razorpay_payment_link_id) || isMockId(p.razorpay_payment_id)
   const refundable = p.amount_paise - p.refunded_paise
-  const creditFor = new Map((docs ?? []).filter((d) => d.refund_id).map((d) => [d.refund_id!, d]))
+  const creditFor = new Map(docs.filter((d) => d.refund_id).map((d) => [d.refund_id!, d]))
 
   return (
     <>
@@ -94,7 +115,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
                 ['Receipt sent', p.receipt_sent_at ? formatDate(p.receipt_sent_at, 'dateTime') : '—'],
                 ['Failed attempts', String(p.attempts)],
                 ...(p.failure_reason ? ([['Last error', <span key="f" className="text-danger">{p.failure_reason}</span>]] as [string, React.ReactNode][]) : []),
-                ...(createdBy?.data ? ([['Created by', createdBy.data.full_name]] as [string, string][]) : []),
+                ...(createdBy ? ([['Created by', createdBy.full_name]] as [string, string][]) : []),
               ]}
             />
           </Card>
@@ -140,7 +161,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
           </Card>
 
           <Card title="Invoices and credit notes" padded={false}>
-            {!docs?.length ? (
+            {!docs.length ? (
               <p className="p-5 text-sm text-muted">{['captured', 'partially_refunded', 'refunded'].includes(p.status) ? 'The invoice is being generated.' : 'An invoice is issued when the payment is captured.'}</p>
             ) : (
               <ul className="divide-y divide-line">
@@ -158,7 +179,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
                 ))}
               </ul>
             )}
-            {canEdit && docs?.some((d) => d.kind === 'invoice') && (
+            {canEdit && docs.some((d) => d.kind === 'invoice') && (
               <div className="border-t border-line px-5 py-3">
                 <form action={resendReceiptAction}>
                   <input type="hidden" name="id" value={p.id} />
@@ -170,7 +191,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
 
           {isOwner && (
             <Card title="Razorpay events" padded={false}>
-              {!events.data?.length ? (
+              {!events.length ? (
                 <p className="p-5 text-sm text-muted">No webhook events recorded for this payment yet.</p>
               ) : (
                 <Table className="rounded-none border-0">
@@ -182,7 +203,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
                     </tr>
                   </THead>
                   <tbody>
-                    {events.data.map((e) => (
+                    {events.map((e) => (
                       <TR key={e.id}>
                         <TD className="whitespace-nowrap text-muted">{formatDate(e.received_at, 'dateTime')}</TD>
                         <TD>
@@ -204,7 +225,7 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
 
         <div className="space-y-5">
           <Card title="Refunds" padded={false}>
-            {!refunds?.length ? (
+            {!refunds.length ? (
               <div className="p-5">
                 <EmptyState title="No refunds" />
               </div>

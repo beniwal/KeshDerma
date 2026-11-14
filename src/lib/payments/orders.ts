@@ -1,5 +1,7 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, notLike } from 'drizzle-orm'
+import { db, payments } from '@/lib/db'
+import { isUniqueViolation } from '@/lib/db/errors'
 import { getClinicFresh } from '@/lib/settings'
 import { audit } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
@@ -36,49 +38,56 @@ export async function createOrReuseOrder(appointmentId: string): Promise<Checkou
   if (!appt.hold_expires_at || Date.parse(appt.hold_expires_at) <= Date.now()) throw new PaymentError('hold_expired')
 
   const clinic = await getClinicFresh()
-  const amount = orderAmountFor(appt.fee_paise, Number(appt.services?.gst_rate ?? 0), clinic.address.stateCode)
-  const db = serviceDb()
+  const amount = orderAmountFor(appt.fee_paise, Number(appt.service?.gst_rate ?? 0), clinic.address.stateCode)
 
   // Reuse the open order while the hold lasts (Razorpay allows retries on the same order).
-  let reuse = db
-    .from('payments')
-    .select('*')
-    .eq('appointment_id', appt.id)
-    .eq('provider', 'razorpay')
-    .eq('amount_paise', amount)
-    .in('status', ['created', 'failed'])
-    .is('razorpay_payment_link_id', null)
-    .not('razorpay_order_id', 'is', null)
-  reuse = mode === 'mock' ? reuse.like('razorpay_order_id', 'mock_%') : reuse.not('razorpay_order_id', 'like', 'mock_%')
-  const { data: existing } = await reuse.order('created_at', { ascending: false }).limit(1)
-  if (existing?.[0]) return initFor(existing[0])
+  const existing = db
+    .select()
+    .from(payments)
+    .where(
+      and(
+        eq(payments.appointment_id, appt.id),
+        eq(payments.provider, 'razorpay'),
+        eq(payments.amount_paise, amount),
+        inArray(payments.status, ['created', 'failed']),
+        isNull(payments.razorpay_payment_link_id),
+        isNotNull(payments.razorpay_order_id),
+        mode === 'mock' ? like(payments.razorpay_order_id, 'mock_%') : notLike(payments.razorpay_order_id, 'mock_%'),
+      ),
+    )
+    .orderBy(desc(payments.created_at))
+    .limit(1)
+    .get()
+  if (existing) return initFor(existing)
 
-  const { count } = await db.from('payments').select('id', { count: 'exact', head: true }).eq('appointment_id', appt.id)
+  const { n } = db.select({ n: count() }).from(payments).where(eq(payments.appointment_id, appt.id)).get()!
   const order = await createOrder(
     { amount, currency: 'INR', receipt: appt.ref, notes: { appointment_id: appt.id, ref: appt.ref } },
-    { mockSeed: String(count ?? 0) },
+    { mockSeed: String(n) },
   )
-  const { data: row, error } = await db
-    .from('payments')
-    .insert({
-      appointment_id: appt.id,
-      patient_id: appt.patient_id,
-      purpose: appt.services ? tx(appt.services.name, 'en') : 'Consultation',
-      amount_paise: amount,
-      currency: 'INR',
-      status: 'created',
-      provider: 'razorpay',
-      razorpay_order_id: order.id,
-    })
-    .select('*')
-    .single()
-  if (error) {
+  let row: PaymentRow
+  try {
+    row = db
+      .insert(payments)
+      .values({
+        appointment_id: appt.id,
+        patient_id: appt.patient_id,
+        purpose: appt.service ? tx(appt.service.name, 'en') : 'Consultation',
+        amount_paise: amount,
+        currency: 'INR',
+        status: 'created',
+        provider: 'razorpay',
+        razorpay_order_id: order.id,
+      })
+      .returning()
+      .get()
+  } catch (err) {
     // A concurrent request created the same order first (mock ids are deterministic): reuse it.
-    if (error.code === '23505') {
-      const { data: same } = await db.from('payments').select('*').eq('razorpay_order_id', order.id).maybeSingle()
+    if (isUniqueViolation(err)) {
+      const same = db.select().from(payments).where(eq(payments.razorpay_order_id, order.id)).get()
       if (same && same.appointment_id === appt.id && same.amount_paise === amount) return initFor(same)
     }
-    throw new Error(`payments insert: ${error.message}`)
+    throw err
   }
   await audit(null, 'payment.order_created', 'payment', row.id, {
     after: { razorpay_order_id: order.id, amount_paise: amount, ref: appt.ref, mode },

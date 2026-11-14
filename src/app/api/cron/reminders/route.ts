@@ -1,7 +1,7 @@
 import { isCronAuthorized, runReminders, unauthorized } from '@/lib/booking/cron'
 
 /**
- * WhatsApp/email appointment reminders (pg_cron "kd-reminders", every 10 minutes).
+ * WhatsApp/email appointment reminders (every 10 minutes, from src/lib/scheduler.ts).
  * Windows come from booking settings (reminderHoursBefore); each reminder is sent once.
  * Auth: `Authorization: Bearer <CRON_SECRET>`.
  */
@@ -16,5 +16,5 @@ export async function POST(request: Request) {
   }
 }
 
-/** Some schedulers (e.g. Vercel Cron) call GET with the same bearer header. */
+/** Some external schedulers call GET with the same bearer header. */
 export const GET = POST

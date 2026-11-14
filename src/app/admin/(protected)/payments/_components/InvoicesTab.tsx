@@ -1,7 +1,10 @@
 import Link from 'next/link'
 import { Chip, EmptyState, Pagination, Table, TD, TH, THead, TR } from '@/components/admin/ui'
 import { SubmitButton } from '@/components/admin/client'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, count, desc, eq, gte, lt } from 'drizzle-orm'
+import { db, invoices } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
+import { iso } from '@/lib/db/time'
 import { formatDate, formatINR } from '@/lib/format'
 import { istDayRange, isISODate } from '@/lib/time'
 import { resendReceiptAction } from '../actions'
@@ -34,20 +37,39 @@ export function invoiceQuery(f: InvoiceFilters, extra: Record<string, string> = 
   return s ? `?${s}` : ''
 }
 
+/** Invoices are readable by every role with the payments permission, doctors included. */
 export async function queryInvoices(f: InvoiceFilters, range?: { from: number; to: number }) {
-  const db = await sessionDb()
-  let q = db
-    .from('invoices')
-    .select('id, number, kind, fy, issued_at, bill_to, place_of_supply, subtotal_paise, cgst_paise, sgst_paise, igst_paise, total_paise, payment_id, refund_id, original_invoice_id, line_items', { count: 'exact' })
-    .order('issued_at', { ascending: false })
-  if (range) q = q.range(range.from, range.to)
-  if (f.kind !== 'all') q = q.eq('kind', f.kind)
-  if (f.from) q = q.gte('issued_at', istDayRange(f.from).start.toISOString())
-  if (f.to) q = q.lt('issued_at', istDayRange(f.to).end.toISOString())
-  if (f.q) q = q.ilike('number', `%${f.q.replace(/[%_,()]/g, '')}%`)
-  const { data, count, error } = await q
-  if (error) throw new Error(`invoices: ${error.message}`)
-  return { rows: data ?? [], count: count ?? 0 }
+  const where = and(
+    f.kind !== 'all' ? eq(invoices.kind, f.kind) : undefined,
+    f.from ? gte(invoices.issued_at, iso(istDayRange(f.from).start)) : undefined,
+    f.to ? lt(invoices.issued_at, iso(istDayRange(f.to).end)) : undefined,
+    f.q ? contains(invoices.number, f.q) : undefined,
+  )
+  const q = db
+    .select({
+      id: invoices.id,
+      number: invoices.number,
+      kind: invoices.kind,
+      fy: invoices.fy,
+      issued_at: invoices.issued_at,
+      bill_to: invoices.bill_to,
+      place_of_supply: invoices.place_of_supply,
+      subtotal_paise: invoices.subtotal_paise,
+      cgst_paise: invoices.cgst_paise,
+      sgst_paise: invoices.sgst_paise,
+      igst_paise: invoices.igst_paise,
+      total_paise: invoices.total_paise,
+      payment_id: invoices.payment_id,
+      refund_id: invoices.refund_id,
+      original_invoice_id: invoices.original_invoice_id,
+      line_items: invoices.line_items,
+    })
+    .from(invoices)
+    .where(where)
+    .orderBy(desc(invoices.issued_at))
+  const rows = range ? q.limit(range.to - range.from + 1).offset(range.from).all() : q.all()
+  const total = db.select({ n: count() }).from(invoices).where(where).get()!.n
+  return { rows, count: total }
 }
 
 export async function InvoicesTab({ filters, page, canEdit }: { filters: InvoiceFilters; page: number; canEdit: boolean }) {

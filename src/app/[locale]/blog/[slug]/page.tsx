@@ -6,6 +6,7 @@ import { Languages } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href, isLocale, type Locale } from '@/i18n/config'
 import { format } from '@/i18n/translate'
+import { SITE_URL } from '@/config/site'
 import { tx } from '@/lib/i18n-text'
 import { getClinic } from '@/lib/settings'
 import { pageMetadata, localizedUrl, withCity } from '@/lib/seo/metadata'
@@ -203,7 +204,8 @@ async function Article({ params, locale }: { params: Props['params']; locale: Lo
             title: post.title,
             description,
             url,
-            image: post.coverImage ?? `${url}/opengraph-image`,
+            // Uploaded images are stored as site paths (/uploads/...); structured data needs absolute URLs.
+            image: post.coverImage ? new URL(post.coverImage, SITE_URL).href : `${url}/opengraph-image`,
             publishedAt: post.publishedAt,
             modifiedAt: post.updatedAt,
             authorName: author ? tx(author.name, contentLocale) : 'KeshDerma Clinic',

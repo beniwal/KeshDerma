@@ -1,46 +1,30 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { browserDb } from '@/lib/supabase/browser'
 import { Field, Input } from '@/components/admin/ui'
-import { recordMfa } from '../auth-actions'
+import { startMfaEnrollment, verifyMfaCode } from '../auth-actions'
 
-type Enrollment = { factorId: string; qr: string; secret: string }
+type Enrollment = { qr: string; secret: string }
 
 /**
- * TOTP enrolment and verification with Supabase Auth MFA.
- * Enrol: create a factor, show the QR code, verify the first code.
- * Verify: challenge the existing factor and verify the code (raises the session to AAL2).
+ * Two-factor (TOTP) enrolment and verification.
+ * Enrol: get a new secret, show the QR code, verify the first code.
+ * Verify: check the code from the authenticator app (raises the session to aal2).
  */
 export function MfaPanel({ mode }: { mode: 'enroll' | 'verify' }) {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null)
-  const [factorId, setFactorId] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const ready = mode === 'verify' || enrollment !== null
 
   useEffect(() => {
-    const db = browserDb()
+    if (mode !== 'enroll') return
     let cancelled = false
-    ;(async () => {
-      const { data: factors } = await db.auth.mfa.listFactors()
-      const verified = factors?.totp?.find((f) => f.status === 'verified')
-      if (mode === 'verify' || verified) {
-        if (!cancelled) setFactorId(verified?.id ?? null)
-        return
-      }
-      // Remove stale unverified factors from abandoned attempts, then enrol a fresh one.
-      for (const f of factors?.all ?? []) {
-        if (f.status === 'unverified') await db.auth.mfa.unenroll({ factorId: f.id })
-      }
-      const { data, error: err } = await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: `KeshDerma ${Date.now()}` })
+    startMfaEnrollment().then((res) => {
       if (cancelled) return
-      if (err || !data) {
-        setError(err?.message ?? 'Could not start enrolment.')
-        return
-      }
-      setEnrollment({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret })
-      setFactorId(data.id)
-    })()
+      if ('error' in res) setError(res.error)
+      else setEnrollment(res)
+    })
     return () => {
       cancelled = true
     }
@@ -48,24 +32,15 @@ export function MfaPanel({ mode }: { mode: 'enroll' | 'verify' }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!factorId) return
     setBusy(true)
     setError(null)
-    const db = browserDb()
-    const { data: challenge, error: cErr } = await db.auth.mfa.challenge({ factorId })
-    if (cErr || !challenge) {
+    const res = await verifyMfaCode(code.trim())
+    if (!res.ok) {
       setBusy(false)
-      setError(cErr?.message ?? 'Could not create a challenge.')
+      setError(res.error)
       return
     }
-    const { error: vErr } = await db.auth.mfa.verify({ factorId, challengeId: challenge.id, code: code.trim() })
-    if (vErr) {
-      setBusy(false)
-      setError('That code did not match. Check the time on your phone and try again.')
-      return
-    }
-    await recordMfa(enrollment ? 'enrolled' : 'verified')
-    // Full navigation so every server component re-reads the upgraded (AAL2) session cookie.
+    // Full navigation so every server component re-reads the upgraded (aal2) session cookie.
     window.location.assign(new URL('/admin', window.location.origin).href)
   }
 
@@ -73,7 +48,7 @@ export function MfaPanel({ mode }: { mode: 'enroll' | 'verify' }) {
     <form onSubmit={submit} className="space-y-5">
       {enrollment && (
         <div className="space-y-3 text-center">
-          {/* Supabase returns the QR code as an SVG data URL. */}
+          {/* The QR code is an SVG data URL. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={enrollment.qr} alt="QR code for your authenticator app" className="mx-auto size-44 rounded-xl border border-line p-2" />
           <p className="text-xs text-muted">
@@ -99,7 +74,7 @@ export function MfaPanel({ mode }: { mode: 'enroll' | 'verify' }) {
       </Field>
       <button
         type="submit"
-        disabled={busy || !factorId || code.length !== 6}
+        disabled={busy || !ready || code.length !== 6}
         className="h-11 w-full rounded-full bg-green-700 font-semibold text-white disabled:opacity-60"
       >
         {busy ? 'Checking…' : enrollment ? 'Turn on two-factor' : 'Verify'}

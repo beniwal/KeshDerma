@@ -1,6 +1,6 @@
 /**
  * Pure helpers for content pages (conditions, treatments, services): the zod schema for the
- * structured `body` jsonb, cleaning of editor input, tolerant normalisation for public rendering,
+ * structured `body` JSON, cleaning of editor input, tolerant normalisation for public rendering,
  * and small presentation helpers. No server-only imports, so unit tests and client components
  * can use it.
  */

@@ -1,14 +1,14 @@
 import type { Locale } from '@/i18n/config'
-import type { Json } from '@/lib/supabase/database.types'
+import type { Json } from '@/lib/db/types'
 
-/** Bilingual text stored as jsonb: {"en": "...", "hi": "..."}. */
+/** Bilingual text stored as JSON: {"en": "...", "hi": "..."}. */
 export type I18nText = { en: string; hi?: string }
 
 export function isI18nText(v: unknown): v is I18nText {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && typeof (v as I18nText).en === 'string'
 }
 
-/** Resolve bilingual jsonb to a string for the locale, falling back to English. */
+/** Resolve bilingual JSON to a string for the locale, falling back to English. */
 export function tx(value: Json | I18nText | null | undefined, locale: Locale): string {
   if (value == null) return ''
   if (typeof value === 'string') return value

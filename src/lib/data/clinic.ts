@@ -1,20 +1,19 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { publicDb } from '@/lib/supabase/clients'
+import { and, asc, eq } from 'drizzle-orm'
+import { db, doctors, services } from '@/lib/db'
 import { TAGS } from '@/lib/cache-tags'
-import type { Database } from '@/lib/supabase/database.types'
+import type { Row } from '@/lib/db/types'
 
-export type DoctorRow = Database['public']['Tables']['doctors']['Row']
-export type ServiceRow = Database['public']['Tables']['services']['Row']
+export type DoctorRow = Row<'doctors'>
+export type ServiceRow = Row<'services'>
 
 /** Active doctors, ordered. Public data, cached until admin edits a doctor. */
 export async function getDoctors(): Promise<DoctorRow[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.doctors)
-  const { data, error } = await publicDb().from('doctors').select('*').eq('active', true).order('sort')
-  if (error) throw new Error(`doctors: ${error.message}`)
-  return data
+  return db.select().from(doctors).where(eq(doctors.active, true)).orderBy(asc(doctors.sort)).all()
 }
 
 /** The lead doctor (first by sort order) used for author boxes and the profile page. */
@@ -34,12 +33,10 @@ export async function getServices(): Promise<ServiceRow[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.services)
-  const { data, error } = await publicDb()
-    .from('services')
-    .select('*')
-    .eq('active', true)
-    .eq('show_online', true)
-    .order('sort')
-  if (error) throw new Error(`services: ${error.message}`)
-  return data
+  return db
+    .select()
+    .from(services)
+    .where(and(eq(services.active, true), eq(services.show_online, true)))
+    .orderBy(asc(services.sort))
+    .all()
 }

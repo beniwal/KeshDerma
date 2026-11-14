@@ -2,9 +2,10 @@ name: Deploy
 
 # main deploys to live, dev to staging; "Run workflow" deploys the chosen
 # branch to any environment. Every credential and setting lives on GitHub (see
-# deploy/README.md). The app is migrated and built here, then sent over SSH as
-# a standalone bundle to /var/www/vhosts/[<SUBSCRIPTION_DOMAIN>/]<DOMAIN>/<PROJECT_NAME>next,
-# as a non-root user. The server never sees the repository or any GitHub token.
+# deploy/README.md). The server receives the commit's source over SSH, as a
+# non-root user, into /var/www/vhosts/[<SUBSCRIPTION_DOMAIN>/]<DOMAIN>/<PROJECT_NAME>next,
+# builds it there against the live SQLite database, and never sees the
+# repository or any GitHub token.
 on:
   push:
     branches: [main, dev]
@@ -32,7 +33,8 @@ jobs:
     concurrency:
       group: deploy-${{ inputs.environment || (github.ref_name == 'main' && 'live') || 'staging' }}
       cancel-in-progress: false
-    timeout-minutes: 20
+    # pnpm install and next build run on the server, which is slower than a runner.
+    timeout-minutes: 30
     env:
       PROJECT_NAME: ${{ vars.PROJECT_NAME }}
       DOMAIN: ${{ vars.DOMAIN }}
@@ -44,8 +46,8 @@ jobs:
       # rnch.org's app already listens on 3300 on this server.
       APP_PORT: ${{ vars.APP_PORT || '3400' }}
       PM2_APP_NAME: ${{ vars.PM2_APP_NAME }}
-      KEEP_RELEASES: ${{ vars.KEEP_RELEASES || '5' }}
-      NEXT_TELEMETRY_DISABLED: 1
+      # Each release carries its own node_modules, so keep only a few.
+      KEEP_RELEASES: ${{ vars.KEEP_RELEASES || '3' }}
     steps:
       - name: Check settings
         env:
@@ -73,12 +75,11 @@ jobs:
           # GitHub masks every line of a secret in the log, so these messages
           # name the setting without quoting the line.
           if [ -n "$APP_ENV_FILE" ]; then
-            for name in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY; do
-              grep -q "^$name=." <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE has no $name"
-            done
-            for name in APP_TOKEN_SECRET CRON_SECRET; do
+            grep -q '^NEXT_PUBLIC_SITE_URL=.' <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE has no NEXT_PUBLIC_SITE_URL"
+            for name in SESSION_SECRET APP_TOKEN_SECRET CRON_SECRET; do
               grep -Eq "^$name=.{32,}" <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE needs a $name of at least 32 characters (openssl rand -hex 32)"
             done
+            ! grep -q '^DATA_DIR=' <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE sets DATA_DIR. Remove it: the deploy keeps the database and files in the data folder next to the releases"
             ! grep -Eq "^[A-Z_]+=[\"']?https?://(([^/]*\.)?(test|local|localhost)|127\.0\.0\.1)([:/\"']|$)" <<<"$APP_ENV_FILE" \
               || fail "APP_ENV_FILE still points at a local address (localhost, 127.0.0.1, .test or .local). Use this environment's real URLs"
             ! grep -Eq "^ADMIN_REQUIRE_OWNER_MFA=[\"']?false" <<<"$APP_ENV_FILE" \
@@ -120,54 +121,27 @@ jobs:
           exit "$failed"
 
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
 
-      - name: Write environment file
+      - name: Package release
         env:
           APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
         run: |
-          # next build inlines NEXT_PUBLIC_* from it and copies it into the
-          # standalone bundle, where server.js reads the rest on startup.
-          install -m 600 /dev/null .env.production
-          printf '%s\n' "$APP_ENV_FILE" > .env.production
-
-      - name: Apply database migrations
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-        run: |
-          # Before the build, which prerenders public pages from the live
-          # database: new code may read columns that only its migrations add.
-          if [ -z "$SUPABASE_DB_URL" ]; then
-            echo "::notice::SUPABASE_DB_URL is not set for $DEPLOY_ENV, so no migrations were applied. Push them yourself (deploy/README.md, Database migrations)."
-            exit 0
-          fi
-          pnpm exec supabase db push --remote="$SUPABASE_DB_URL" --yes
-
-      - name: Build
-        run: pnpm build
-
-      - name: Package release
-        run: |
+          # The server builds from the committed source alone, plus this
+          # environment's settings: next build inlines NEXT_PUBLIC_* from
+          # .env.production, and next start reads the rest from it.
           release_id="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
           echo "RELEASE_ID=$release_id" >> "$GITHUB_ENV"
-          out=.next/standalone
-          [ -f $out/server.js ] || { echo "::error::No standalone build. Is output: 'standalone' still set in next.config.ts?"; exit 1; }
-          [ -f $out/.env.production ] || { echo "::error::The build did not copy .env.production into the bundle"; exit 1; }
-          # server.js serves these itself once they sit next to it.
-          cp -r public $out/
-          cp -r .next/static $out/.next/
-          echo "$GITHUB_SHA" > $out/REVISION
-          tar -czf release.tgz -C $out .
-          du -h release.tgz
+          mkdir release
+          git archive HEAD | tar -x -C release
+          install -m 600 /dev/null release/.env.production
+          printf '%s\n' "$APP_ENV_FILE" > release/.env.production
+          echo "$GITHUB_SHA" > release/REVISION
+          tar -czf release.tgz -C release .
 
       - name: Upload and activate
         run: |
-          # Check settings wrote the key and known_hosts.
+          # Check settings wrote the key and known_hosts. The build can go quiet for
+          # minutes; keepalives stop idle-connection drops.
           remote() {
             ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
               -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" "$@"

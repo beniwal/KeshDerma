@@ -1,6 +1,7 @@
 import 'server-only'
 import { after } from 'next/server'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, inArray } from 'drizzle-orm'
+import { db, appointments, payments } from '@/lib/db'
 import { env } from '@/lib/env'
 import { getClinicFresh } from '@/lib/settings'
 import type { ClinicSettings } from '@/lib/settings-schema'
@@ -27,29 +28,27 @@ export type AppointmentContext = {
   doctor: DoctorRow
 }
 
-/** Appointment with its patient, service and doctor (service role). */
+/** Appointment with its patient, service and doctor (no access check: callers authorise). */
 export async function loadAppointment(id: string): Promise<AppointmentContext | null> {
-  const { data, error } = await serviceDb()
-    .from('appointments')
-    .select('*, patient:patients(*), service:services(*), doctor:doctors(*)')
-    .eq('id', id)
-    .maybeSingle()
-  if (error) throw new Error(`appointment: ${error.message}`)
-  if (!data || !data.patient || !data.service || !data.doctor) return null
-  const { patient, service, doctor, ...appt } = data
-  return { appt: appt as AppointmentRow, patient, service, doctor }
+  const row = db.query.appointments.findFirst({
+    where: eq(appointments.id, id),
+    with: { patient: true, service: true, doctor: true },
+  }).sync()
+  if (!row || !row.patient || !row.service || !row.doctor) return null
+  const { patient, service, doctor, ...appt } = row
+  return { appt, patient, service, doctor }
 }
 
 /** Amount captured online for an appointment (before refunds). */
 export async function paidPaiseFor(appointmentId: string): Promise<{ paid: number; refunded: number }> {
-  const { data } = await serviceDb()
-    .from('payments')
-    .select('amount_paise, refunded_paise, status')
-    .eq('appointment_id', appointmentId)
-    .in('status', ['captured', 'partially_refunded', 'refunded'])
+  const rows = db
+    .select({ amount_paise: payments.amount_paise, refunded_paise: payments.refunded_paise })
+    .from(payments)
+    .where(and(eq(payments.appointment_id, appointmentId), inArray(payments.status, ['captured', 'partially_refunded', 'refunded'])))
+    .all()
   return {
-    paid: (data ?? []).reduce((s, p) => s + p.amount_paise, 0),
-    refunded: (data ?? []).reduce((s, p) => s + (p.refunded_paise ?? 0), 0),
+    paid: rows.reduce((s, p) => s + p.amount_paise, 0),
+    refunded: rows.reduce((s, p) => s + (p.refunded_paise ?? 0), 0),
   }
 }
 
@@ -179,7 +178,7 @@ export async function syncCalendar(ctx: AppointmentContext): Promise<void> {
       adminUrl: `${env.siteUrl}/admin/appointments/${ctx.appt.id}`,
     })
     if (eventId && eventId !== ctx.appt.google_event_id) {
-      await serviceDb().from('appointments').update({ google_event_id: eventId }).eq('id', ctx.appt.id)
+      db.update(appointments).set({ google_event_id: eventId }).where(eq(appointments.id, ctx.appt.id)).run()
     }
   } catch (err) {
     console.error('[booking] calendar sync failed', ctx.appt.ref, err instanceof Error ? err.message : err)

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
+import { count, desc, eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, audit_log } from '@/lib/db'
 import { Table, THead, TH, TR, TD, Pagination, EmptyState, Select } from '@/components/admin/ui'
 import { formatDate } from '@/lib/format'
 
@@ -21,14 +22,17 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/sett
   const sp = await searchParams
   const entity = typeof sp.entity === 'string' && ENTITIES.includes(sp.entity) ? sp.entity : ''
   const page = Math.max(1, Number(sp.page) || 1)
-  const db = await sessionDb()
-  let q = db
-    .from('audit_log')
-    .select('*', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (entity) q = q.eq('entity', entity)
-  const { data, count } = await q
+  const where = entity ? eq(audit_log.entity, entity) : undefined
+  const data = db
+    .select()
+    .from(audit_log)
+    .where(where)
+    // Same-millisecond entries keep their insertion order (the id is an increasing integer).
+    .orderBy(desc(audit_log.created_at), desc(audit_log.id))
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE)
+    .all()
+  const total = db.select({ n: count() }).from(audit_log).where(where).get()?.n ?? 0
 
   return (
     <>
@@ -46,7 +50,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/sett
         </label>
         <button className="h-10 rounded-xl border border-line-strong bg-white px-4 text-sm font-medium">Apply</button>
       </form>
-      {!data?.length ? (
+      {!data.length ? (
         <EmptyState title="No entries yet" description="Changes to appointments, payments, consent, settings and staff are recorded here." />
       ) : (
         <Table>
@@ -78,7 +82,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/sett
           </tbody>
         </Table>
       )}
-      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} hrefFor={(p) => `/admin/settings/audit?${entity ? `entity=${entity}&` : ''}page=${p}`} />
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(p) => `/admin/settings/audit?${entity ? `entity=${entity}&` : ''}page=${p}`} />
     </>
   )
 }

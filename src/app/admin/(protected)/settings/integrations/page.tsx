@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { requireRole } from '@/lib/auth/staff'
+import { desc } from 'drizzle-orm'
 import { env, integrations } from '@/lib/env'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, google_review_snapshots, notification_log, payment_events } from '@/lib/db'
 import { Card, Chip } from '@/components/admin/ui'
 import { CopyButton } from '@/components/admin/client'
 import { formatDate } from '@/lib/format'
@@ -22,12 +23,24 @@ type Item = {
 export default async function IntegrationsPage() {
   await requireRole('settings')
   const base = env.siteUrl
-  const db = serviceDb()
-  const [{ data: lastWebhook }, { data: lastReview }, { data: lastMessage }] = await Promise.all([
-    db.from('payment_events').select('received_at, event').order('received_at', { ascending: false }).limit(1).maybeSingle(),
-    db.from('google_review_snapshots').select('fetched_at, error').order('fetched_at', { ascending: false }).limit(1).maybeSingle(),
-    db.from('notification_log').select('created_at, status, channel').order('created_at', { ascending: false }).limit(1).maybeSingle(),
-  ])
+  const lastWebhook = db
+    .select({ received_at: payment_events.received_at, event: payment_events.event })
+    .from(payment_events)
+    .orderBy(desc(payment_events.received_at))
+    .limit(1)
+    .get()
+  const lastReview = db
+    .select({ fetched_at: google_review_snapshots.fetched_at, error: google_review_snapshots.error })
+    .from(google_review_snapshots)
+    .orderBy(desc(google_review_snapshots.fetched_at))
+    .limit(1)
+    .get()
+  const lastMessage = db
+    .select({ created_at: notification_log.created_at, status: notification_log.status, channel: notification_log.channel })
+    .from(notification_log)
+    .orderBy(desc(notification_log.created_at))
+    .limit(1)
+    .get()
   const rzMode = env.razorpay.keyId?.startsWith('rzp_live_') ? 'live' : env.razorpay.keyId ? 'test' : 'not set'
 
   const items: Item[] = [
@@ -49,11 +62,11 @@ export default async function IntegrationsPage() {
       note: lastMessage ? `Last message ${formatDate(lastMessage.created_at, 'dateTime')} (${lastMessage.channel}, ${lastMessage.status}).` : undefined,
     },
     {
-      name: 'Email (Resend)',
+      name: 'Email (SMTP)',
       ok: integrations.email,
-      purpose: 'Confirmation emails with calendar invites, receipts and invoices.',
-      vars: ['RESEND_API_KEY', 'EMAIL_FROM', 'RECEPTION_EMAIL'],
-      note: 'Verify the sending domain in Resend before going live.',
+      purpose: 'Confirmation emails with calendar invites, receipts and invoices, plus staff invitations and password resets.',
+      vars: ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'MAIL_FROM', 'RECEPTION_EMAIL'],
+      note: 'With Gmail, SMTP_PASSWORD is an app password (Google Account → Security → App passwords). With your own domain, set up SPF and DKIM so emails don\u2019t land in spam.',
     },
     {
       name: 'Google Calendar',
@@ -78,9 +91,9 @@ export default async function IntegrationsPage() {
     {
       name: 'Scheduled jobs',
       ok: Boolean(env.cronSecret),
-      purpose: 'Reminders (every 10 min), releasing unpaid holds (every minute), scheduled blog posts (every 15 min), Google reviews (every 6 h). Run by Supabase pg_cron.',
-      vars: ['CRON_SECRET'],
-      note: "In the Supabase SQL editor set: update app_private.config set value = '<site url>' where key = 'app_base_url'; and the same CRON_SECRET for key 'cron_secret'.",
+      purpose: 'Reminders (every 10 min), releasing unpaid holds (every minute), scheduled blog posts (every 15 min), Google reviews (every 6 h). Run by the site itself once CRON_SECRET is set.',
+      vars: ['CRON_SECRET', 'DISABLE_SCHEDULER'],
+      note: 'To call the jobs from an external cron instead, set DISABLE_SCHEDULER=1 and POST to /api/cron/expire-holds, /api/cron/reminders, /api/cron/publish-scheduled and /api/cron/reviews with the header Authorization: Bearer <CRON_SECRET>.',
     },
   ]
 

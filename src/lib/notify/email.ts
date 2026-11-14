@@ -1,34 +1,42 @@
 import 'server-only'
+import nodemailer, { type Transporter } from 'nodemailer'
 import { env } from '@/lib/env'
 
 export type EmailAttachment = { filename: string; content: Buffer | string; contentType?: string }
 
-/** Send through the Resend HTTP API. */
+let transporter: Transporter | undefined
+
+function transport(): Transporter {
+  if (!transporter) {
+    const s = env.email
+    transporter = nodemailer.createTransport({
+      host: s.host,
+      port: s.port,
+      secure: s.secure,
+      auth: s.user ? { user: s.user, pass: s.password } : undefined,
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
+    })
+  }
+  return transporter
+}
+
+/** Send over SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM). */
 export async function sendEmail(
   to: string,
   message: { subject: string; html: string; text: string; attachments?: EmailAttachment[] },
 ): Promise<{ ok: boolean; id?: string; error?: string }> {
   try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.email.resendKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: env.email.from,
-        to: [to],
-        subject: message.subject,
-        html: message.html,
-        text: message.text,
-        attachments: message.attachments?.map((a) => ({
-          filename: a.filename,
-          content: typeof a.content === 'string' ? Buffer.from(a.content).toString('base64') : a.content.toString('base64'),
-          content_type: a.contentType,
-        })),
-      }),
-      signal: AbortSignal.timeout(10_000),
+    const info = await transport().sendMail({
+      from: env.email.from,
+      to,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      attachments: message.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
     })
-    const json = (await res.json()) as { id?: string; message?: string }
-    if (!res.ok) return { ok: false, error: json.message ?? `HTTP ${res.status}` }
-    return { ok: true, id: json.id }
+    return { ok: true, id: info.messageId }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }

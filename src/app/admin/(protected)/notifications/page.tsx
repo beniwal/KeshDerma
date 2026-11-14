@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { and, count, desc, eq, gte } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, notification_log } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
 import { integrations } from '@/lib/env'
 import { PageHeader, StatusChip, Chip, EmptyState, Pagination, Input, Select } from '@/components/admin/ui'
 import { formatDate } from '@/lib/format'
@@ -31,21 +33,41 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
   const template = /^[a-z0-9_]{2,40}$/.test(one(sp.template)) ? one(sp.template) : ''
   const q = one(sp.q).trim().slice(0, 60)
   const page = Math.max(1, Number(one(sp.page)) || 1)
-  const db = await sessionDb()
 
-  let query = db
-    .from('notification_log')
-    .select('id, channel, template, recipient, status, error, attempts, payload, appointment_id, payment_id, created_at, updated_at', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (channel) query = query.eq('channel', channel as 'whatsapp' | 'email')
-  if (status) query = query.eq('status', status as (typeof STATUSES)[number])
-  if (template) query = query.eq('template', template)
-  if (q) query = query.ilike('recipient', `%${q.replace(/[%,()*]/g, '')}%`)
-  const [{ data: rows, count }, failed] = await Promise.all([
-    query,
-    db.from('notification_log').select('id', { count: 'exact', head: true }).eq('status', 'failed').gte('created_at', daysAgoISO(7)),
-  ])
+  const t = notification_log
+  const where = and(
+    channel ? eq(t.channel, channel as 'whatsapp' | 'email') : undefined,
+    status ? eq(t.status, status as (typeof STATUSES)[number]) : undefined,
+    template ? eq(t.template, template) : undefined,
+    q ? contains(t.recipient, q) : undefined,
+  )
+  const rows = db
+    .select({
+      id: t.id,
+      channel: t.channel,
+      template: t.template,
+      recipient: t.recipient,
+      status: t.status,
+      error: t.error,
+      attempts: t.attempts,
+      payload: t.payload,
+      appointment_id: t.appointment_id,
+      payment_id: t.payment_id,
+      created_at: t.created_at,
+      updated_at: t.updated_at,
+    })
+    .from(t)
+    .where(where)
+    .orderBy(desc(t.created_at))
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE)
+    .all()
+  const total = db.select({ n: count() }).from(t).where(where).get()?.n ?? 0
+  const failed = db
+    .select({ n: count() })
+    .from(t)
+    .where(and(eq(t.status, 'failed'), gte(t.created_at, daysAgoISO(7))))
+    .get()?.n ?? 0
   const canRetry = user.role !== 'doctor'
   const params = { ...(channel ? { channel } : {}), ...(status ? { status } : {}), ...(template ? { template } : {}), ...(q ? { q } : {}) }
 
@@ -61,9 +83,9 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
           {!integrations.email && 'Email is not configured, so emails are logged as “skipped”.'}
         </p>
       )}
-      {(failed.count ?? 0) > 0 && !status && (
+      {failed > 0 && !status && (
         <Link href="/admin/notifications?status=failed" className="mb-4 block rounded-xl border border-danger/20 bg-danger-50 px-4 py-2.5 text-sm text-danger">
-          {failed.count} message(s) failed in the last 7 days. Review and retry →
+          {failed} message(s) failed in the last 7 days. Review and retry →
         </Link>
       )}
       <form className="mb-4 grid gap-2 rounded-2xl border border-line bg-white p-3 sm:grid-cols-[1.4fr_1fr_1fr_1fr_auto]" role="search">
@@ -85,7 +107,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
         <button className="h-10 rounded-xl bg-green-700 px-4 text-sm font-semibold text-white">Filter</button>
       </form>
 
-      {!rows?.length ? (
+      {!rows.length ? (
         <EmptyState title="No messages match" />
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
@@ -124,7 +146,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
           ))}
         </ul>
       )}
-      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} hrefFor={(p) => `/admin/notifications?${new URLSearchParams({ ...params, page: String(p) })}`} />
+      <Pagination page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(p) => `/admin/notifications?${new URLSearchParams({ ...params, page: String(p) })}`} />
     </>
   )
 }

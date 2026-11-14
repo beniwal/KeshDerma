@@ -1,15 +1,14 @@
 import { createHmac, randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect } from '@playwright/test'
-import { signIn, signInOwner, sql } from '../support/auth'
+import { DATA_DIR, placeholders, signIn, signInOwner, sql } from '../support/auth'
+import { insertBooking } from '../support/booking'
 
 /**
  * Payments in mock mode (no Razorpay keys locally): the development simulator drives the same
  * processing path as the Razorpay webhook. Every row created here is removed in afterAll.
  */
-const DOCTOR = '11111111-1111-4111-8111-111111111111'
-const HAIR = '22222222-0000-4000-8000-000000000001'
 // Development-only webhook secret used by mock mode (src/lib/razorpay/config.ts).
 const MOCK_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || envLocal().RAZORPAY_WEBHOOK_SECRET || 'kd_mock_webhook_secret_development_only'
 
@@ -28,10 +27,16 @@ async function heldAppointment(name: string): Promise<{ id: string; ref: string;
     // A far-future slot on a random half hour, so parallel runs and other suites do not collide.
     const start = new Date(Date.UTC(2027, 5, 1, 4, 30) + Math.floor(Math.random() * 4000) * 30 * 60_000)
     try {
-      const [row] = await sql<{ id: string; ref: string }>(
-        `select id, ref from book_appointment($1, $2, $3, 'in_clinic', $4, $5, $6, null, 'online', 'online', 10, $7, null, null, 'en')`,
-        [DOCTOR, HAIR, start.toISOString(), name, phone, `${phone.slice(1)}@example.com`, `e2e-pay-${run}-${created.appointments.length}-${attempt}`],
-      )
+      const row = await insertBooking({
+        start,
+        name,
+        phone,
+        email: `${phone.slice(1)}@example.com`,
+        paymentMode: 'online',
+        source: 'online',
+        holdMinutes: 10,
+        tokenHash: `e2e-pay-${run}-${created.appointments.length}-${attempt}`,
+      })
       created.appointments.push(row.id)
       return { ...row, phone }
     } catch (err) {
@@ -61,37 +66,34 @@ test.describe.configure({ mode: 'serial', timeout: 180_000 })
 
 test.afterAll(async () => {
   const appts = created.appointments
-  const pays = (
-    await sql<{ id: string; razorpay_order_id: string | null; razorpay_payment_id: string | null; razorpay_payment_link_id: string | null }>(
-      `select id, razorpay_order_id, razorpay_payment_id, razorpay_payment_link_id from payments
-        where appointment_id = any($1) or id = any($2) or patient_id in (select id from patients where phone = any($3))`,
-      [appts, created.payments, created.phones],
-    )
+  const pays = await sql<{ id: string; razorpay_order_id: string | null; razorpay_payment_id: string | null; razorpay_payment_link_id: string | null }>(
+    `select id, razorpay_order_id, razorpay_payment_id, razorpay_payment_link_id from payments
+      where appointment_id in (${placeholders(appts)}) or id in (${placeholders(created.payments)})
+         or patient_id in (select id from patients where phone in (${placeholders(created.phones)}))`,
+    [...appts, ...created.payments, ...created.phones],
   )
   const payIds = pays.map((p) => p.id)
   const providerIds = [...created.providerIds, ...pays.flatMap((p) => [p.razorpay_order_id, p.razorpay_payment_id, p.razorpay_payment_link_id])].filter(
     (v): v is string => !!v,
   )
-  const pdfs = await sql<{ pdf_path: string | null }>('select pdf_path from invoices where payment_id = any($1) or appointment_id = any($2)', [payIds, appts])
-  const paths = pdfs.map((r) => r.pdf_path).filter((p): p is string => !!p)
-  const env = envLocal()
-  if (paths.length && env.SUPABASE_SERVICE_ROLE_KEY && env.NEXT_PUBLIC_SUPABASE_URL) {
-    await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/private-docs`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, apikey: env.SUPABASE_SERVICE_ROLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prefixes: paths }),
-    }).catch(() => undefined)
-  }
-  await sql('delete from invoices where kind = $3 and (payment_id = any($1) or appointment_id = any($2))', [payIds, appts, 'credit_note'])
-  await sql('delete from invoices where payment_id = any($1) or appointment_id = any($2)', [payIds, appts])
-  await sql('delete from notification_log where appointment_id = any($1) or payment_id = any($2) or recipient = any($3)', [appts, payIds, created.phones])
+  const byPaymentOrAppt = `(payment_id in (${placeholders(payIds)}) or appointment_id in (${placeholders(appts)}))`
+  const pdfs = await sql<{ pdf_path: string | null }>(`select pdf_path from invoices where ${byPaymentOrAppt}`, [...payIds, ...appts])
+  // Invoice PDFs are private files in DATA_DIR/private/<pdf_path>.
+  for (const p of pdfs.map((r) => r.pdf_path).filter((p): p is string => !!p)) rmSync(path.join(DATA_DIR, 'private', p), { force: true })
+  await sql(`delete from invoices where kind = ? and ${byPaymentOrAppt}`, ['credit_note', ...payIds, ...appts])
+  await sql(`delete from invoices where ${byPaymentOrAppt}`, [...payIds, ...appts])
+  await sql(
+    `delete from notification_log where appointment_id in (${placeholders(appts)}) or payment_id in (${placeholders(payIds)}) or recipient in (${placeholders(created.phones)})`,
+    [...appts, ...payIds, ...created.phones],
+  )
   if (providerIds.length) {
-    await sql("delete from payment_events where payload::text ~ $1", [providerIds.map((s) => s.replace(/[^A-Za-z0-9_]/g, '')).join('|')])
+    await sql(`delete from payment_events where ${providerIds.map(() => 'instr(payload, ?) > 0').join(' or ')}`, providerIds)
   }
-  await sql('delete from audit_log where entity_id = any($1)', [[...payIds, ...appts]])
-  await sql('delete from payments where id = any($1)', [payIds])
-  await sql('delete from appointments where id = any($1)', [appts])
-  await sql('delete from patients where phone = any($1)', [created.phones])
+  const entityIds = [...payIds, ...appts]
+  await sql(`delete from audit_log where entity_id in (${placeholders(entityIds)})`, entityIds)
+  await sql(`delete from payments where id in (${placeholders(payIds)})`, payIds)
+  await sql(`delete from appointments where id in (${placeholders(appts)})`, appts)
+  await sql(`delete from patients where phone in (${placeholders(created.phones)})`, created.phones)
 })
 
 test.describe('patient payment page (mock Razorpay)', () => {
@@ -107,11 +109,11 @@ test.describe('patient payment page (mock Razorpay)', () => {
     await page.getByRole('button', { name: 'Simulate failure' }).click()
     await expect(page.getByTestId('checkout-notice')).toContainText('did not go through')
     const [failed] = await sql<{ status: string; attempts: number; failure_reason: string }>(
-      'select status, attempts, failure_reason from payments where appointment_id = $1',
+      'select status, attempts, failure_reason from payments where appointment_id = ?',
       [appt.id],
     )
     expect(failed).toMatchObject({ status: 'failed', attempts: 1 })
-    expect((await sql<{ status: string }>('select status from appointments where id = $1', [appt.id]))[0].status).toBe('held')
+    expect((await sql<{ status: string }>('select status from appointments where id = ?', [appt.id]))[0].status).toBe('held')
 
     // 2. Retry on the same order succeeds.
     await page.getByRole('button', { name: 'Simulate success' }).click()
@@ -119,16 +121,16 @@ test.describe('patient payment page (mock Razorpay)', () => {
     await expect(page.getByTestId('pay-paid')).toContainText('Payment received')
 
     const pays = await sql<{ id: string; status: string; method: string; razorpay_order_id: string; receipt_sent_at: string | null }>(
-      'select id, status, method, razorpay_order_id, receipt_sent_at from payments where appointment_id = $1',
+      'select id, status, method, razorpay_order_id, receipt_sent_at from payments where appointment_id = ?',
       [appt.id],
     )
     expect(pays).toHaveLength(1)
     expect(pays[0]).toMatchObject({ status: 'captured', method: 'upi' })
     expect(pays[0].razorpay_order_id).toMatch(/^mock_order_/)
-    expect((await sql<{ status: string }>('select status from appointments where id = $1', [appt.id]))[0].status).toBe('confirmed')
+    expect((await sql<{ status: string }>('select status from appointments where id = ?', [appt.id]))[0].status).toBe('confirmed')
 
     const events = await sql<{ event: string; processed_at: string | null }>(
-      'select event, processed_at from payment_events where payload::text like $1 order by received_at',
+      'select event, processed_at from payment_events where payload like ? order by received_at',
       [`%${pays[0].razorpay_order_id}%`],
     )
     expect(events.map((e) => e.event)).toEqual(['payment.failed', 'payment.captured', 'order.paid'])
@@ -136,16 +138,16 @@ test.describe('patient payment page (mock Razorpay)', () => {
 
     // Invoice (exactly one, even though two capture events arrived) and the receipt.
     await expect
-      .poll(async () => (await sql('select id from invoices where payment_id = $1', [pays[0].id])).length, { timeout: 15_000 })
+      .poll(async () => (await sql('select id from invoices where payment_id = ?', [pays[0].id])).length, { timeout: 15_000 })
       .toBe(1)
     const [inv] = await sql<{ number: string; pdf_path: string | null; total_paise: number }>(
-      'select number, pdf_path, total_paise from invoices where payment_id = $1',
+      'select number, pdf_path, total_paise from invoices where payment_id = ?',
       [pays[0].id],
     )
     expect(inv.number).toMatch(/^KDC\/\d{4}-\d{2}\/\d{4,}$/)
     expect(inv.total_paise).toBe(50000)
     expect(inv.pdf_path).toMatch(/^invoices\/\d{4}-\d{2}\/KDC-\d{4}-\d{2}-\d{4,}\.pdf$/)
-    const receipts = await sql<{ channel: string }>("select channel from notification_log where payment_id = $1 and template = 'payment_received'", [pays[0].id])
+    const receipts = await sql<{ channel: string }>("select channel from notification_log where payment_id = ? and template = 'payment_received'", [pays[0].id])
     expect(receipts.map((r) => r.channel).sort()).toEqual(['email', 'whatsapp'])
 
     // The signed download link on the page serves the PDF.
@@ -164,7 +166,7 @@ test.describe('patient payment page (mock Razorpay)', () => {
 
   test('an expired hold explains what happened and links back to booking (Hindi)', async ({ page }) => {
     const appt = await heldAppointment('E2E Expired')
-    await sql("update appointments set hold_expires_at = now() - interval '1 minute' where id = $1", [appt.id])
+    await sql("update appointments set hold_expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 minute') where id = ?", [appt.id])
     await page.goto(`/hi/pay/${appt.ref}`)
     const card = page.getByTestId('pay-expired')
     await expect(card).toBeVisible()
@@ -197,9 +199,9 @@ test.describe('Razorpay webhook', () => {
     expect(await first.json()).toMatchObject({ ok: true, status: 'processed' })
     const again = await request.post('/api/razorpay/webhook', { data: body, headers })
     expect(await again.json()).toMatchObject({ ok: true, status: 'duplicate' })
-    const rows = await sql('select id from payment_events where id = $1', [`evt_e2e_${run}`])
+    const rows = await sql('select id from payment_events where id = ?', [`evt_e2e_${run}`])
     expect(rows).toHaveLength(1)
-    await sql('delete from payment_events where id = $1', [`evt_e2e_${run}`])
+    await sql('delete from payment_events where id = ?', [`evt_e2e_${run}`])
   })
 })
 
@@ -222,18 +224,20 @@ test.describe('admin: payment links and refunds', () => {
     created.payments.push(linkPaymentId)
 
     const [row] = await sql<{ status: string; amount_paise: number; razorpay_payment_link_id: string; payment_link_url: string }>(
-      'select status, amount_paise, razorpay_payment_link_id, payment_link_url from payments where id = $1',
+      'select status, amount_paise, razorpay_payment_link_id, payment_link_url from payments where id = ?',
       [linkPaymentId],
     )
     expect(row).toMatchObject({ status: 'created', amount_paise: 75000 })
     expect(row.razorpay_payment_link_id).toMatch(/^mock_plink_/)
     expect(row.payment_link_url).toMatch(/^https:\/\/rzp\.io\/i\//)
-    const [wa] = await sql<{ payload: { params: string[]; buttonUrlSuffix: string } }>(
-      "select payload from notification_log where payment_id = $1 and template = 'payment_link' and channel = 'whatsapp'",
+    const [wa] = await sql<{ payload: string }>(
+      "select payload from notification_log where payment_id = ? and template = 'payment_link' and channel = 'whatsapp'",
       [linkPaymentId],
     )
-    expect(wa.payload.params).toEqual(['E2E Link Patient', '₹750', 'Follow-up consultation fee'])
-    expect(wa.payload.buttonUrlSuffix).toBe(row.payment_link_url.replace('https://rzp.io/', ''))
+    // Raw SQL returns JSON columns as text.
+    const waPayload = JSON.parse(wa.payload) as { params: string[]; buttonUrlSuffix: string }
+    expect(waPayload.params).toEqual(['E2E Link Patient', '₹750', 'Follow-up consultation fee'])
+    expect(waPayload.buttonUrlSuffix).toBe(row.payment_link_url.replace('https://rzp.io/', ''))
 
     // Reception cannot refund.
     await expect(page.getByTestId('refund-form')).toHaveCount(0)
@@ -241,9 +245,9 @@ test.describe('admin: payment links and refunds', () => {
     // Development: the patient pays the link (payment_link.paid through the webhook path).
     await page.getByRole('button', { name: 'Simulate patient paid (dev)' }).click()
     await expect(page).toHaveURL(/notice=link_paid/, { timeout: 120_000 })
-    const [paid] = await sql<{ status: string }>('select status from payments where id = $1', [linkPaymentId])
+    const [paid] = await sql<{ status: string }>('select status from payments where id = ?', [linkPaymentId])
     expect(paid.status).toBe('captured')
-    await expect.poll(async () => (await sql("select id from invoices where payment_id = $1 and kind = 'invoice'", [linkPaymentId])).length).toBe(1)
+    await expect.poll(async () => (await sql("select id from invoices where payment_id = ? and kind = 'invoice'", [linkPaymentId])).length).toBe(1)
 
     await page.goto('/admin/payments?tab=links')
     await expect(page.getByText('Follow-up consultation fee').first()).toBeVisible()
@@ -262,12 +266,12 @@ test.describe('admin: payment links and refunds', () => {
     await expect(page).toHaveURL(/notice=refunded/, { timeout: 120_000 })
     await expect(page.getByTestId('refund-list')).toContainText('₹750')
 
-    const [p] = await sql<{ status: string; refunded_paise: number }>('select status, refunded_paise from payments where id = $1', [linkPaymentId])
+    const [p] = await sql<{ status: string; refunded_paise: number }>('select status, refunded_paise from payments where id = ?', [linkPaymentId])
     expect(p).toMatchObject({ status: 'refunded', refunded_paise: 75000 })
-    const [r] = await sql<{ status: string; razorpay_refund_id: string }>('select status, razorpay_refund_id from refunds where payment_id = $1', [linkPaymentId])
+    const [r] = await sql<{ status: string; razorpay_refund_id: string }>('select status, razorpay_refund_id from refunds where payment_id = ?', [linkPaymentId])
     expect(r.status).toBe('processed')
     expect(r.razorpay_refund_id).toMatch(/^mock_rfnd_/)
-    const [cn] = await sql<{ number: string; total_paise: number }>("select number, total_paise from invoices where payment_id = $1 and kind = 'credit_note'", [linkPaymentId])
+    const [cn] = await sql<{ number: string; total_paise: number }>("select number, total_paise from invoices where payment_id = ? and kind = 'credit_note'", [linkPaymentId])
     expect(cn.number).toMatch(/^KDC\/CN\/\d{4}-\d{2}\/\d{4,}$/)
     expect(cn.total_paise).toBe(75000)
     const audit = await sql<{ action: string }>("select action from audit_log where entity = 'refund' and actor_email = 'owner@keshderma.local' order by id desc limit 1")

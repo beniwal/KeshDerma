@@ -1,40 +1,48 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
-import type { Database } from '@/lib/supabase/database.types'
+import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm'
+import { db, appointments, availability_rules, doctors, services, time_off } from '@/lib/db'
+import type { Row } from '@/lib/db/types'
+import { iso } from '@/lib/db/time'
 import { freeBusy } from '@/lib/calendar/google'
 import { addDays, istDayRange, istToday, type ISODate } from '@/lib/time'
 import { generateSlots, type BusyRange, type DayAvailability } from './slots'
 
 /**
  * Request-time booking data. Deliberately NOT cached: availability must reflect the latest
- * bookings, holds, holidays and the doctor's calendar. Uses the service-role client and returns
+ * bookings, holds, holidays and the doctor's calendar. Reads the database directly and returns
  * only what the booking UI needs.
  */
 
-export type DoctorRow = Database['public']['Tables']['doctors']['Row']
-export type ServiceRow = Database['public']['Tables']['services']['Row']
-export type AppointmentRow = Database['public']['Tables']['appointments']['Row']
-export type PatientRow = Database['public']['Tables']['patients']['Row']
-export type RuleRow = Database['public']['Tables']['availability_rules']['Row']
-export type TimeOffRow = Database['public']['Tables']['time_off']['Row']
+export type DoctorRow = Row<'doctors'>
+export type ServiceRow = Row<'services'>
+export type AppointmentRow = Row<'appointments'>
+export type PatientRow = Row<'patients'>
+export type RuleRow = Row<'availability_rules'>
+export type TimeOffRow = Row<'time_off'>
 
 /** The bookable doctor: a specific one, or the first active doctor by sort order. */
 export async function getActiveDoctor(doctorId?: string | null): Promise<DoctorRow | null> {
-  let q = serviceDb().from('doctors').select('*').eq('active', true)
-  if (doctorId) q = q.eq('id', doctorId)
-  const { data, error } = await q.order('sort').limit(1).maybeSingle()
-  if (error) throw new Error(`doctor: ${error.message}`)
-  return data
+  return (
+    db
+      .select()
+      .from(doctors)
+      .where(and(eq(doctors.active, true), doctorId ? eq(doctors.id, doctorId) : undefined))
+      .orderBy(asc(doctors.sort))
+      .limit(1)
+      .get() ?? null
+  )
 }
 
 /** Active service by slug. Public callers only see services shown online. */
 export async function getBookableService(slug: string, opts: { includeHidden?: boolean } = {}): Promise<ServiceRow | null> {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null
-  let q = serviceDb().from('services').select('*').eq('slug', slug).eq('active', true)
-  if (!opts.includeHidden) q = q.eq('show_online', true)
-  const { data, error } = await q.maybeSingle()
-  if (error) throw new Error(`service: ${error.message}`)
-  return data
+  return (
+    db
+      .select()
+      .from(services)
+      .where(and(eq(services.slug, slug), eq(services.active, true), opts.includeHidden ? undefined : eq(services.show_online, true)))
+      .get() ?? null
+  )
 }
 
 export type AvailabilityOptions = {
@@ -56,33 +64,48 @@ export async function loadAvailability(
   const now = opts.now ?? new Date()
   const from = istDayRange(fromDate).start
   const to = istDayRange(addDays(fromDate, Math.max(1, days) - 1)).end
-  const db = serviceDb()
 
-  const [rules, timeOff, appts, external] = await Promise.all([
-    db.from('availability_rules').select('weekday, start_time, end_time, slot_minutes, active').eq('doctor_id', doctor.id),
-    db
-      .from('time_off')
-      .select('starts_at, ends_at, doctor_id, reason')
-      .or(`doctor_id.is.null,doctor_id.eq.${doctor.id}`)
-      .lt('starts_at', to.toISOString())
-      .gt('ends_at', from.toISOString()),
-    db
-      .from('appointments')
-      .select('id, start_at, end_at, block_end, status, hold_expires_at')
-      .eq('doctor_id', doctor.id)
-      .in('status', ['held', 'confirmed'])
-      .lt('start_at', to.toISOString())
-      .gt('block_end', from.toISOString()),
-    freeBusy(doctor.google_calendar_id, from, to),
-  ])
-  if (rules.error) throw new Error(`rules: ${rules.error.message}`)
-  if (timeOff.error) throw new Error(`time_off: ${timeOff.error.message}`)
-  if (appts.error) throw new Error(`appointments: ${appts.error.message}`)
+  const rules = db
+    .select({
+      weekday: availability_rules.weekday,
+      start_time: availability_rules.start_time,
+      end_time: availability_rules.end_time,
+      slot_minutes: availability_rules.slot_minutes,
+      active: availability_rules.active,
+    })
+    .from(availability_rules)
+    .where(eq(availability_rules.doctor_id, doctor.id))
+    .all()
+  const timeOff = db
+    .select({ starts_at: time_off.starts_at, ends_at: time_off.ends_at, doctor_id: time_off.doctor_id, reason: time_off.reason })
+    .from(time_off)
+    .where(and(or(isNull(time_off.doctor_id), eq(time_off.doctor_id, doctor.id)), lt(time_off.starts_at, iso(to)), gt(time_off.ends_at, iso(from))))
+    .all()
+  const appts = db
+    .select({
+      id: appointments.id,
+      start_at: appointments.start_at,
+      end_at: appointments.end_at,
+      block_end: appointments.block_end,
+      status: appointments.status,
+      hold_expires_at: appointments.hold_expires_at,
+    })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.doctor_id, doctor.id),
+        inArray(appointments.status, ['held', 'confirmed']),
+        lt(appointments.start_at, iso(to)),
+        gt(appointments.block_end, iso(from)),
+      ),
+    )
+    .all()
+  const external = await freeBusy(doctor.google_calendar_id, from, to)
 
-  const excluded = (appts.data ?? []).find((a) => a.id === opts.excludeAppointmentId)
-  const busy: BusyRange[] = (appts.data ?? [])
+  const excluded = appts.find((a) => a.id === opts.excludeAppointmentId)
+  const busy: BusyRange[] = appts
     .filter((a) => a.id !== opts.excludeAppointmentId)
-    // Expired holds no longer block (book_appointment releases them on the next booking).
+    // Expired holds no longer block (bookAppointment releases them on the next booking).
     .filter((a) => a.status === 'confirmed' || !a.hold_expires_at || Date.parse(a.hold_expires_at) > now.getTime())
     .map((a) => ({ start: a.start_at, end: a.block_end, source: 'appointment' as const }))
   for (const b of external) {
@@ -94,8 +117,8 @@ export async function loadAvailability(
   return generateSlots({
     fromDate,
     days,
-    rules: rules.data ?? [],
-    timeOff: timeOff.data ?? [],
+    rules,
+    timeOff,
     busy,
     serviceDurationMin: service.duration_min,
     bufferMin: doctor.buffer_min,

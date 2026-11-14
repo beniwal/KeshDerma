@@ -1,25 +1,45 @@
 'use server'
 import { revalidatePath, updateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, results_cases } from '@/lib/db'
+import { isCheckViolation } from '@/lib/db/errors'
+import { iso } from '@/lib/db/time'
+import type { I18n, NewRow } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
-import { PRIVATE_BUCKET, publishPrivateImage, removePublicByUrl } from '@/lib/storage'
+import { publishPrivateImage, removePrivate, removePublicByUrl } from '@/lib/storage'
 import { istToday } from '@/lib/time'
 import { bool, failure, str, success, zodFailure, type ActionState } from '@/lib/admin/action-state'
-import type { Database } from '@/lib/supabase/database.types'
 import { GAP_LABELS, isValidConsentDate, normalizeScopes, publishGaps } from './consent'
 
-type CaseUpdate = Database['public']['Tables']['results_cases']['Update']
+type CaseUpdate = Partial<NewRow<'results_cases'>>
 
-const CASE_COLUMNS =
-  'id, brand, condition_slug, title, summary, duration_weeks, sort, before_private_path, after_private_path, before_public_url, after_public_url, consent_on_file, consent_date, consent_scope, consent_doc_path, consent_withdrawn_at, published, published_at'
+const CASE_COLUMNS = {
+  id: results_cases.id,
+  brand: results_cases.brand,
+  condition_slug: results_cases.condition_slug,
+  title: results_cases.title,
+  summary: results_cases.summary,
+  duration_weeks: results_cases.duration_weeks,
+  sort: results_cases.sort,
+  before_private_path: results_cases.before_private_path,
+  after_private_path: results_cases.after_private_path,
+  before_public_url: results_cases.before_public_url,
+  after_public_url: results_cases.after_public_url,
+  consent_on_file: results_cases.consent_on_file,
+  consent_date: results_cases.consent_date,
+  consent_scope: results_cases.consent_scope,
+  consent_doc_path: results_cases.consent_doc_path,
+  consent_withdrawn_at: results_cases.consent_withdrawn_at,
+  published: results_cases.published,
+  published_at: results_cases.published_at,
+}
 
 async function loadCase(id: string) {
-  const { data } = await serviceDb().from('results_cases').select(CASE_COLUMNS).eq('id', id).maybeSingle()
-  return data
+  return db.select(CASE_COLUMNS).from(results_cases).where(eq(results_cases.id, id)).get() ?? null
 }
 
 function refresh(id?: string, publicChange = false) {
@@ -71,7 +91,8 @@ function readDetails(fd: FormData) {
       brand: d.brand,
       condition_slug: d.condition_slug,
       title: d.title_hi ? { en: d.title_en, hi: d.title_hi } : { en: d.title_en },
-      summary: d.summary_en || d.summary_hi ? { en: d.summary_en, ...(d.summary_hi ? { hi: d.summary_hi } : {}) } : {},
+      // An empty summary is stored as {} (the column default).
+      summary: (d.summary_en || d.summary_hi ? { en: d.summary_en, ...(d.summary_hi ? { hi: d.summary_hi } : {}) } : {}) as I18n,
       duration_weeks: d.duration_weeks,
       sort: d.sort,
     },
@@ -83,12 +104,11 @@ export async function createCase(_prev: ActionState, fd: FormData): Promise<Acti
   const user = await requireRole('results')
   const r = readDetails(fd)
   if ('error' in r) return r.error!
-  const { data, error } = await serviceDb()
-    .from('results_cases')
-    .insert({ ...r.row, created_by: user.id })
-    .select('id')
-    .single()
-  if (error) return failure(`Could not create the case: ${error.message}`)
+  const data = db
+    .insert(results_cases)
+    .values({ ...r.row, created_by: user.id })
+    .returning({ id: results_cases.id })
+    .get()
   await audit(user, 'results.create', 'results_case', data.id, { after: r.row })
   refresh()
   redirect(`/admin/results/${data.id}`)
@@ -102,8 +122,7 @@ export async function updateCaseDetails(_prev: ActionState, fd: FormData): Promi
   if (!before) return failure('This case no longer exists.')
   const r = readDetails(fd)
   if ('error' in r) return r.error!
-  const { error } = await serviceDb().from('results_cases').update(r.row).eq('id', id.data)
-  if (error) return failure(`Could not save: ${error.message}`)
+  db.update(results_cases).set(r.row).where(eq(results_cases.id, id.data)).run()
   await audit(user, 'results.edit', 'results_case', id.data, {
     before: { brand: before.brand, condition_slug: before.condition_slug, title: before.title, summary: before.summary, duration_weeks: before.duration_weeks, sort: before.sort },
     after: r.row,
@@ -133,8 +152,7 @@ export async function saveConsent(_prev: ActionState, fd: FormData): Promise<Act
   if (before.published && !stillPublishable) {
     return failure('This case is published. To change consent so that it no longer covers the website, use “Withdraw consent” (or unpublish first).')
   }
-  const { error } = await serviceDb().from('results_cases').update(after).eq('id', id.data)
-  if (error) return failure(`Could not save: ${error.message}`)
+  db.update(results_cases).set(after).where(eq(results_cases.id, id.data)).run()
   await audit(user, 'results.consent_update', 'results_case', id.data, {
     before: { consent_on_file: before.consent_on_file, consent_date: before.consent_date, consent_scope: before.consent_scope },
     after,
@@ -145,7 +163,7 @@ export async function saveConsent(_prev: ActionState, fd: FormData): Promise<Act
 
 // ----------------------------------------------------------------------------- publish / unpublish
 
-/** Copy both private photos to the public bucket and publish. Refused unless every consent requirement is met. */
+/** Copy both private photos to public storage and publish. Refused unless every consent requirement is met. */
 export async function publishCase(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('results')
   const id = z.uuid().safeParse(str(fd, 'id'))
@@ -165,12 +183,14 @@ export async function publishCase(_prev: ActionState, fd: FormData): Promise<Act
     await removePublicByUrl(urls)
     return failure(`Could not copy the photos: ${err instanceof Error ? err.message : String(err)}`)
   }
-  const after: CaseUpdate = { published: true, published_at: new Date().toISOString(), before_public_url: urls[0], after_public_url: urls[1] }
-  const { error } = await serviceDb().from('results_cases').update(after).eq('id', id.data)
-  if (error) {
+  const after: CaseUpdate = { published: true, published_at: iso(), before_public_url: urls[0], after_public_url: urls[1] }
+  try {
+    db.update(results_cases).set(after).where(eq(results_cases.id, id.data)).run()
+  } catch (e) {
     await removePublicByUrl(urls)
-    // 23514 = check_violation: the database refused (consent requirements not met).
-    return failure(error.code === '23514' ? 'The database refused to publish: written consent requirements are not met.' : error.message)
+    // The database refused (consent requirements not met).
+    if (isCheckViolation(e, 'results_publish_requires_consent')) return failure('The database refused to publish: written consent requirements are not met.')
+    throw e
   }
   await audit(user, 'results.publish', 'results_case', id.data, { before: { published: false }, after })
   refresh(id.data, true)
@@ -186,8 +206,8 @@ export async function setPublished(prev: ActionState, fd: FormData): Promise<Act
 async function takeDown(c: NonNullable<Awaited<ReturnType<typeof loadCase>>>, extra: CaseUpdate = {}) {
   await removePublicByUrl([c.before_public_url, c.after_public_url])
   const patch: CaseUpdate = { published: false, published_at: null, before_public_url: null, after_public_url: null, ...extra }
-  const { error } = await serviceDb().from('results_cases').update(patch).eq('id', c.id)
-  return { error, patch }
+  db.update(results_cases).set(patch).where(eq(results_cases.id, c.id)).run()
+  return patch
 }
 
 export async function unpublishCase(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -196,8 +216,7 @@ export async function unpublishCase(_prev: ActionState, fd: FormData): Promise<A
   if (!id.success) return failure('Unknown case.')
   const c = await loadCase(id.data)
   if (!c) return failure('This case no longer exists.')
-  const { error, patch } = await takeDown(c)
-  if (error) return failure(error.message)
+  const patch = await takeDown(c)
   await audit(user, 'results.unpublish', 'results_case', c.id, {
     before: { published: c.published, before_public_url: c.before_public_url, after_public_url: c.after_public_url },
     after: patch,
@@ -214,8 +233,7 @@ export async function withdrawConsent(_prev: ActionState, fd: FormData): Promise
   const c = await loadCase(id.data)
   if (!c) return failure('This case no longer exists.')
   if (c.consent_withdrawn_at) return success('Consent was already withdrawn.')
-  const { error, patch } = await takeDown(c, { consent_withdrawn_at: new Date().toISOString() })
-  if (error) return failure(error.message)
+  const patch = await takeDown(c, { consent_withdrawn_at: iso() })
   await audit(user, 'results.consent_withdrawn', 'results_case', c.id, {
     before: { published: c.published, consent_withdrawn_at: null, before_public_url: c.before_public_url, after_public_url: c.after_public_url },
     after: patch,
@@ -234,14 +252,9 @@ export async function deleteCase(_prev: ActionState, fd: FormData): Promise<Acti
   if (str(fd, 'confirm') !== 'DELETE') return failure('Type DELETE to confirm.', { confirm: 'Type DELETE to confirm.' })
 
   await removePublicByUrl([c.before_public_url, c.after_public_url])
-  const privatePaths = [c.before_private_path, c.after_private_path, c.consent_doc_path].filter((p): p is string => Boolean(p))
-  const db = serviceDb()
-  const { error } = await db.from('results_cases').delete().eq('id', c.id)
-  if (error) return failure(error.message)
-  if (privatePaths.length) {
-    const { error: rmErr } = await db.storage.from(PRIVATE_BUCKET).remove(privatePaths)
-    if (rmErr) console.error('[results] could not delete private files', rmErr.message)
-  }
+  db.delete(results_cases).where(eq(results_cases.id, c.id)).run()
+  // Missing files are ignored and failures logged, never thrown.
+  await removePrivate([c.before_private_path, c.after_private_path, c.consent_doc_path])
   await audit(user, 'results.delete', 'results_case', c.id, { before: c })
   refresh(undefined, c.published)
   redirect('/admin/results')

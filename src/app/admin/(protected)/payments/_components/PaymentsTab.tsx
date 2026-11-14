@@ -87,8 +87,8 @@ export async function PaymentsTab({ filters, page }: { filters: PaymentFilters; 
           </THead>
           <tbody>
             {rows.map((r) => {
-              const patient = r.patients as unknown as { name: string; phone: string } | null
-              const appt = r.appointments as unknown as { ref: string; start_at: string } | null
+              const patient = r.patient
+              const appt = r.appointment
               return (
                 <TR key={r.id}>
                   <TD className="whitespace-nowrap text-muted">

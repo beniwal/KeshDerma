@@ -1,7 +1,9 @@
 import 'server-only'
 import { env } from '@/lib/env'
 import { safeEqual, sha256 } from '@/lib/security/tokens'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import { db, appointments } from '@/lib/db'
+import { iso } from '@/lib/db/time'
 import { getBookingSettingsFresh } from '@/lib/settings'
 import { loadAppointment, sendPatientNotice } from './notices'
 import { reminderKindFor, reminderWindows } from './reminders'
@@ -29,32 +31,39 @@ export async function runReminders(now: Date = new Date()) {
   const horizonH = Math.max(long ?? 0, short ?? 0)
   const result = { checked: 0, sent24h: 0, sent2h: 0, failed: 0 }
   if (!horizonH) return result
-  const db = serviceDb()
-  const { data, error } = await db
-    .from('appointments')
-    .select('id, start_at, created_at, reminder_24h_sent_at, reminder_2h_sent_at')
-    .eq('status', 'confirmed')
-    .gt('start_at', now.toISOString())
-    .lte('start_at', new Date(now.getTime() + horizonH * 3_600_000).toISOString())
-    .or('reminder_24h_sent_at.is.null,reminder_2h_sent_at.is.null')
-    .order('start_at')
+  const due = db
+    .select({
+      id: appointments.id,
+      start_at: appointments.start_at,
+      created_at: appointments.created_at,
+      reminder_24h_sent_at: appointments.reminder_24h_sent_at,
+      reminder_2h_sent_at: appointments.reminder_2h_sent_at,
+    })
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.status, 'confirmed'),
+        gt(appointments.start_at, iso(now)),
+        lte(appointments.start_at, iso(now.getTime() + horizonH * 3_600_000)),
+        or(isNull(appointments.reminder_24h_sent_at), isNull(appointments.reminder_2h_sent_at)),
+      ),
+    )
+    .orderBy(asc(appointments.start_at))
     .limit(300)
-  if (error) throw new Error(`reminders: ${error.message}`)
+    .all()
 
-  for (const a of data ?? []) {
+  for (const a of due) {
     result.checked++
     const kind = reminderKindFor(a, now, settings.reminderHoursBefore)
     if (!kind) continue
     const column = kind === 'long' ? 'reminder_24h_sent_at' : 'reminder_2h_sent_at'
-    const patch = kind === 'long' ? { reminder_24h_sent_at: now.toISOString() } : { reminder_2h_sent_at: now.toISOString() }
-    const { data: claimed } = await db
-      .from('appointments')
-      .update(patch)
-      .eq('id', a.id)
-      .eq('status', 'confirmed')
-      .is(column, null)
-      .select('id')
-      .maybeSingle()
+    const patch = kind === 'long' ? { reminder_24h_sent_at: iso(now) } : { reminder_2h_sent_at: iso(now) }
+    const claimed = db
+      .update(appointments)
+      .set(patch)
+      .where(and(eq(appointments.id, a.id), eq(appointments.status, 'confirmed'), isNull(appointments[column])))
+      .returning({ id: appointments.id })
+      .get()
     if (!claimed) continue
     try {
       const ctx = await loadAppointment(a.id)

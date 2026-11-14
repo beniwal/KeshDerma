@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ExternalLink, PlayCircle, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { count, desc, eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, testimonials } from '@/lib/db'
 import { listContent } from '@/lib/data/content'
 import { getReviewsSyncStatus } from '@/lib/reviews/google'
 import { formatDate } from '@/lib/format'
@@ -26,12 +27,9 @@ export default async function FeedbackAdminPage({ searchParams }: PageProps<'/ad
   const sp = await searchParams
   const tab: TabKey = sp.tab === 'google' || (STATUSES as readonly string[]).includes(String(sp.tab)) ? (sp.tab as TabKey) : 'pending'
   const page = Math.max(1, Number(sp.page) || 1)
-  const db = serviceDb()
 
-  const [counts, conditions] = await Promise.all([
-    Promise.all(STATUSES.map((s) => db.from('testimonials').select('id', { count: 'exact', head: true }).eq('status', s))),
-    listContent('condition', 'en').catch(() => []),
-  ])
+  const counts = STATUSES.map((s) => db.select({ n: count() }).from(testimonials).where(eq(testimonials.status, s)).get()!.n)
+  const conditions = await listContent('condition', 'en').catch(() => [])
   const conditionOptions = conditions.map((c) => ({ slug: c.slug, title: c.title }))
   const conditionTitle = new Map(conditionOptions.map((c) => [c.slug, c.title]))
 
@@ -39,7 +37,7 @@ export default async function FeedbackAdminPage({ searchParams }: PageProps<'/ad
     <Tabs
       active={tab}
       items={[
-        ...STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: `/admin/feedback?tab=${s}`, count: counts[i].count ?? 0 })),
+        ...STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: `/admin/feedback?tab=${s}`, count: counts[i] })),
         { key: 'google', label: 'Google', href: '/admin/feedback?tab=google' },
       ]}
     />
@@ -56,7 +54,7 @@ export default async function FeedbackAdminPage({ searchParams }: PageProps<'/ad
       {tab === 'google' ? (
         <GoogleTab />
       ) : (
-        <Queue status={tab} page={page} total={counts[STATUSES.indexOf(tab)].count ?? 0} conditionTitle={conditionTitle} conditions={conditionOptions} />
+        <Queue status={tab} page={page} total={counts[STATUSES.indexOf(tab)]} conditionTitle={conditionTitle} conditions={conditionOptions} />
       )}
     </>
   )
@@ -75,18 +73,34 @@ async function Queue({
   conditionTitle: Map<string, string>
   conditions: { slug: string; title: string }[]
 }) {
-  const { data: rows, error } = await serviceDb()
-    .from('testimonials')
-    .select(
-      'id, patient_name, display_name, city, rating, body, locale, youtube_id, condition_slug, brand, source, publish_consent, status, featured, is_sample, created_at, approved_at, appointment:appointments(id, ref)',
-    )
-    .eq('status', status)
-    .order(status === 'approved' ? 'featured' : 'created_at', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (error) return <EmptyState title="Could not load feedback" description={error.message} />
+  const rows = await db.query.testimonials.findMany({
+    columns: {
+      id: true,
+      patient_name: true,
+      display_name: true,
+      city: true,
+      rating: true,
+      body: true,
+      locale: true,
+      youtube_id: true,
+      condition_slug: true,
+      brand: true,
+      source: true,
+      publish_consent: true,
+      status: true,
+      featured: true,
+      is_sample: true,
+      created_at: true,
+      approved_at: true,
+    },
+    with: { appointment: { columns: { id: true, ref: true } } },
+    where: eq(testimonials.status, status),
+    orderBy: [desc(status === 'approved' ? testimonials.featured : testimonials.created_at), desc(testimonials.created_at)],
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  })
 
-  if (!rows?.length) {
+  if (!rows.length) {
     const empty = {
       pending: ['Nothing waiting for review', 'New feedback from the website’s post-visit form appears here.'],
       approved: ['No published testimonials yet', 'Approve feedback from Pending, or add a testimonial you received another way.'],
@@ -99,8 +113,8 @@ async function Queue({
     <>
       <ul className="space-y-4">
         {rows.map((r) => {
-          const appointment = r.appointment as unknown as { id: string; ref: string } | null
-          const brand = r.brand as keyof typeof BRAND_LABEL
+          const appointment = r.appointment
+          const brand = r.brand
           return (
             <li key={r.id}>
               <Card padded={false}>

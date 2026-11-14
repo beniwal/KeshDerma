@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { and, count, desc, eq, inArray, or } from 'drizzle-orm'
+import { requireRole, doctorScope } from '@/lib/auth/staff'
+import { db, appointments, patients } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
 import { PageHeader, Table, THead, TH, TR, TD, EmptyState, SearchBox, Pagination } from '@/components/admin/ui'
 import { formatDate, formatPhone } from '@/lib/format'
 import { nowMs } from '@/lib/booking/admin'
@@ -12,23 +14,26 @@ export const instant = false
 const PAGE_SIZE = 30
 
 export default async function PatientsPage({ searchParams }: PageProps<'/admin/patients'>) {
-  await requireRole('patients')
+  const user = await requireRole('patients')
   const sp = await searchParams
   const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 80) : ''
   const page = Math.max(1, Number(sp.page) || 1)
-  // Session client: doctors only see patients they have appointments with (RLS).
-  const db = await sessionDb()
-  let query = db
-    .from('patients')
-    .select('id, name, phone, email, locale, created_at, appointments(start_at, status)', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (q) {
-    const name = q.replace(/[%,()*]/g, '')
-    const digits = q.replace(/\D/g, '')
-    query = query.or(digits.length >= 4 ? `name.ilike.%${name}%,phone.ilike.%${digits}%` : `name.ilike.%${name}%,email.ilike.%${name}%`)
-  }
-  const { data: rows, count } = await query
+  // Doctors only see patients they have appointments with, and only those appointments.
+  const scope = doctorScope(user)
+  const digits = q.replace(/\D/g, '')
+  const where = and(
+    scope ? inArray(patients.id, db.select({ id: appointments.patient_id }).from(appointments).where(eq(appointments.doctor_id, scope.doctorId))) : undefined,
+    q ? (digits.length >= 4 ? or(contains(patients.name, q), contains(patients.phone, digits)) : or(contains(patients.name, q), contains(patients.email, q))) : undefined,
+  )
+  const rows = db.query.patients.findMany({
+    columns: { id: true, name: true, phone: true, email: true, locale: true, created_at: true },
+    with: { appointments: { columns: { start_at: true, status: true }, where: scope ? eq(appointments.doctor_id, scope.doctorId) : undefined } },
+    where,
+    orderBy: [desc(patients.created_at)],
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  }).sync()
+  const total = db.select({ n: count() }).from(patients).where(where).get()?.n ?? 0
   const now = nowMs()
 
   return (
@@ -37,7 +42,7 @@ export default async function PatientsPage({ searchParams }: PageProps<'/admin/p
       <div className="mb-4">
         <SearchBox defaultValue={q} placeholder="Search name, phone or email" />
       </div>
-      {!rows?.length ? (
+      {!rows.length ? (
         <EmptyState title={q ? 'No patients match' : 'No patients yet'} description="Patients are created automatically with their first booking." />
       ) : (
         <>
@@ -93,7 +98,7 @@ export default async function PatientsPage({ searchParams }: PageProps<'/admin/p
               </tbody>
             </Table>
           </div>
-          <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} hrefFor={(n) => `/admin/patients?${new URLSearchParams({ ...(q ? { q } : {}), page: String(n) })}`} />
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} hrefFor={(n) => `/admin/patients?${new URLSearchParams({ ...(q ? { q } : {}), page: String(n) })}`} />
         </>
       )}
     </>

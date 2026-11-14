@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next'
 import { cacheLife, cacheTag } from 'next/cache'
+import { eq } from 'drizzle-orm'
 import { localeLabels, locales, type Locale } from '@/i18n/config'
 import { localizedUrl } from '@/lib/seo/metadata'
-import { publicDb } from '@/lib/supabase/clients'
+import { db, content_pages } from '@/lib/db'
 import { TAGS } from '@/lib/cache-tags'
-import { contentPath, type PageType } from '@/lib/data/content'
+import { contentPath } from '@/lib/data/content'
 import { getBlogSitemap } from '@/lib/data/blog'
 
 /** Public routes that exist in both languages (paths without the locale prefix). */
@@ -47,17 +48,18 @@ function entries(
   return available.map((l) => ({ url: localizedUrl(l, path), lastModified, alternates, ...extra }))
 }
 
-type PageRow = { type: PageType; slug: string; locale: string; updated_at: string }
-
 /** Published condition / treatment / service pages with the locales they exist in. */
 async function getContentSitemap(): Promise<{ path: string; locales: Locale[]; lastModified: string }[]> {
   'use cache'
   cacheLife('hours')
   cacheTag(TAGS.contentPages)
-  const { data, error } = await publicDb().from('content_pages').select('type, slug, locale, updated_at').eq('status', 'published')
-  if (error) throw new Error(`content_pages: ${error.message}`)
+  const rows = db
+    .select({ type: content_pages.type, slug: content_pages.slug, locale: content_pages.locale, updated_at: content_pages.updated_at })
+    .from(content_pages)
+    .where(eq(content_pages.status, 'published'))
+    .all()
   const byPath = new Map<string, { path: string; locales: Locale[]; lastModified: string }>()
-  for (const row of data as PageRow[]) {
+  for (const row of rows) {
     if (!(locales as readonly string[]).includes(row.locale)) continue
     const path = contentPath(row.type, row.slug)
     const entry = byPath.get(path) ?? { path, locales: [], lastModified: row.updated_at }

@@ -1,8 +1,9 @@
 'use server'
 import { forbidden } from 'next/navigation'
 import { z } from 'zod'
+import { eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, patients } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { failure, success, str, type ActionState } from '@/lib/admin/action-state'
 
@@ -24,12 +25,14 @@ export async function updatePatient(id: string, _prev: ActionState, fd: FormData
     for (const i of parsed.error.issues) fe[String(i.path[0])] ??= i.message
     return failure('Please correct the highlighted fields.', fe)
   }
-  const db = serviceDb()
-  const { data: before } = await db.from('patients').select('name, email, locale, notes').eq('id', id).maybeSingle()
+  const before = db
+    .select({ name: patients.name, email: patients.email, locale: patients.locale, notes: patients.notes })
+    .from(patients)
+    .where(eq(patients.id, id))
+    .get()
   if (!before) return failure('Patient not found.')
   const after = { name: parsed.data.name, email: parsed.data.email || null, locale: parsed.data.locale, notes: parsed.data.notes || null }
-  const { error } = await db.from('patients').update(after).eq('id', id)
-  if (error) return failure(error.message)
+  db.update(patients).set(after).where(eq(patients.id, id)).run()
   await audit(user, 'patient.update', 'patient', id, { before, after })
   return success('Patient saved.')
 }

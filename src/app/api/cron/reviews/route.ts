@@ -5,7 +5,7 @@ import { refreshReviews } from '@/lib/reviews/google'
 import { safeEqual, sha256 } from '@/lib/security/tokens'
 
 /**
- * Scheduled refresh of the Google rating and reviews (pg_cron "kd-reviews", every six hours).
+ * Scheduled refresh of the Google rating and reviews (every six hours, from src/lib/scheduler.ts).
  * Auth: `Authorization: Bearer <CRON_SECRET>`.
  */
 export async function POST(request: Request) {

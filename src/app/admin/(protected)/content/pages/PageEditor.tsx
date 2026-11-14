@@ -324,8 +324,8 @@ export function PageEditor({ initial, options, city }: { initial: EditorPage; op
           <Field label="Sort order" name="sort" error={fe.sort} hint="Lower numbers come first in lists.">
             <Input name="sort" type="number" min={0} max={100000} value={String(v.sort)} onChange={(e) => set('sort', Number(e.target.value) || 0)} />
           </Field>
-          <Field label="Hero image (optional)" name="hero_image" error={fe.hero_image} hint="Full URL from Media, used for social sharing.">
-            <Input name="hero_image" value={v.hero_image} maxLength={500} placeholder="https://…" onChange={(e) => set('hero_image', e.target.value)} />
+          <Field label="Hero image (optional)" name="hero_image" error={fe.hero_image} hint="Copy the URL from Media. Used for social sharing.">
+            <Input name="hero_image" value={v.hero_image} maxLength={500} placeholder="/uploads/…" onChange={(e) => set('hero_image', e.target.value)} />
           </Field>
         </div>
       </Card>

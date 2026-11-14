@@ -1,11 +1,12 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { publicDb } from '@/lib/supabase/clients'
+import { asc, desc, eq } from 'drizzle-orm'
+import { db, media } from '@/lib/db'
 import { TAGS } from '@/lib/cache-tags'
 import { isI18nText, type I18nText } from '@/lib/i18n-text'
-import type { Database } from '@/lib/supabase/database.types'
+import type { Row } from '@/lib/db/types'
 
-export type MediaRow = Database['public']['Tables']['media']['Row']
+export type MediaRow = Row<'media'>
 export type MediaAlbum = 'clinic' | 'events' | 'blog' | 'general'
 
 export const MEDIA_ALBUMS: readonly MediaAlbum[] = ['clinic', 'events', 'general', 'blog']
@@ -30,13 +31,21 @@ export async function getGalleryMedia(): Promise<GalleryMedia[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.media)
-  const { data, error } = await publicDb()
-    .from('media')
-    .select('id, url, width, height, alt, caption, album, sort, created_at')
-    .eq('in_gallery', true)
-    .order('sort')
-    .order('created_at', { ascending: false })
-  if (error) throw new Error(`media: ${error.message}`)
+  const data = db
+    .select({
+      id: media.id,
+      url: media.url,
+      width: media.width,
+      height: media.height,
+      alt: media.alt,
+      caption: media.caption,
+      album: media.album,
+      sort: media.sort,
+    })
+    .from(media)
+    .where(eq(media.in_gallery, true))
+    .orderBy(asc(media.sort), desc(media.created_at))
+    .all()
   return data.map((m) => ({
     id: m.id,
     url: m.url,

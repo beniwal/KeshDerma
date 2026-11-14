@@ -1,19 +1,36 @@
 'use server'
 import { revalidatePath, updateTag } from 'next/cache'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, testimonials } from '@/lib/db'
+import { isCheckViolation } from '@/lib/db/errors'
+import { iso } from '@/lib/db/time'
+import type { NewRow } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
 import { bool, failure, str, success, zodFailure, type ActionState } from '@/lib/admin/action-state'
 import { parseYouTubeId } from '@/lib/reviews/youtube'
 import { refreshReviews } from '@/lib/reviews/google'
-import type { Database } from '@/lib/supabase/database.types'
 
-type TestimonialUpdate = Database['public']['Tables']['testimonials']['Update']
+type TestimonialUpdate = Partial<NewRow<'testimonials'>>
 
-const COLUMNS =
-  'id, patient_name, display_name, city, rating, body, locale, youtube_id, condition_slug, brand, source, publish_consent, status, featured'
+const COLUMNS = {
+  id: testimonials.id,
+  patient_name: testimonials.patient_name,
+  display_name: testimonials.display_name,
+  city: testimonials.city,
+  rating: testimonials.rating,
+  body: testimonials.body,
+  locale: testimonials.locale,
+  youtube_id: testimonials.youtube_id,
+  condition_slug: testimonials.condition_slug,
+  brand: testimonials.brand,
+  source: testimonials.source,
+  publish_consent: testimonials.publish_consent,
+  status: testimonials.status,
+  featured: testimonials.featured,
+}
 
 function invalidate() {
   updateTag(TAGS.testimonials)
@@ -96,10 +113,9 @@ export async function createTestimonial(_prev: ActionState, fd: FormData): Promi
     publish_consent: true,
     status: approve ? ('approved' as const) : ('pending' as const),
     approved_by: approve ? user.id : null,
-    approved_at: approve ? new Date().toISOString() : null,
+    approved_at: approve ? iso() : null,
   }
-  const { data, error } = await serviceDb().from('testimonials').insert(row).select('id').single()
-  if (error) return failure(`Could not save: ${error.message}`)
+  const data = db.insert(testimonials).values(row).returning({ id: testimonials.id }).get()
   await audit(user, 'testimonial.create', 'testimonial', data.id, { after: { ...row, consent_attested_by: user.email } })
   invalidate()
   return success(approve ? 'Testimonial added and published.' : 'Testimonial added to Pending.')
@@ -118,9 +134,8 @@ export async function updateTestimonial(_prev: ActionState, fd: FormData): Promi
   const { errors, youtubeId } = contentErrors(d)
   if (Object.keys(errors).length) return failure('Please correct the highlighted fields.', errors)
 
-  const db = serviceDb()
-  const { data: before, error: readErr } = await db.from('testimonials').select(COLUMNS).eq('id', d.id).single()
-  if (readErr || !before) return failure('This testimonial no longer exists.')
+  const before = db.select(COLUMNS).from(testimonials).where(eq(testimonials.id, d.id)).get()
+  if (!before) return failure('This testimonial no longer exists.')
 
   const consent = bool(fd, 'consent')
   const after: TestimonialUpdate = {
@@ -137,8 +152,7 @@ export async function updateTestimonial(_prev: ActionState, fd: FormData): Promi
   // Without consent a testimonial cannot stay published (the database enforces this too).
   if (!consent && before.status === 'approved') Object.assign(after, { status: 'pending', featured: false, approved_at: null, approved_by: null })
 
-  const { error } = await db.from('testimonials').update(after).eq('id', d.id)
-  if (error) return failure(`Could not save: ${error.message}`)
+  db.update(testimonials).set(after).where(eq(testimonials.id, d.id)).run()
 
   const prev = before as Record<string, unknown>
   const changed = Object.fromEntries(Object.entries(after).filter(([k, v]) => prev[k] !== v))
@@ -169,13 +183,11 @@ export async function moderateTestimonial(_prev: ActionState, fd: FormData): Pro
   const parsed = moderateSchema.safeParse({ id: str(fd, 'id'), op: str(fd, 'op') })
   if (!parsed.success) return failure('Unknown action.')
   const { id, op } = parsed.data
-  const db = serviceDb()
-  const { data: before } = await db.from('testimonials').select(COLUMNS).eq('id', id).maybeSingle()
+  const before = db.select(COLUMNS).from(testimonials).where(eq(testimonials.id, id)).get()
   if (!before) return failure('This testimonial no longer exists.')
 
   if (op === 'delete') {
-    const { error } = await db.from('testimonials').delete().eq('id', id)
-    if (error) return failure(error.message)
+    db.delete(testimonials).where(eq(testimonials.id, id)).run()
     await audit(user, 'testimonial.delete', 'testimonial', id, { before })
     invalidate()
     return success('Deleted.')
@@ -185,7 +197,7 @@ export async function moderateTestimonial(_prev: ActionState, fd: FormData): Pro
   switch (op) {
     case 'approve':
       if (!before.publish_consent) return failure('This patient did not agree to publication, so it cannot be approved.')
-      patch = { status: 'approved', approved_by: user.id, approved_at: new Date().toISOString() }
+      patch = { status: 'approved', approved_by: user.id, approved_at: iso() }
       break
     case 'reject':
       patch = { status: 'rejected', featured: false, approved_by: null, approved_at: null }
@@ -201,10 +213,12 @@ export async function moderateTestimonial(_prev: ActionState, fd: FormData): Pro
       patch = { featured: false }
       break
   }
-  const { error } = await db.from('testimonials').update(patch).eq('id', id)
-  if (error) {
-    // 23514 = check_violation (approved requires publish_consent).
-    return failure(error.code === '23514' ? 'Publishing needs the patient’s consent.' : error.message)
+  try {
+    db.update(testimonials).set(patch).where(eq(testimonials.id, id)).run()
+  } catch (e) {
+    // The database refuses an approved testimonial without publish consent.
+    if (isCheckViolation(e, 'testimonials_approved_requires_consent')) return failure('Publishing needs the patient’s consent.')
+    throw e
   }
   await audit(user, `testimonial.${op}`, 'testimonial', id, {
     before: { status: before.status, featured: before.featured },

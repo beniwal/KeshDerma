@@ -1,5 +1,7 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, isNull } from 'drizzle-orm'
+import { db, invoices, payments, refunds } from '@/lib/db'
+import { iso } from '@/lib/db/time'
 import { env } from '@/lib/env'
 import { href } from '@/i18n/config'
 import { tx } from '@/lib/i18n-text'
@@ -32,20 +34,18 @@ export async function alertStaff(text: string): Promise<void> {
  * The receipt_sent_at claim makes concurrent webhook + checkout paths send it only once.
  */
 export async function sendPaymentReceipt(paymentId: string): Promise<boolean> {
-  const db = serviceDb()
-  const { data: claimed } = await db
-    .from('payments')
-    .update({ receipt_sent_at: new Date().toISOString() })
-    .eq('id', paymentId)
-    .is('receipt_sent_at', null)
-    .select('id')
-    .maybeSingle()
+  const claimed = db
+    .update(payments)
+    .set({ receipt_sent_at: iso() })
+    .where(and(eq(payments.id, paymentId), isNull(payments.receipt_sent_at)))
+    .returning({ id: payments.id })
+    .get()
   if (!claimed) return false
   try {
     return await deliverReceipt(paymentId)
   } catch (err) {
     // Release the claim so a webhook retry can send it.
-    await db.from('payments').update({ receipt_sent_at: null }).eq('id', paymentId)
+    db.update(payments).set({ receipt_sent_at: null }).where(eq(payments.id, paymentId)).run()
     throw err
   }
 }
@@ -53,16 +53,19 @@ export async function sendPaymentReceipt(paymentId: string): Promise<boolean> {
 /** Staff "resend receipt / invoice": sends again regardless of the once-only claim. */
 export async function resendPaymentReceipt(paymentId: string): Promise<boolean> {
   const sent = await deliverReceipt(paymentId)
-  if (sent) await serviceDb().from('payments').update({ receipt_sent_at: new Date().toISOString() }).eq('id', paymentId)
+  if (sent) db.update(payments).set({ receipt_sent_at: iso() }).where(eq(payments.id, paymentId)).run()
   return sent
 }
 
 async function deliverReceipt(paymentId: string): Promise<boolean> {
-  const db = serviceDb()
   const ctx = await loadPaymentContext(paymentId)
   if (!ctx?.patient) return false
   const { payment, patient, appointment, service, locale } = ctx
-  const { data: invoice } = await db.from('invoices').select('*').eq('payment_id', paymentId).eq('kind', 'invoice').maybeSingle()
+  const invoice = db
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.payment_id, paymentId), eq(invoices.kind, 'invoice')))
+    .get()
   const number = invoice?.number ?? `KD-${payment.id.slice(0, 8).toUpperCase()}`
   const links = { appointmentId: payment.appointment_id, paymentId }
   await notifyWhatsApp(
@@ -93,18 +96,16 @@ async function deliverReceipt(paymentId: string): Promise<boolean> {
 
 /** Refund notice by email (once per refund, claimed with refunds.notified_at). */
 export async function sendRefundNotice(refundId: string): Promise<boolean> {
-  const db = serviceDb()
-  const { data: refund } = await db
-    .from('refunds')
-    .update({ notified_at: new Date().toISOString() })
-    .eq('id', refundId)
-    .is('notified_at', null)
-    .select('*')
-    .maybeSingle()
+  const refund = db
+    .update(refunds)
+    .set({ notified_at: iso() })
+    .where(and(eq(refunds.id, refundId), isNull(refunds.notified_at)))
+    .returning()
+    .get()
   if (!refund) return false
   const ctx = await loadPaymentContext(refund.payment_id)
   if (!ctx?.patient?.email) return false
-  const { data: creditNote } = await db.from('invoices').select('number').eq('refund_id', refundId).maybeSingle()
+  const creditNote = db.select({ number: invoices.number }).from(invoices).where(eq(invoices.refund_id, refundId)).get()
   const msg = refundNoticeEmail(ctx.locale, {
     name: ctx.patient.name,
     amountPaise: refund.amount_paise,

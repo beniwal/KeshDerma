@@ -1,6 +1,9 @@
 import 'server-only'
 import { after } from 'next/server'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
+import { db, appointments, invoices, payments } from '@/lib/db'
+import { recordPaymentFailure } from '@/lib/db/procedures'
+import { iso } from '@/lib/db/time'
 import { audit } from '@/lib/audit'
 import { formatINR } from '@/lib/format'
 import { confirmAppointmentAfterPayment } from '@/lib/booking/lifecycle'
@@ -29,17 +32,16 @@ const CAPTURABLE = ['created', 'authorized', 'failed', 'cancelled'] as const
 
 /** Our payments row for a Razorpay payment: by payment id, then order id, then notes.kd_payment_id. */
 export async function findPaymentRow(p: Pick<RazorpayPayment, 'id' | 'order_id' | 'notes'>): Promise<PaymentRow | null> {
-  const db = serviceDb()
-  const byPay = await db.from('payments').select('*').eq('razorpay_payment_id', p.id).maybeSingle()
-  if (byPay.data) return byPay.data
+  const byPay = db.select().from(payments).where(eq(payments.razorpay_payment_id, p.id)).get()
+  if (byPay) return byPay
   if (p.order_id) {
-    const byOrder = await db.from('payments').select('*').eq('razorpay_order_id', p.order_id).maybeSingle()
-    if (byOrder.data) return byOrder.data
+    const byOrder = db.select().from(payments).where(eq(payments.razorpay_order_id, p.order_id)).get()
+    if (byOrder) return byOrder
   }
   const kd = notesOf(p.notes).kd_payment_id
   if (isUuid(kd)) {
-    const byId = await db.from('payments').select('*').eq('id', kd).maybeSingle()
-    if (byId.data) return byId.data
+    const byId = db.select().from(payments).where(eq(payments.id, kd)).get()
+    if (byId) return byId
   }
   return null
 }
@@ -76,19 +78,27 @@ function schedule(paymentId: string, defer: boolean): Promise<void> | void {
 /** Is another captured online order for the same appointment the "first" one? (deterministic tie-break) */
 async function isDuplicateOrderPayment(current: PaymentRow): Promise<boolean> {
   if (!current.appointment_id || current.razorpay_payment_link_id || current.provider !== 'razorpay') return false
-  const db = serviceDb()
-  const { data: inv } = await db.from('invoices').select('id').eq('payment_id', current.id).eq('kind', 'invoice').maybeSingle()
+  const inv = db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.payment_id, current.id), eq(invoices.kind, 'invoice')))
+    .get()
   if (inv) return false
-  const { data: others } = await db
-    .from('payments')
-    .select('id, paid_at')
-    .eq('appointment_id', current.appointment_id)
-    .eq('provider', 'razorpay')
-    .is('razorpay_payment_link_id', null)
-    .neq('id', current.id)
-    .in('status', ['captured', 'partially_refunded'])
+  const others = db
+    .select({ id: payments.id, paid_at: payments.paid_at })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.appointment_id, current.appointment_id),
+        eq(payments.provider, 'razorpay'),
+        isNull(payments.razorpay_payment_link_id),
+        ne(payments.id, current.id),
+        inArray(payments.status, ['captured', 'partially_refunded']),
+      ),
+    )
+    .all()
   const mine = current.paid_at ?? ''
-  return (others ?? []).some((o) => (o.paid_at ?? '') < mine || ((o.paid_at ?? '') === mine && o.id < current.id))
+  return others.some((o) => (o.paid_at ?? '') < mine || ((o.paid_at ?? '') === mine && o.id < current.id))
 }
 
 /**
@@ -101,41 +111,38 @@ export async function applyCapturedPayment(
   p: RazorpayPayment,
   opts: { source: CaptureSource; defer?: boolean },
 ): Promise<CaptureResult> {
-  const db = serviceDb()
   const warnings: string[] = []
 
   if (p.currency !== 'INR' || p.amount !== row.amount_paise) {
-    await db
-      .from('payments')
-      .update({
+    db.update(payments)
+      .set({
         status: 'captured',
         razorpay_payment_id: p.id,
         method: p.method,
-        paid_at: row.paid_at ?? new Date().toISOString(),
+        paid_at: row.paid_at ?? iso(),
         failure_reason: `Amount mismatch: expected ${row.amount_paise}, received ${p.amount} ${p.currency}`,
       })
-      .eq('id', row.id)
-      .in('status', [...CAPTURABLE])
+      .where(and(eq(payments.id, row.id), inArray(payments.status, [...CAPTURABLE])))
+      .run()
     await audit(null, 'payment.amount_mismatch', 'payment', row.id, { after: { expected: row.amount_paise, received: p.amount, currency: p.currency } })
     await alertStaff(`Payment ${p.id} amount ${p.amount} ${p.currency} does not match the expected ${formatINR(row.amount_paise)}. Not confirmed; please review.`)
     return { outcome: 'amount_mismatch', warnings: ['amount_mismatch'] }
   }
 
-  const { data: updated } = await db
-    .from('payments')
-    .update({
+  const updated = db
+    .update(payments)
+    .set({
       status: 'captured',
       razorpay_payment_id: p.id,
       razorpay_order_id: row.razorpay_order_id ?? p.order_id ?? null,
       method: p.method ?? row.method,
-      paid_at: row.paid_at ?? new Date().toISOString(),
+      paid_at: row.paid_at ?? iso(),
       failure_reason: null,
     })
-    .eq('id', row.id)
-    .in('status', [...CAPTURABLE])
-    .select('*')
-    .maybeSingle()
-  const current = updated ?? (await db.from('payments').select('*').eq('id', row.id).single()).data ?? row
+    .where(and(eq(payments.id, row.id), inArray(payments.status, [...CAPTURABLE])))
+    .returning()
+    .get()
+  const current = updated ?? db.select().from(payments).where(eq(payments.id, row.id)).get() ?? row
   if (updated) {
     await audit(null, 'payment.captured', 'payment', row.id, {
       before: { status: row.status },
@@ -154,7 +161,11 @@ export async function applyCapturedPayment(
     return { outcome: 'duplicate', warnings: ['duplicate_payment_refunded'] }
   }
 
-  const { data: appt } = await db.from('appointments').select('id, ref, status').eq('id', current.appointment_id).maybeSingle()
+  const appt = db
+    .select({ id: appointments.id, ref: appointments.ref, status: appointments.status })
+    .from(appointments)
+    .where(eq(appointments.id, current.appointment_id))
+    .get()
   // Payment links can be for extras on an existing visit; only a pending booking needs confirming.
   const needsConfirm = !current.razorpay_payment_link_id || (appt && (appt.status === 'held' || appt.status === 'expired'))
   let outcome: CaptureOutcome = 'already'
@@ -194,14 +205,12 @@ export async function applyCapturedPayment(
  * payment.captured webhook finishes capture, invoice and receipt.
  */
 export async function applyAuthorizedPayment(row: PaymentRow, p: Pick<RazorpayPayment, 'id' | 'method'>): Promise<CaptureResult> {
-  const db = serviceDb()
-  const { data: updated } = await db
-    .from('payments')
-    .update({ status: 'authorized', razorpay_payment_id: p.id, method: p.method ?? row.method, failure_reason: null })
-    .eq('id', row.id)
-    .in('status', ['created', 'failed'])
-    .select('id')
-    .maybeSingle()
+  const updated = db
+    .update(payments)
+    .set({ status: 'authorized', razorpay_payment_id: p.id, method: p.method ?? row.method, failure_reason: null })
+    .where(and(eq(payments.id, row.id), inArray(payments.status, ['created', 'failed'])))
+    .returning({ id: payments.id })
+    .get()
   if (updated) {
     await audit(null, 'payment.authorized', 'payment', row.id, { before: { status: row.status }, after: { status: 'authorized', razorpay_payment_id: p.id } })
   }
@@ -217,13 +226,7 @@ export async function applyFailedPayment(p: RazorpayPayment): Promise<PaymentRow
   const row = await findPaymentRow(p)
   if (!row) return null
   const reason = p.error_description || p.error_reason || 'Payment failed'
-  const { data, error } = await serviceDb().rpc('record_payment_failure', {
-    p_id: row.id,
-    p_provider_payment_id: p.id,
-    p_reason: reason,
-  })
-  if (error) throw new Error(`record_payment_failure: ${error.message}`)
-  const updated = (data ?? [])[0] ?? null
+  const updated = recordPaymentFailure({ id: row.id, providerPaymentId: p.id, reason })
   if (updated && (row.status !== 'failed' || row.razorpay_payment_id !== p.id)) {
     await audit(null, 'payment.failed', 'payment', row.id, { after: { razorpay_payment_id: p.id, reason, attempts: updated.attempts } })
   }

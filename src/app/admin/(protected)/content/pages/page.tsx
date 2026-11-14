@@ -1,13 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ExternalLink, Plus, Stethoscope } from 'lucide-react'
+import { and, asc, count, eq, or, type SQL } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, content_pages } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
 import { href } from '@/i18n/config'
 import { contentPath, type PageType } from '@/lib/data/content'
 import { formatDate } from '@/lib/format'
 import { Chip, EmptyState, PageHeader, Select, StatusChip, Table, TD, TH, THead, TR } from '@/components/admin/ui'
 import { PAGE_LOCALES, PAGE_STATUSES, PAGE_TYPES } from '@/components/content/schema'
+import { pageTypeOrder } from './data'
 
 export const metadata: Metadata = { title: 'Pages' }
 export const instant = false
@@ -26,30 +29,33 @@ export default async function ContentPagesAdmin({ searchParams }: PageProps<'/ad
   const status = pick(sp.status, PAGE_STATUSES)
   const review = sp.review === '1'
   const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 80) : ''
-  const db = await sessionDb()
 
-  let query = db
-    .from('content_pages')
-    .select('id, type, slug, locale, brand, title, status, needs_review, reviewed_at, updated_at')
-    .order('type')
-    .order('sort')
-    .order('slug')
-    .order('locale')
-  if (type) query = query.eq('type', type)
-  if (locale) query = query.eq('locale', locale)
-  if (status) query = query.eq('status', status)
-  if (review) query = query.eq('needs_review', true)
-  if (q) {
-    const safe = q.replace(/[%,()*]/g, ' ')
-    query = query.or(`title.ilike.%${safe}%,slug.ilike.%${safe}%`)
-  }
-  const [{ data: rows, error }, { data: all }, { count: reviewCount }] = await Promise.all([
-    query,
-    db.from('content_pages').select('type, slug, locale'),
-    db.from('content_pages').select('id', { count: 'exact', head: true }).eq('needs_review', true),
-  ])
-  if (error) throw new Error(error.message)
-  const versions = new Set((all ?? []).map((r) => `${r.type}:${r.slug}:${r.locale}`))
+  const filters: SQL[] = []
+  if (type) filters.push(eq(content_pages.type, type))
+  if (locale) filters.push(eq(content_pages.locale, locale))
+  if (status) filters.push(eq(content_pages.status, status))
+  if (review) filters.push(eq(content_pages.needs_review, true))
+  if (q) filters.push(or(contains(content_pages.title, q), contains(content_pages.slug, q))!)
+  const rows = db
+    .select({
+      id: content_pages.id,
+      type: content_pages.type,
+      slug: content_pages.slug,
+      locale: content_pages.locale,
+      brand: content_pages.brand,
+      title: content_pages.title,
+      status: content_pages.status,
+      needs_review: content_pages.needs_review,
+      reviewed_at: content_pages.reviewed_at,
+      updated_at: content_pages.updated_at,
+    })
+    .from(content_pages)
+    .where(and(...filters))
+    .orderBy(pageTypeOrder, asc(content_pages.sort), asc(content_pages.slug), asc(content_pages.locale))
+    .all()
+  const all = db.select({ type: content_pages.type, slug: content_pages.slug, locale: content_pages.locale }).from(content_pages).all()
+  const reviewCount = db.select({ n: count() }).from(content_pages).where(eq(content_pages.needs_review, true)).get()!.n
+  const versions = new Set(all.map((r) => `${r.type}:${r.slug}:${r.locale}`))
   const filtered = Boolean(type || locale || status || review || q)
   const qs = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams()
@@ -79,7 +85,7 @@ export default async function ContentPagesAdmin({ searchParams }: PageProps<'/ad
         >
           <Stethoscope className="size-4" aria-hidden />
           Needs doctor review
-          <span className="rounded-full bg-white px-1.5 text-xs tabular-nums">{reviewCount ?? 0}</span>
+          <span className="rounded-full bg-white px-1.5 text-xs tabular-nums">{reviewCount}</span>
         </Link>
         <Link
           href={qs({ status: status === 'draft' ? undefined : 'draft' })}
@@ -134,7 +140,7 @@ export default async function ContentPagesAdmin({ searchParams }: PageProps<'/ad
         </p>
       )}
 
-      {!rows?.length ? (
+      {!rows.length ? (
         <EmptyState
           title={filtered ? 'No pages match these filters' : 'No pages yet'}
           description={filtered ? 'Try clearing the filters.' : 'Create a condition or treatment page to get started.'}
@@ -212,7 +218,7 @@ export default async function ContentPagesAdmin({ searchParams }: PageProps<'/ad
         </Table>
       )}
       <p className="mt-3 text-xs text-muted">
-        {rows?.length ?? 0} page version{rows?.length === 1 ? '' : 's'}
+        {rows.length} page version{rows.length === 1 ? '' : 's'}
         {filtered ? ' match the filters' : ''}.
       </p>
     </>

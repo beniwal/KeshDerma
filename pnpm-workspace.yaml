@@ -1,5 +1,5 @@
 onlyBuiltDependencies:
-  - supabase
+  - better-sqlite3
   - sharp
   - esbuild
 ignoredBuiltDependencies:

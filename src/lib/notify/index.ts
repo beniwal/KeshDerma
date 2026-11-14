@@ -1,7 +1,9 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq, sql } from 'drizzle-orm'
+import { db, notification_log } from '@/lib/db'
+import { errorMessage } from '@/lib/db/errors'
 import { integrations } from '@/lib/env'
-import type { Json } from '@/lib/supabase/database.types'
+import type { Json } from '@/lib/db/types'
 import { sendWhatsAppTemplate, type WhatsAppTemplateName } from './whatsapp'
 import { sendEmail, type EmailAttachment } from './email'
 
@@ -17,21 +19,26 @@ type LogRow = {
 } & Links
 
 async function logStart(row: LogRow): Promise<string | null> {
-  const { data, error } = await serviceDb()
-    .from('notification_log')
-    .insert({
-      channel: row.channel,
-      template: row.template,
-      recipient: row.recipient,
-      appointment_id: row.appointmentId ?? null,
-      payment_id: row.paymentId ?? null,
-      payload: row.payload ?? {},
-      status: 'queued',
-    })
-    .select('id')
-    .single()
-  if (error) console.error('[notify] log insert failed', error.message)
-  return data?.id ?? null
+  try {
+    const inserted = db
+      .insert(notification_log)
+      .values({
+        channel: row.channel,
+        template: row.template,
+        recipient: row.recipient,
+        appointment_id: row.appointmentId ?? null,
+        payment_id: row.paymentId ?? null,
+        payload: row.payload ?? {},
+        status: 'queued',
+      })
+      .returning({ id: notification_log.id })
+      .get()
+    return inserted.id
+  } catch (err) {
+    // Logging must never stop the message itself from being sent.
+    console.error('[notify] log insert failed', errorMessage(err))
+    return null
+  }
 }
 
 async function logFinish(
@@ -40,17 +47,19 @@ async function logFinish(
   extra: { providerId?: string; error?: string } = {},
 ) {
   if (!id) return
-  const db = serviceDb()
-  const { data: current } = await db.from('notification_log').select('attempts').eq('id', id).single()
-  await db
-    .from('notification_log')
-    .update({
-      status,
-      provider_message_id: extra.providerId ?? null,
-      error: extra.error ?? null,
-      attempts: (current?.attempts ?? 0) + 1,
-    })
-    .eq('id', id)
+  try {
+    db.update(notification_log)
+      .set({
+        status,
+        provider_message_id: extra.providerId ?? null,
+        error: extra.error ?? null,
+        attempts: sql`${notification_log.attempts} + 1`,
+      })
+      .where(eq(notification_log.id, id))
+      .run()
+  } catch (err) {
+    console.error('[notify] log update failed', errorMessage(err))
+  }
 }
 
 /**
@@ -102,8 +111,7 @@ export async function notifyEmail(
 
 /** Re-send a logged notification (admin "retry"). Only WhatsApp templates carry enough data to replay. */
 export async function retryNotification(logId: string): Promise<boolean> {
-  const db = serviceDb()
-  const { data: row } = await db.from('notification_log').select('*').eq('id', logId).single()
+  const row = db.select().from(notification_log).where(eq(notification_log.id, logId)).get()
   if (!row || row.channel !== 'whatsapp') return false
   const payload = (row.payload ?? {}) as { params?: string[]; buttonUrlSuffix?: string; language?: string }
   if (!integrations.whatsapp) {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, appointments } from '@/lib/db'
 import { Card, DetailList, PageHeader, StatusChip } from '@/components/admin/ui'
 import { DeskPaymentForm } from '@/components/payments/admin/DeskPaymentForm'
 import { formatDate, formatINR, formatPhone } from '@/lib/format'
@@ -17,15 +18,15 @@ export default async function DeskPaymentPage({ searchParams }: PageProps<'/admi
   await requireRole('paymentsEdit')
   const sp = await searchParams
   const ref = one(sp.ref).trim().toUpperCase()
-  const db = await sessionDb()
-  const { data: appt } = /^[A-Z0-9]{8}$/.test(ref)
-    ? await db
-        .from('appointments')
-        .select('ref, status, start_at, fee_paise, payment_mode, services(name), patients(name, phone)')
-        .eq('ref', ref)
-        .maybeSingle()
-    : { data: null }
-  const patient = appt?.patients as unknown as { name: string; phone: string } | null
+  // Owner and reception only (paymentsEdit), who see every booking.
+  const appt = /^[A-Z0-9]{8}$/.test(ref)
+    ? await db.query.appointments.findFirst({
+        columns: { ref: true, status: true, start_at: true, fee_paise: true, payment_mode: true },
+        with: { service: { columns: { name: true } }, patient: { columns: { name: true, phone: true } } },
+        where: eq(appointments.ref, ref),
+      })
+    : undefined
+  const patient = appt?.patient
   return (
     <>
       <PageHeader
@@ -39,7 +40,7 @@ export default async function DeskPaymentPage({ searchParams }: PageProps<'/admi
             <DetailList
               items={[
                 ['Patient', patient ? `${patient.name} · ${formatPhone(patient.phone)}` : '—'],
-                ['Service', appt.services ? tx(appt.services.name, 'en') : '—'],
+                ['Service', appt.service ? tx(appt.service.name, 'en') : '—'],
                 ['When', formatDate(appt.start_at, 'dateTime')],
                 ['Status', <StatusChip key="s" status={appt.status} />],
                 ['Fee', formatINR(appt.fee_paise)],

@@ -1,7 +1,9 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq } from 'drizzle-orm'
+import { db, appointments, patients, payment_events, payments } from '@/lib/db'
+import { iso } from '@/lib/db/time'
+import type { Json } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
-import type { Json } from '@/lib/supabase/database.types'
 import { notesOf, type RazorpayPayment, type RazorpayPaymentLink, type RazorpayWebhookEvent } from '@/lib/razorpay/types'
 import { applyCapturedPayment, applyFailedPayment, findPaymentRow } from './capture'
 import { isUuid, type PaymentRow } from './data'
@@ -14,30 +16,32 @@ import { applyRefundEntity } from './refunds'
  * failed is processed again (all handlers are idempotent), and the error is kept on the row.
  */
 export async function ingestEvent(eventId: string, event: RazorpayWebhookEvent): Promise<'processed' | 'duplicate'> {
-  return processOnce(supabaseEventStore, eventId, event, dispatchEvent)
+  return processOnce(dbEventStore, eventId, event, dispatchEvent)
 }
 
-const supabaseEventStore: EventStore<RazorpayWebhookEvent> = {
+const dbEventStore: EventStore<RazorpayWebhookEvent> = {
   async insertIfAbsent(id, event) {
-    const { data, error } = await serviceDb()
-      .from('payment_events')
-      .upsert({ id, event: event.event, payload: event as unknown as NonNullable<Json> }, { onConflict: 'id', ignoreDuplicates: true })
-      .select('id')
-    if (error) throw new Error(`payment_events insert: ${error.message}`)
-    return (data?.length ?? 0) > 0
+    // The event id is the primary key: a redelivery inserts nothing.
+    const inserted = db
+      .insert(payment_events)
+      .values({ id, event: event.event, payload: event as unknown as Json })
+      .onConflictDoNothing()
+      .returning({ id: payment_events.id })
+      .all()
+    return inserted.length > 0
   },
   async processedAt(id) {
-    const { data } = await serviceDb().from('payment_events').select('processed_at').eq('id', id).maybeSingle()
-    return data?.processed_at ?? null
+    const row = db.select({ processed_at: payment_events.processed_at }).from(payment_events).where(eq(payment_events.id, id)).get()
+    return row?.processed_at ?? null
   },
   async markProcessed(id, warnings) {
-    await serviceDb()
-      .from('payment_events')
-      .update({ processed_at: new Date().toISOString(), error: warnings.length ? `warnings: ${warnings.join('; ')}`.slice(0, 2000) : null })
-      .eq('id', id)
+    db.update(payment_events)
+      .set({ processed_at: iso(), error: warnings.length ? `warnings: ${warnings.join('; ')}`.slice(0, 2000) : null })
+      .where(eq(payment_events.id, id))
+      .run()
   },
   async markFailed(id, message) {
-    await serviceDb().from('payment_events').update({ error: message.slice(0, 2000) }).eq('id', id)
+    db.update(payment_events).set({ error: message.slice(0, 2000) }).where(eq(payment_events.id, id)).run()
   },
 }
 
@@ -79,13 +83,13 @@ export async function dispatchEvent(event: RazorpayWebhookEvent): Promise<string
     case 'payment_link.expired': {
       const link = event.payload.payment_link?.entity
       if (!link) return ['no payment_link entity']
-      const { data } = await serviceDb()
-        .from('payments')
-        .update({ status: 'cancelled', failure_reason: event.event === 'payment_link.expired' ? 'Link expired' : 'Link cancelled' })
-        .eq('razorpay_payment_link_id', link.id)
-        .eq('status', 'created')
-        .select('id')
-      for (const r of data ?? []) await audit(null, event.event, 'payment', r.id, {})
+      const cancelled = db
+        .update(payments)
+        .set({ status: 'cancelled', failure_reason: event.event === 'payment_link.expired' ? 'Link expired' : 'Link cancelled' })
+        .where(and(eq(payments.razorpay_payment_link_id, link.id), eq(payments.status, 'created')))
+        .returning({ id: payments.id })
+        .all()
+      for (const r of cancelled) await audit(null, event.event, 'payment', r.id, {})
       return []
     }
     default:
@@ -98,20 +102,19 @@ export async function dispatchEvent(event: RazorpayWebhookEvent): Promise<string
  * in notes.appointment_ref, then run the common capture path (invoice + receipt).
  */
 export async function applyPaymentLinkPaid(link: RazorpayPaymentLink, payment: RazorpayPayment): Promise<string[]> {
-  const db = serviceDb()
   const notes = notesOf(link.notes)
-  let row: PaymentRow | null = (await db.from('payments').select('*').eq('razorpay_payment_link_id', link.id).maybeSingle()).data
+  let row: PaymentRow | null = db.select().from(payments).where(eq(payments.razorpay_payment_link_id, link.id)).get() ?? null
   if (!row && isUuid(link.reference_id)) {
-    row = (await db.from('payments').select('*').eq('id', link.reference_id).maybeSingle()).data
+    row = db.select().from(payments).where(eq(payments.id, link.reference_id)).get() ?? null
   }
   if (!row) row = await findPaymentRow(payment)
   if (!row) {
     // A link created in the Razorpay dashboard: record it so the money is accounted for.
     const phone = link.customer?.contact ?? null
-    const patient = phone ? (await db.from('patients').select('id').eq('phone', phone).maybeSingle()).data : null
-    const ins = await db
-      .from('payments')
-      .insert({
+    const patient = phone ? db.select({ id: patients.id }).from(patients).where(eq(patients.phone, phone)).get() : undefined
+    row = db
+      .insert(payments)
+      .values({
         purpose: link.description || 'Payment link',
         amount_paise: link.amount,
         status: 'created',
@@ -120,27 +123,29 @@ export async function applyPaymentLinkPaid(link: RazorpayPaymentLink, payment: R
         payment_link_url: link.short_url,
         patient_id: patient?.id ?? null,
       })
-      .select('*')
-      .single()
-    if (ins.error) throw new Error(`payments insert: ${ins.error.message}`)
-    row = ins.data
+      .returning()
+      .get()
   }
 
   const ref = notes.appointment_ref?.toUpperCase()
   if (ref && !row.appointment_id) {
-    const { data: appt } = await db.from('appointments').select('id, patient_id').eq('ref', ref).maybeSingle()
+    const appt = db
+      .select({ id: appointments.id, patient_id: appointments.patient_id })
+      .from(appointments)
+      .where(eq(appointments.ref, ref))
+      .get()
     if (appt) {
-      const { data: attached } = await db
-        .from('payments')
-        .update({ appointment_id: appt.id, patient_id: row.patient_id ?? appt.patient_id })
-        .eq('id', row.id)
-        .select('*')
-        .single()
+      const attached = db
+        .update(payments)
+        .set({ appointment_id: appt.id, patient_id: row.patient_id ?? appt.patient_id })
+        .where(eq(payments.id, row.id))
+        .returning()
+        .get()
       if (attached) row = attached
     }
   }
   if (!row.razorpay_payment_link_id) {
-    await db.from('payments').update({ razorpay_payment_link_id: link.id, payment_link_url: link.short_url }).eq('id', row.id)
+    db.update(payments).set({ razorpay_payment_link_id: link.id, payment_link_url: link.short_url }).where(eq(payments.id, row.id)).run()
     row = { ...row, razorpay_payment_link_id: link.id, payment_link_url: link.short_url }
   }
   const res = await applyCapturedPayment(row, payment, { source: 'link' })

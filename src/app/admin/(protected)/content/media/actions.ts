@@ -1,11 +1,12 @@
 'use server'
 import { updateTag } from 'next/cache'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, media } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
-import { PUBLIC_BUCKET } from '@/lib/storage'
+import { publicUrl, removePublicByUrl } from '@/lib/storage'
 import { bool, failure, str, success, zodFailure, type ActionState } from '@/lib/admin/action-state'
 
 const ALBUMS = ['clinic', 'events', 'general', 'blog'] as const
@@ -39,8 +40,11 @@ export async function updateMedia(_prev: ActionState, fd: FormData): Promise<Act
   if (v.in_gallery && v.alt_en.length < 3) {
     return failure('Add English alt text before showing a photo in the gallery.', { alt_en: 'Describe the photo for screen readers.' })
   }
-  const db = serviceDb()
-  const { data: before } = await db.from('media').select('alt, caption, album, sort, in_gallery').eq('id', v.id).maybeSingle()
+  const before = db
+    .select({ alt: media.alt, caption: media.caption, album: media.album, sort: media.sort, in_gallery: media.in_gallery })
+    .from(media)
+    .where(eq(media.id, v.id))
+    .get()
   if (!before) return failure('This image no longer exists.')
   const after = {
     alt: { en: v.alt_en, ...(v.alt_hi ? { hi: v.alt_hi } : {}) },
@@ -49,8 +53,7 @@ export async function updateMedia(_prev: ActionState, fd: FormData): Promise<Act
     sort: v.sort,
     in_gallery: v.in_gallery,
   }
-  const { error } = await db.from('media').update(after).eq('id', v.id)
-  if (error) return failure(error.message)
+  db.update(media).set(after).where(eq(media.id, v.id)).run()
   await audit(user, 'media.update', 'media', v.id, { before, after })
   updateTag(TAGS.media)
   return success('Saved.')
@@ -61,15 +64,14 @@ export async function toggleGallery(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
   const show = str(fd, 'show') === '1'
-  const db = serviceDb()
   if (show) {
-    const { data } = await db.from('media').select('alt').eq('id', id).maybeSingle()
+    const data = db.select({ alt: media.alt }).from(media).where(eq(media.id, id)).get()
     const alt = (data?.alt ?? {}) as { en?: string }
     // Accessibility: gallery photos need a description. The edit dialog explains this.
     if (!alt.en || alt.en.trim().length < 3) return
   }
-  const { error } = await db.from('media').update({ in_gallery: show }).eq('id', id)
-  if (!error) await audit(user, show ? 'media.gallery_show' : 'media.gallery_hide', 'media', id, { after: { in_gallery: show } })
+  db.update(media).set({ in_gallery: show }).where(eq(media.id, id)).run()
+  await audit(user, show ? 'media.gallery_show' : 'media.gallery_hide', 'media', id, { after: { in_gallery: show } })
   updateTag(TAGS.media)
 }
 
@@ -77,13 +79,15 @@ export async function toggleGallery(fd: FormData): Promise<void> {
 export async function deleteMedia(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const db = serviceDb()
-  const { data: row } = await db.from('media').select('id, path, url, alt, album, in_gallery').eq('id', id).maybeSingle()
+  const row = db
+    .select({ id: media.id, path: media.path, url: media.url, alt: media.alt, album: media.album, in_gallery: media.in_gallery })
+    .from(media)
+    .where(eq(media.id, id))
+    .get()
   if (!row) return
-  const { error: storageError } = await db.storage.from(PUBLIC_BUCKET).remove([row.path])
-  if (storageError) console.error('[media] storage remove failed', row.path, storageError.message)
-  const { error } = await db.from('media').delete().eq('id', id)
-  if (error) throw new Error(`Could not delete the media record: ${error.message}`)
+  // Removed by its stored path; failures are logged by the storage helper, never thrown.
+  await removePublicByUrl([publicUrl(row.path)])
+  db.delete(media).where(eq(media.id, id)).run()
   await audit(user, 'media.delete', 'media', id, { before: row })
   updateTag(TAGS.media)
 }

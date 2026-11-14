@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { and, count, desc, eq, or } from 'drizzle-orm'
 import { requireRole, can } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, enquiries } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
 import { PageHeader, Table, THead, TH, TR, TD, StatusChip, EmptyState, Tabs, SearchBox, Pagination } from '@/components/admin/ui'
 import { formatDate, formatPhone } from '@/lib/format'
 import { waLink } from '@/lib/phone'
@@ -20,20 +22,23 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
   const status = typeof sp.status === 'string' && (STATUSES as readonly string[]).includes(sp.status) ? sp.status : 'new'
   const q = typeof sp.q === 'string' ? sp.q.trim() : ''
   const page = Math.max(1, Number(sp.page) || 1)
-  const db = await sessionDb()
 
-  let query = db
-    .from('enquiries')
-    .select('id, name, phone, email, concern, message, preferred_time, source_page, status, created_at, assigned:staff(full_name)', { count: 'exact' })
-    .order('created_at', { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
-  if (status !== 'all') query = query.eq('status', status as (typeof STATUSES)[number])
-  if (q) query = query.or(`name.ilike.%${q.replace(/[%,()]/g, '')}%,phone.ilike.%${q.replace(/\D/g, '')}%`)
-  const { data: rows, count } = await query
-
-  const counts = await Promise.all(
-    STATUSES.map((s) => db.from('enquiries').select('id', { count: 'exact', head: true }).eq('status', s)),
+  // Every staff role with this permission sees all enquiries; editing is limited by enquiriesEdit.
+  const where = and(
+    status !== 'all' ? eq(enquiries.status, status as (typeof STATUSES)[number]) : undefined,
+    q ? or(contains(enquiries.name, q), contains(enquiries.phone, q.replace(/\D/g, ''))) : undefined,
   )
+  const rows = await db.query.enquiries.findMany({
+    columns: { id: true, name: true, phone: true, email: true, concern: true, message: true, preferred_time: true, source_page: true, status: true, created_at: true },
+    with: { assigned: { columns: { full_name: true } } },
+    where,
+    orderBy: [desc(enquiries.created_at)],
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
+  })
+  const total = db.select({ n: count() }).from(enquiries).where(where).get()?.n ?? 0
+
+  const counts = STATUSES.map((s) => db.select({ n: count() }).from(enquiries).where(eq(enquiries.status, s)).get()?.n ?? 0)
   const canEdit = can(user, 'enquiriesEdit')
 
   return (
@@ -42,14 +47,14 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
       <Tabs
         active={status}
         items={[
-          ...STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: `/admin/enquiries?status=${s}`, count: counts[i].count ?? 0 })),
+          ...STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: `/admin/enquiries?status=${s}`, count: counts[i] })),
           { key: 'all', label: 'All', href: '/admin/enquiries?status=all' },
         ]}
       />
       <div className="mb-4">
         <SearchBox defaultValue={q} placeholder="Search name or phone" hidden={{ status }} />
       </div>
-      {!rows?.length ? (
+      {!rows.length ? (
         <EmptyState title="No enquiries here" description="New requests from the contact and call-back forms will appear in the New tab." />
       ) : (
         <Table>
@@ -64,7 +69,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
           </THead>
           <tbody>
             {rows.map((r) => {
-              const assigned = r.assigned as unknown as { full_name: string } | null
+              const { assigned } = r
               return (
                 <TR key={r.id}>
                   <TD className="whitespace-nowrap text-muted">{formatDate(r.created_at, 'dateTime')}</TD>
@@ -113,7 +118,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
       <Pagination
         page={page}
         pageSize={PAGE_SIZE}
-        total={count ?? 0}
+        total={total}
         hrefFor={(p) => `/admin/enquiries?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}&page=${p}`}
       />
     </>

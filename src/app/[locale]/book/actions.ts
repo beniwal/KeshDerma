@@ -4,7 +4,9 @@ import { z } from 'zod'
 import { isLocale, type Locale } from '@/i18n/config'
 import { guardPublicForm } from '@/lib/security/guard'
 import { normalizePhone } from '@/lib/phone'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, eq, gt } from 'drizzle-orm'
+import { db, appointments } from '@/lib/db'
+import { iso } from '@/lib/db/time'
 import { audit } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
 import { staffText } from '@/lib/notify/templates/booking'
@@ -123,14 +125,12 @@ export async function switchToPayAtClinic(localeArg: Locale, ref: string): Promi
   if (ctx.appt.status !== 'held' || !allowedPaymentModes(ctx.service, ctx.appt.mode).includes('at_clinic')) {
     redirect(`/${locale}/book/pay?ref=${ref}`)
   }
-  const { data } = await serviceDb()
-    .from('appointments')
-    .update({ status: 'confirmed', payment_mode: 'at_clinic', hold_expires_at: null })
-    .eq('id', ctx.appt.id)
-    .eq('status', 'held')
-    .gt('hold_expires_at', new Date().toISOString())
-    .select('id')
-    .maybeSingle()
+  const data = db
+    .update(appointments)
+    .set({ status: 'confirmed', payment_mode: 'at_clinic', hold_expires_at: null })
+    .where(and(eq(appointments.id, ctx.appt.id), eq(appointments.status, 'held'), gt(appointments.hold_expires_at, iso())))
+    .returning({ id: appointments.id })
+    .get()
   if (!data) redirect(`/${locale}/book/pay?ref=${ref}`)
   await audit(null, 'appointment.switch_to_clinic_payment', 'appointment', ctx.appt.id, {
     before: { status: 'held', payment_mode: 'online' },

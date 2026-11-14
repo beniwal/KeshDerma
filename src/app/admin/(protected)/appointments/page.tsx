@@ -1,8 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CalendarPlus, Download, List, CalendarDays, CalendarRange, ChevronLeft, ChevronRight } from 'lucide-react'
+import { and, asc, eq, gt, lt } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, availability_rules, doctors as doctorsTable, services as servicesTable, time_off } from '@/lib/db'
+import { iso } from '@/lib/db/time'
 import { PageHeader, Table, THead, TH, TR, TD, StatusChip, Chip, EmptyState, Tabs, Pagination, Input, Select } from '@/components/admin/ui'
 import { formatDate, formatINR, formatISODate, formatPhone } from '@/lib/format'
 import { tx } from '@/lib/i18n-text'
@@ -20,11 +22,17 @@ const statusChip = (a: AdminApptRow) =>
 export default async function AppointmentsPage({ searchParams }: PageProps<'/admin/appointments'>) {
   const user = await requireRole('appointments')
   const f = parseFilters(await searchParams)
-  const db = await sessionDb()
-  const [{ data: services }, { data: doctors }] = await Promise.all([
-    db.from('services').select('id, name, slug').order('sort'),
-    db.from('doctors').select('id, name').eq('active', true).order('sort'),
-  ])
+  const services = db
+    .select({ id: servicesTable.id, name: servicesTable.name, slug: servicesTable.slug })
+    .from(servicesTable)
+    .orderBy(asc(servicesTable.sort))
+    .all()
+  const doctors = db
+    .select({ id: doctorsTable.id, name: doctorsTable.name })
+    .from(doctorsTable)
+    .where(eq(doctorsTable.active, true))
+    .orderBy(asc(doctorsTable.sort))
+    .all()
   const today = istToday()
   const base = '/admin/appointments'
   const q = (o: Parameters<typeof filtersToQuery>[1] = {}) => `${base}${filtersToQuery(f, o)}`
@@ -86,7 +94,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
       </Select>
       <Select name="service" defaultValue={f.service ?? ''} aria-label="Service" className="h-10">
         <option value="">All services</option>
-        {(services ?? []).map((s) => (
+        {services.map((s) => (
           <option key={s.id} value={s.id}>
             {tx(s.name, 'en')}
           </option>
@@ -117,15 +125,26 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
   // ------------------------------------------------------------------ calendar views
   if (f.view === 'day' || f.view === 'week') {
     const anchor = f.date ?? today
-    const visibleDoctors = (doctors ?? []).filter((d) => user.role !== 'doctor' || d.id === user.doctorId)
+    const visibleDoctors = doctors.filter((d) => user.role !== 'doctor' || d.id === user.doctorId)
     const doctorId = f.doctor ?? (user.role === 'doctor' ? user.doctorId : null) ?? visibleDoctors[0]?.id ?? ''
     const days = f.view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(weekStart(anchor), i)) : [anchor]
     const range = { from: istDayRange(days[0]).start, to: istDayRange(days[days.length - 1]).end }
-    const { rows } = await queryAppointments({ ...f, date: null, doctor: f.view === 'week' ? doctorId : f.doctor }, { range })
-    const [{ data: rules }, { data: off }] = await Promise.all([
-      db.from('availability_rules').select('doctor_id, weekday, start_time, end_time, active'),
-      db.from('time_off').select('doctor_id, starts_at, ends_at, reason').lt('starts_at', range.to.toISOString()).gt('ends_at', range.from.toISOString()),
-    ])
+    const { rows } = await queryAppointments(user, { ...f, date: null, doctor: f.view === 'week' ? doctorId : f.doctor }, { range })
+    const rules = db
+      .select({
+        doctor_id: availability_rules.doctor_id,
+        weekday: availability_rules.weekday,
+        start_time: availability_rules.start_time,
+        end_time: availability_rules.end_time,
+        active: availability_rules.active,
+      })
+      .from(availability_rules)
+      .all()
+    const off = db
+      .select({ doctor_id: time_off.doctor_id, starts_at: time_off.starts_at, ends_at: time_off.ends_at, reason: time_off.reason })
+      .from(time_off)
+      .where(and(lt(time_off.starts_at, iso(range.to)), gt(time_off.ends_at, iso(range.from))))
+      .all()
     const columns: GridColumn[] =
       f.view === 'week'
         ? days.map((d) => ({ key: d, label: formatISODate(d, 'dayMonth'), sub: new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`)), date: d, doctorId, today: d === today }))
@@ -170,13 +189,13 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
           {live.length} live booking(s) · <span className="inline-block size-2.5 rounded-sm bg-green-50 align-middle ring-1 ring-green-200" /> working hours ·{' '}
           <span className="inline-block size-2.5 rounded-sm bg-cream align-middle ring-1 ring-line-strong" /> time off
         </p>
-        <CalendarGrid columns={columns} appointments={rows.filter((r) => r.status !== 'expired')} rules={rules ?? []} timeOff={off ?? []} />
+        <CalendarGrid columns={columns} appointments={rows.filter((r) => r.status !== 'expired')} rules={rules} timeOff={off} />
       </>
     )
   }
 
   // ------------------------------------------------------------------ list view
-  const { rows, count, pageSize } = await queryAppointments(f)
+  const { rows, count, pageSize } = await queryAppointments(user, f)
   const tabs = (['today', 'upcoming', 'past', 'all'] as const).map((t) => ({
     key: t,
     label: t === 'today' ? 'Today' : t[0].toUpperCase() + t.slice(1),

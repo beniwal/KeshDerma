@@ -10,7 +10,8 @@ import { tx } from '@/lib/i18n-text'
 import { formatDate, formatINR } from '@/lib/format'
 import { waLink } from '@/lib/phone'
 import { clientIp, rateLimit } from '@/lib/security/guard'
-import { serviceDb } from '@/lib/supabase/clients'
+import { desc, eq } from 'drizzle-orm'
+import { db, payments } from '@/lib/db'
 import { createOrderForAppointment, listAppointmentDocuments, PaymentError, type CheckoutInit } from '@/lib/payments'
 import { loadAppointment } from '@/lib/payments/data'
 import { isPast } from '@/lib/payments/math'
@@ -150,21 +151,28 @@ async function PayContent({
     return wrap(<StateCard icon={<CircleAlert className="size-6 text-danger" />} title={t.notFoundTitle} body={t.notFoundBody} testId="pay-not-found">{support}</StateCard>)
   }
 
-  const { data: payments } = await serviceDb()
-    .from('payments')
-    .select('id, status, amount_paise, refunded_paise, provider, razorpay_payment_link_id')
-    .eq('appointment_id', appt.id)
-    .order('created_at', { ascending: false })
-  const pays = payments ?? []
+  const pays = db
+    .select({
+      id: payments.id,
+      status: payments.status,
+      amount_paise: payments.amount_paise,
+      refunded_paise: payments.refunded_paise,
+      provider: payments.provider,
+      razorpay_payment_link_id: payments.razorpay_payment_link_id,
+    })
+    .from(payments)
+    .where(eq(payments.appointment_id, appt.id))
+    .orderBy(desc(payments.created_at))
+    .all()
   const captured = pays.find((p) => ['captured', 'partially_refunded'].includes(p.status))
   const refunded = pays.find((p) => p.status === 'refunded')
   const authorized = pays.find((p) => p.status === 'authorized')
   const docs = await listAppointmentDocuments(appt.id)
 
   const holdActive = appt.status === 'held' && !!appt.hold_expires_at && !isPast(appt.hold_expires_at)
-  const serviceName = appt.services ? tx(appt.services.name, locale) : ''
-  const bookHref = href(locale, `/book${appt.services ? `?service=${encodeURIComponent(appt.services.slug)}` : ''}`)
-  const patient = appt.patients
+  const serviceName = appt.service ? tx(appt.service.name, locale) : ''
+  const bookHref = href(locale, `/book${appt.service ? `?service=${encodeURIComponent(appt.service.slug)}` : ''}`)
+  const patient = appt.patient
 
   let statusLabel = t.statuses.awaiting
   let statusTone: 'green' | 'gold' | 'neutral' | 'danger' = 'gold'

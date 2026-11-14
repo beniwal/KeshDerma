@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { forbidden } from 'next/navigation'
+import { asc, eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, appointments, patients, services } from '@/lib/db'
 import { PageHeader, Card, Input, Select, Field } from '@/components/admin/ui'
 import { formatHHMM, formatISODate, formatPhone } from '@/lib/format'
 import { tx } from '@/lib/i18n-text'
@@ -29,9 +30,20 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
   const user = await requireRole('appointments')
   if (user.role === 'doctor') forbidden()
   const sp = await searchParams
-  const db = await sessionDb()
-  const { data: services } = await db.from('services').select('id, slug, name, duration_min, fee_paise, modes, active').eq('active', true).order('sort')
-  const list = services ?? []
+  const list = db
+    .select({
+      id: services.id,
+      slug: services.slug,
+      name: services.name,
+      duration_min: services.duration_min,
+      fee_paise: services.fee_paise,
+      modes: services.modes,
+      active: services.active,
+    })
+    .from(services)
+    .where(eq(services.active, true))
+    .orderBy(asc(services.sort))
+    .all()
   const service = list.find((s) => s.slug === one(sp.service)) ?? list[0]
   const mode = service && (service.modes as string[]).includes(one(sp.mode)) ? one(sp.mode) : (service?.modes[0] ?? 'in_clinic')
   const today = istToday()
@@ -40,11 +52,20 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
   const phone = phoneRaw ? normalizePhone(phoneRaw) : null
   const enquiry = /^[0-9a-f-]{36}$/i.test(one(sp.enquiry)) ? one(sp.enquiry) : ''
 
-  const [patientRes, doctor] = await Promise.all([
-    phone ? db.from('patients').select('id, name, email, locale, appointments(count)').eq('phone', phone).maybeSingle() : Promise.resolve({ data: null }),
-    getActiveDoctor(),
-  ])
-  const patient = patientRes.data as { id: string; name: string; email: string | null; locale: string; appointments: { count: number }[] } | null
+  const patient = phone
+    ? (db
+        .select({
+          id: patients.id,
+          name: patients.name,
+          email: patients.email,
+          locale: patients.locale,
+          visits: db.$count(appointments, eq(appointments.patient_id, patients.id)),
+        })
+        .from(patients)
+        .where(eq(patients.phone, phone))
+        .get() ?? null)
+    : null
+  const doctor = await getActiveDoctor()
 
   const days = service && doctor ? await loadAvailability(doctor, service, date, 1, { staff: true }) : []
   const slots = (days[0] ? visibleSlots(days[0].slots).filter((s) => s.available) : []).map((s) => ({
@@ -70,7 +91,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
             {phone && (
               <p className={`rounded-xl px-3 py-2 text-sm ${patient ? 'bg-green-50 text-green-900' : 'bg-cream text-muted'}`}>
                 {patient
-                  ? `Existing patient: ${patient.name} · ${formatPhone(phone)} · ${patient.appointments?.[0]?.count ?? 0} visit(s)`
+                  ? `Existing patient: ${patient.name} · ${formatPhone(phone)} · ${patient.visits} visit(s)`
                   : `New patient (${formatPhone(phone)}). Enter their name below.`}
               </p>
             )}

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Activates a release on the server. The deploy workflow builds the app on
-# GitHub as a standalone bundle (server.js plus only the node_modules it needs,
-# with the environment's .env.production), uploads it to releases/<id>.tgz and
-# pipes this script in over SSH. The server only needs bash, tar, curl, node and
-# pm2: no git checkout, no npm install, no build, no GitHub tokens.
+# Builds and activates a release on the server. The deploy workflow uploads the commit's source
+# (plus its .env.production) to releases/<id>.tgz and pipes this script in over SSH, so the server
+# only needs bash, tar, curl, node (with corepack) and pm2: no git checkout, no GitHub tokens.
+#
+# The build runs here rather than on GitHub: public pages are prerendered from the live SQLite
+# database, migrations must run against it, and better-sqlite3 is a native module tied to this
+# server's Node.
 #
 # Usage: remote-deploy.sh <deploy_path> <environment> <release_id> <pm2_app_name> <app_port> [keep_releases]
 set -euo pipefail
@@ -13,23 +15,22 @@ environment=$2
 release_id=$3
 app_name=$4
 app_port=$5
-keep_releases=${6:-5}
+keep_releases=${6:-3}
 
 if [ "$(id -u)" = 0 ]; then
   echo "::error::Refusing to deploy as root. Use the subscription's own user."
   exit 1
 fi
 
-# Non-interactive SSH sessions skip ~/.bashrc. Plesk keeps Node in
-# /opt/plesk/node/<version>, a non-root user's npm globals (pm2) live in
-# ~/.npm-global, and nvm needs sourcing.
+# Non-interactive SSH sessions skip ~/.bashrc. Plesk keeps Node in /opt/plesk/node/<version>, a
+# non-root user's npm globals (pm2) live in ~/.npm-global, and nvm needs sourcing.
 for dir in /opt/plesk/node/22/bin "$HOME/.npm-global/bin"; do
   if [ -d "$dir" ]; then PATH="$dir:$PATH"; fi
 done
 if ! command -v pm2 >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
   set +u; . "$HOME/.nvm/nvm.sh"; set -u
 fi
-for bin in node pm2 curl tar; do
+for bin in node npm pm2 curl tar; do
   command -v "$bin" >/dev/null 2>&1 || { echo "::error::$bin is not installed on the server (or not on PATH)"; exit 1; }
 done
 node -e 'process.exit(+process.versions.node.split(".")[0] >= 20 ? 0 : 1)' \
@@ -38,9 +39,10 @@ node_bin=$(command -v node)
 
 cd "$deploy_path"
 release="releases/$release_id"
+data_dir="$deploy_path/data"
 
-# The folder comes from DOMAIN, so a wrong DOMAIN could point staging at
-# production. Each folder remembers which environment owns it.
+# The folder comes from DOMAIN, so a wrong DOMAIN could point staging at production. Each folder
+# remembers which environment owns it.
 owner=$(cat .environment 2>/dev/null || true)
 if [ -n "$owner" ] && [ "$owner" != "$environment" ]; then
   rm -f "$release.tgz"
@@ -49,29 +51,69 @@ if [ -n "$owner" ] && [ "$owner" != "$environment" ]; then
 fi
 echo "$environment" > .environment
 
-mkdir -p "$release"
+mkdir -p "$release" "$data_dir"
 tar -xzf "$release.tgz" -C "$release"
 rm -f "$release.tgz"
-chmod 600 "$release/.env.production"
+
+# pnpm, at the version package.json pins, through Node's corepack (or npx when corepack is missing).
+pnpm_version=$(node -p 'require(process.argv[1]).packageManager.split("@")[1]' "$deploy_path/$release/package.json")
+if command -v corepack >/dev/null 2>&1; then
+  pnpm() { COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack "pnpm@$pnpm_version" "$@"; }
+else
+  pnpm() { npx --yes "pnpm@$pnpm_version" "$@"; }
+fi
 
 previous=$(readlink current 2>/dev/null || true)
 
-# Until the new release is switched on, the site keeps serving the previous
-# one, so a failure before then only has to remove its own folder.
+# Until the new release is switched on, the site keeps serving the previous one, so a failed install
+# or build only has to remove its own folder. Its migrations may already have run, though: the
+# database setup goes first in the build.
 live=0
-abandon() { [ "$live" = 1 ] || rm -rf "$release"; }
+abandon() {
+  [ "$live" = 1 ] && return
+  rm -rf "$release"
+  if [ -f "backups/keshderma-$release_id.db" ]; then
+    echo "::warning::$release_id's migrations may already have run. If the live site can't read the database, restore backups/keshderma-$release_id.db (deploy/README.md, Rolling back)."
+  fi
+}
 trap abandon EXIT
 
-# PM2 runs whatever `current` points at; server.js loads that release's
-# .env.production on startup.
+# The database, uploads and private documents outlive releases. The build applies migrations to the
+# database and prerenders public pages from it.
+export DATA_DIR="$data_dir" NEXT_TELEMETRY_DISABLED=1
+
+(
+  cd "$release"
+  if [ -n "$previous" ] && [ -d "$deploy_path/$previous/.next/cache" ]; then
+    mkdir -p .next
+    cp -a "$deploy_path/$previous/.next/cache" .next/
+  fi
+  # The build needs dev dependencies too (tsx runs the database setup, Tailwind compiles CSS), which
+  # pnpm skips when NODE_ENV is production.
+  NODE_ENV=development pnpm install --frozen-lockfile --reporter=append-only
+
+  # SQLite's backup API gives a consistent copy even while the live site writes.
+  if [ -f "$data_dir/keshderma.db" ]; then
+    mkdir -p "$deploy_path/backups"
+    node -e 'require("better-sqlite3")(process.argv[1], { readonly: true }).backup(process.argv[2]).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); })' \
+      "$data_dir/keshderma.db" "$deploy_path/backups/keshderma-$release_id.db"
+    echo "Database backed up to backups/keshderma-$release_id.db"
+  fi
+
+  pnpm build
+)
+
+# PM2 runs whatever `current` points at; Next loads that release's .env.production on startup.
 cat > ecosystem.config.js <<EOF
 module.exports = {
   apps: [{
     name: "$app_name",
     cwd: "$deploy_path/current",
-    script: "$deploy_path/current/server.js",
+    script: "$deploy_path/current/node_modules/next/dist/bin/next",
+    args: "start",
+    // better-sqlite3 was compiled for the Node that ran the install.
     interpreter: "$node_bin",
-    env: { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: "$app_port", NEXT_TELEMETRY_DISABLED: "1" },
+    env: { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: "$app_port", DATA_DIR: "$data_dir", NEXT_TELEMETRY_DISABLED: "1" },
   }],
 };
 EOF
@@ -79,14 +121,14 @@ EOF
 activate() {
   ln -sfn "$1" current.next
   mv -Tf current.next current
-  # A single fork-mode process restarts on reload anyway, so delete + start costs
-  # no extra downtime and always picks up the ecosystem file as written.
+  # A single fork-mode process restarts on reload anyway, so delete + start costs no extra downtime
+  # and always picks up the ecosystem file as written.
   pm2 delete "$app_name" >/dev/null 2>&1 || true
   pm2 start ecosystem.config.js >/dev/null
 }
 
-# Static files live under the build ID, so a 200 here means this release's
-# build is the one answering, not a leftover process.
+# Static files live under the build ID, so a 200 here means this release's build is the one
+# answering, not a leftover process.
 serving() {
   local url
   url="http://127.0.0.1:$app_port/_next/static/$(cat "$1/.next/BUILD_ID")/_buildManifest.js"
@@ -104,6 +146,9 @@ if serving "$release"; then
   ls -1 releases | grep -E '^[0-9]{14}-' | sort -r | tail -n +"$((keep_releases + 1))" | while read -r old; do
     [ "releases/$old" = "$(readlink current)" ] || rm -rf "releases/$old"
   done
+  if [ -d backups ]; then
+    ls -1 backups | sort -r | tail -n +11 | while read -r old; do rm -f "backups/$old"; done
+  fi
   echo "Live: $release_id ($environment) on port $app_port"
   exit 0
 fi
@@ -118,6 +163,9 @@ if [ -n "$previous" ] && [ -d "$previous" ]; then
     echo "Rolled back to ${previous#releases/}"
   else
     echo "::error::Rollback to ${previous#releases/} is not serving either"
+  fi
+  if [ -f "backups/keshderma-$release_id.db" ]; then
+    echo "::warning::$release_id's migrations have already run. If the previous release can't read the database, restore backups/keshderma-$release_id.db (deploy/README.md, Rolling back)."
   fi
 fi
 exit 1

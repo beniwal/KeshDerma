@@ -1,27 +1,33 @@
-'use client'
-import { useActionState } from 'react'
-import { setPassword } from '../auth-actions'
+import type { Metadata } from 'next'
+import Link from 'next/link'
 import { AuthCard } from '@/components/admin/AuthCard'
-import { Field, FormNotice, Input } from '@/components/admin/ui'
-import { SubmitButton } from '@/components/admin/client'
-import { initialActionState } from '@/lib/admin/action-state'
+import { peekAuthLink } from '@/lib/auth/links'
+import { SetPasswordForm } from './SetPasswordForm'
 
-export default function SetPasswordPage() {
-  const [state, action] = useActionState(setPassword, initialActionState)
+export const metadata: Metadata = { title: 'Choose a password' }
+export const instant = false
+
+/** Reached from an invitation or password reset email: /admin/set-password?token=… */
+export default async function SetPasswordPage({ searchParams }: PageProps<'/admin/set-password'>) {
+  const { token } = await searchParams
+  const value = typeof token === 'string' ? token : ''
+  const link = peekAuthLink(value)
+  if (!link) {
+    return (
+      <AuthCard title="This link has expired" subtitle="Invitation links work for 72 hours and reset links for one hour, and each works once.">
+        <p className="text-sm text-muted">
+          Ask the clinic owner to send a new invitation, or{' '}
+          <Link href="/admin/forgot-password" className="font-semibold text-green-700 underline">
+            request a new reset link
+          </Link>
+          .
+        </p>
+      </AuthCard>
+    )
+  }
   return (
     <AuthCard title="Choose a password" subtitle="At least 10 characters, with a letter and a number.">
-      <form action={action} className="space-y-4">
-        <Field label="New password" name="password" error={state.fieldErrors?.password}>
-          <Input name="password" type="password" autoComplete="new-password" required minLength={10} />
-        </Field>
-        <Field label="Confirm password" name="confirm" error={state.fieldErrors?.confirm}>
-          <Input name="confirm" type="password" autoComplete="new-password" required />
-        </Field>
-        <FormNotice state={state} />
-        <SubmitButton pendingLabel="Saving…" className="h-11 w-full">
-          Save and continue
-        </SubmitButton>
-      </form>
+      <SetPasswordForm token={value} />
     </AuthCard>
   )
 }

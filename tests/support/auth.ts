@@ -1,20 +1,51 @@
 import { expect, type Page } from '@playwright/test'
-import pg from 'pg'
+import Database from 'better-sqlite3'
+import fs from 'node:fs'
+import path from 'node:path'
 import { totp } from './totp'
 
 export const STAFF_PASSWORD = 'KeshDerma!2026'
-export const DB_URL = process.env.DATABASE_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+
+/** DATA_DIR from the environment or .env.local, as the dev server sees it. */
+function dataDirSetting(): string | undefined {
+  if (process.env.DATA_DIR) return process.env.DATA_DIR
+  try {
+    return /^DATA_DIR=(.*)$/m.exec(fs.readFileSync('.env.local', 'utf8'))?.[1].trim().replace(/^"|"$/g, '') || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The dev server's data folder (database, uploads/, private/) and its database file. */
+export const DATA_DIR = path.resolve(dataDirSetting() ?? path.join(process.cwd(), 'data'))
+export const DB_FILE = path.join(DATA_DIR, 'keshderma.db')
 export const OWNER_ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 
-export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
-  const client = new pg.Client(DB_URL)
-  await client.connect()
+type Param = string | number | bigint | boolean | null | undefined | Date | Buffer
+
+/**
+ * Runs one SQL statement against the dev database (local test data only). Use `?` placeholders;
+ * expand lists with placeholders(). Statements that return rows (SELECT, RETURNING) resolve to
+ * the rows; others run and resolve to []. Raw rows hold booleans as 0/1 and JSON columns as text.
+ */
+export async function sql<T = Record<string, unknown>>(text: string, params: Param[] = []): Promise<T[]> {
+  const db = new Database(DB_FILE, { fileMustExist: true })
   try {
-    const res = await client.query(text, params)
-    return res.rows as T[]
+    db.pragma('busy_timeout = 5000')
+    db.pragma('foreign_keys = ON')
+    const values = params.map((v) => (typeof v === 'boolean' ? Number(v) : v instanceof Date ? v.toISOString() : (v ?? null)))
+    const stmt = db.prepare(text)
+    if (stmt.reader) return stmt.all(...values) as T[]
+    stmt.run(...values)
+    return []
   } finally {
-    await client.end()
+    db.close()
   }
+}
+
+/** `?, ?, ?` for an IN (...) list; pass the values in the same position of the params. */
+export function placeholders(values: readonly unknown[]): string {
+  return values.map(() => '?').join(', ')
 }
 
 /** Sign in as a non-owner staff member (no two-factor). */
@@ -27,25 +58,25 @@ export async function signIn(page: Page, email: string) {
 }
 
 /**
- * Sign in as the owner (local test database only). Reuses the verified TOTP factor when one exists,
- * reading its secret from auth.mfa_factors, so suites running in parallel don't reset each other's
- * factor. Enrols a factor only when none is verified yet.
+ * Sign in as the owner (local test database only). Reuses the confirmed TOTP secret when there is
+ * one, reading it from users.totp_secret, so suites don't reset each other's two-factor. Enrols
+ * (reading the secret shown on the setup screen) only when none is confirmed yet.
  */
 export async function signInOwner(page: Page) {
-  const [factor] = await sql<{ secret: string }>(
-    "select secret from auth.mfa_factors where user_id = $1 and factor_type = 'totp' and status = 'verified' order by created_at desc limit 1",
-    [OWNER_ID],
-  )
-  if (!factor) await sql("delete from auth.mfa_factors where user_id = $1 and status = 'unverified'", [OWNER_ID])
+  const [user] = await sql<{ totp_secret: string | null }>('select totp_secret from users where id = ?', [OWNER_ID])
+  if (!user?.totp_secret) await sql('update users set totp_pending_secret = null where id = ?', [OWNER_ID])
   await page.goto('/admin/login')
   await page.fill('input[name=email]', 'owner@keshderma.local')
   await page.fill('input[name=password]', STAFF_PASSWORD)
   await page.click('button[type=submit]')
   await page.waitForURL(/\/admin\/mfa/)
-  const secret = factor?.secret ?? (await page.locator('code').innerText()).trim()
-  // A code can be rejected if another suite used it in the same 30-second window; retry in the next one.
+  const secret = user?.totp_secret ?? (await page.locator('code').innerText()).trim()
+  // A code can't be used twice: if this 30-second step was already used (another suite signed in
+  // moments ago), send the next step's code, which the server accepts for clock drift.
   for (let attempt = 0; attempt < 2; attempt++) {
-    await page.fill('input[name=code]', totp(secret))
+    const [row] = await sql<{ totp_last_step: number | null }>('select totp_last_step from users where id = ?', [OWNER_ID])
+    const used = row?.totp_last_step ?? -1
+    await page.fill('input[name=code]', totp(secret, used >= Math.floor(Date.now() / 30_000) ? Date.now() + 30_000 : Date.now()))
     await page.click('button[type=submit]')
     const done = await page
       .waitForURL((u) => u.pathname === '/admin', { timeout: 10_000 })

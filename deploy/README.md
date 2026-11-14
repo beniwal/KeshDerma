@@ -1,10 +1,10 @@
 # Deployment
 
-The site runs at **https://keshderma.scriptertech.net** on the same Plesk server as rnch.org.
-`keshderma.scriptertech.net` is an additional domain in rnch.org's subscription
-(`rnch.scriptertech.net`), so the app runs as rnch.org's user, under the same PM2, and deploys
-with the same SSH key. It listens on port **3400** (rnch.org uses 3300). The data stays in Supabase
-cloud.
+The site runs at **https://keshderma.scriptertech.net** on the same Plesk server as rnch.org, set up
+the same way: the server builds each release, the data is one SQLite file, and PM2 runs the site
+behind Plesk's nginx. `keshderma.scriptertech.net` is an additional domain in rnch.org's subscription
+(`rnch.scriptertech.net`), so the app runs as rnch.org's user, under the same PM2, and deploys with
+the same SSH key. It listens on port **3400** (rnch.org uses 3300).
 
 The deploy folder is:
 
@@ -18,28 +18,29 @@ pick a branch and an environment.
 
 The workflow ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml)):
 
-1. Runs lint, the type check and the unit tests ([ci.yml](../.github/workflows/ci.yml)). If any
-   fail, it stops there: nothing touches the database or the server. Pull requests run the same
-   check.
-2. Applies new migrations from `supabase/migrations/` to the environment's Supabase database, if
-   `SUPABASE_DB_URL` is set (see Database migrations).
-3. Builds the app on GitHub with that environment's `.env.production`, as a standalone bundle:
-   `server.js` plus only the `node_modules` it needs.
-4. Uploads the bundle over SSH, as the subscription's own user (never root), to
+1. Runs lint, the type check, and the unit and database tests ([ci.yml](../.github/workflows/ci.yml)).
+   If any fail, it stops there and nothing reaches the server. Pull requests run the same check.
+2. Logs in to the server and checks the domain's folder exists, so a wrong key or domain fails early.
+3. Packs the commit's source with that environment's `.env.production`.
+4. Uploads it over SSH, as the subscription's own user (never root), to
    `keshdermanext/releases/<timestamp>-<commit>`.
-5. Points `current` at the new release and restarts it under PM2.
-6. Checks that the new build is answering. If it isn't within 60 seconds, the workflow switches
+5. On the server: `pnpm install`, backs up the database, then `pnpm build`, which applies migrations
+   and prerenders the public pages from the live database. The site keeps serving the previous
+   release throughout. A failed install or build is discarded, but its migrations may already have
+   run (see Rolling back).
+6. Points `current` at the new release and restarts it under PM2.
+7. Checks that the new build is answering. If it isn't within 60 seconds, the workflow switches
    back to the previous release and the run fails.
 
-**Why the build runs on GitHub, not on the server** (rnch.org builds on the server). rnch.org
-prerenders from a SQLite file that only exists on the server. KeshDerma's database is Supabase,
-which the runner can reach just as well. So the server needs no `npm install`, no build tools and
-no spare memory for `next build`, and a deploy can't slow down rnch.org.
+**Why the build runs on the server.** Public pages read SQLite through `"use cache"` and are
+prerendered during `next build`. A build on GitHub would prerender an empty database. Building on
+the server also runs migrations against the real database and compiles `better-sqlite3` for the
+server's own Node.
 
 All secrets and settings live on GitHub. The server only gets:
 
-- the built bundle, never the source repository
-- its `.env.production` file (mode 600), which `server.js` reads when it starts
+- the commit's source, never a git checkout
+- its `.env.production` file (mode 600), because the app needs those values when it builds and runs
 
 The server never holds git credentials, a GitHub token or the SSH private key.
 
@@ -47,14 +48,19 @@ The server never holds git credentials, a GitHub token or the SSH private key.
 keshdermanext/
 ├── current -> releases/20261114120000-abc1234
 ├── releases/
-│   ├── 20261114120000-abc1234/   server.js, node_modules/, .next/, public/, .env.production, REVISION
+│   ├── 20261114120000-abc1234/   source, node_modules/, .next/, .env.production, REVISION
 │   └── …                          the newest KEEP_RELEASES are kept
+├── data/                         all the site's data, shared by every release:
+│   ├── keshderma.db              the database (patients, appointments, payments, content, staff)
+│   ├── uploads/                  public images, served at /uploads/…
+│   └── private/                  consent forms, before/after originals, invoice PDFs
+├── backups/                      keshderma-<release>.db, taken before each deploy's migrations (last 10)
+├── nightly-backups/              keshderma-<date>.tar.gz: database + files, nightly (last 14)
 ├── ecosystem.config.js           rewritten by every deploy
 └── .environment                  which environment owns this folder
 ```
 
-Nothing on the server needs backing up: every release can be rebuilt from git, and all data is in
-Supabase.
+`data/` holds patient records. Keep it out of anything shared, and set up the nightly backup below.
 
 ## Server setup
 
@@ -64,7 +70,12 @@ These come from rnch.org's server setup (its `deploy/README.md`, steps 1–4) an
 SSH access with `/bin/bash`, PM2 installed in `~/.npm-global` with Plesk's Node.js 22,
 `pm2 startup`, and the deploy key in `~/.ssh/authorized_keys`. Both apps run under that user's PM2,
 so `pm2 ls` lists `rnchnext` and `keshdermanext`. Each deploy restarts only its own app, and
-`pm2-logrotate`, if rnch.org's setup installed it, covers both.
+`pm2-logrotate`, if rnch.org's setup installed it, covers both. pnpm comes from Node's built-in
+corepack, so nothing else needs installing.
+
+The server builds the app, so it needs about 2 GB of free memory during a deploy and access to the
+npm registry. `better-sqlite3` downloads a prebuilt binary for Linux x64; if it can't, it compiles
+one, which needs `python3`, `make` and `g++`.
 
 If KeshDerma moves to its own subscription later, do the same for that subscription's user and
 unset `SUBSCRIPTION_DOMAIN`:
@@ -87,9 +98,9 @@ unset `SUBSCRIPTION_DOMAIN`:
 In Plesk, under **Websites & Domains → keshderma.scriptertech.net**:
 
 1. **Document root** (Hosting Settings). Plesk's default for an additional domain is the domain's
-   folder itself, which would put `keshdermanext` inside the web root. Set it to
-   `keshderma.scriptertech.net/httpdocs` so the app folder sits next to the web root, the way
-   rnch.org's `rnchnext` does.
+   folder itself, which would put `keshdermanext`, and with it the database, inside the web root.
+   Set it to `keshderma.scriptertech.net/httpdocs` so the app folder sits next to the web root, the
+   way rnch.org's `rnchnext` does.
 2. **nginx** (Hosting & DNS → Apache & nginx Settings): untick **Proxy mode** and add this under
    **Additional nginx directives**:
    ```nginx
@@ -111,10 +122,8 @@ In Plesk, under **Websites & Domains → keshderma.scriptertech.net**:
    ```
    Until the first deploy, this shows `502 Bad Gateway`: nothing listens on 3400 yet.
 3. **HTTPS:** a Let's Encrypt certificate under **SSL/TLS Certificates** and the permanent 301
-   redirect from HTTP in **Hosting Settings**. The site sends HSTS, so it must stay on HTTPS.
-
-The bundle is built on Linux x64 with Node 22, the same as Plesk's Node.js 22 on this server.
-`sharp`, which resizes uploaded images, ships as a prebuilt binary for that platform.
+   redirect from HTTP in **Hosting Settings**. The sign-in cookie is HTTPS-only in production and the
+   site sends HSTS, so it must stay on HTTPS.
 
 ## GitHub setup
 
@@ -127,10 +136,9 @@ live, add **Required reviewers** too if you want a manual approval before each d
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `APP_ENV_FILE` | secret | The whole runtime `.env`, in the format of `.env.example`, with this environment's real URLs and keys. The deploy checks that it sets the Supabase URL and keys, `NEXT_PUBLIC_SITE_URL`, and an `APP_TOKEN_SECRET` and `CRON_SECRET` of at least 32 characters each. |
-| `SSH_PRIVATE_KEY` | secret | The private deploy key: the same one as rnch.org's `SSH_PRIVATE_KEY`. GitHub can't copy secrets between repositories, so paste it again. rnch.org's `setup-deploy-key.sh` keeps it on the server in `~/.ssh/github_actions_deploy`. |
+| `APP_ENV_FILE` | secret | The whole runtime `.env`, in the format of `.env.example`, with this environment's real URL and keys. It must set `NEXT_PUBLIC_SITE_URL` and a `SESSION_SECRET`, `APP_TOKEN_SECRET` and `CRON_SECRET` of at least 32 characters each, and must not set `DATA_DIR`. |
+| `SSH_PRIVATE_KEY` | secret | The private deploy key: the same one as rnch.org's `SSH_PRIVATE_KEY` |
 | `SSH_KNOWN_HOSTS` | secret | The server's host key lines, so the runner can verify the server |
-| `SUPABASE_DB_URL` | secret | Optional. The Supabase **session pooler** connection string. When set, each deploy applies new migrations first (see Database migrations). |
 | `PROJECT_NAME` | repository variable | `keshderma`. Set it once on the repo, not per environment. |
 | `DOMAIN` | variable | The site's domain: `keshderma.scriptertech.net` |
 | `SUBSCRIPTION_DOMAIN` | variable | The Plesk subscription the domain belongs to: `rnch.scriptertech.net`. The app then goes in `/var/www/vhosts/<SUBSCRIPTION_DOMAIN>/<DOMAIN>/<PROJECT_NAME>next`. Leave it unset for a domain with its own subscription, which uses `/var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next`. |
@@ -139,7 +147,11 @@ live, add **Required reviewers** too if you want a manual approval before each d
 | `APP_PORT` | variable | `3400`, the port PM2's process listens on and nginx proxies to. Every Node app on the server needs its own: rnch.org uses 3300, so give staging another one too. |
 | `PM2_APP_NAME` | variable | `keshdermanext`. Defaults to `<PROJECT_NAME>next-<environment>`. |
 | `SSH_PORT` | variable | Optional, defaults to `22` |
-| `KEEP_RELEASES` | variable | Optional, defaults to `5` |
+| `KEEP_RELEASES` | variable | Optional, defaults to `3`. Each release holds its own `node_modules`. |
+
+`SESSION_SECRET` signs staff sessions, so changing it signs everyone out. `APP_TOKEN_SECRET` signs
+invoice download links sent to patients, so changing it breaks links already sent. Set both once
+and keep them.
 
 The same setup from a terminal with the GitHub CLI:
 
@@ -155,66 +167,139 @@ gh variable set DOMAIN              -R $R --env $ENV --body keshderma.scripterte
 gh variable set SUBSCRIPTION_DOMAIN -R $R --env $ENV --body rnch.scriptertech.net
 gh variable set APP_PORT            -R $R --env $ENV --body 3400
 gh variable set PM2_APP_NAME        -R $R --env $ENV --body keshdermanext
+gh variable set SSH_HOST            -R $R --env $ENV --body <server>
+gh variable set SSH_USER            -R $R --env $ENV --body <rnch.org's subscription user>
 
 # Check the fingerprints against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 ssh-keyscan <server> | gh secret set SSH_KNOWN_HOSTS -R $R --env $ENV
-gh variable set SSH_HOST -R $R --env $ENV --body <server>
-gh variable set SSH_USER -R $R --env $ENV --body <rnch.org's subscription user>
 gh secret set SSH_PRIVATE_KEY -R $R --env $ENV < <rnch.org's deploy key file>
 
 # Keep this file outside the repo: `next build` would also read a .env.production.local in the project.
-gh secret set APP_ENV_FILE    -R $R --env $ENV < ~/env-files/keshderma-$ENV.env
-gh secret set SUPABASE_DB_URL -R $R --env $ENV --body 'postgresql://postgres.<ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
+gh secret set APP_ENV_FILE -R $R --env $ENV < ~/env-files/keshderma-live.env
 ```
 
 Before anything else, the deploy logs in to the server with these settings and checks that the
-domain's folder exists. A wrong key, user or domain fails there, before migrations run.
-
-Each folder records which environment owns it. A deploy into a folder another environment owns
-is refused, so a wrong `DOMAIN` can't send `dev` code to live.
+domain's folder exists. Each folder records which environment owns it; a deploy into a folder another
+environment owns is refused, so a wrong `DOMAIN` can't send `dev` code to live.
 
 A changed setting takes effect on the next deploy. Values starting with `NEXT_PUBLIC_` are compiled
 into the build, and the rest are read when the server starts. To apply a change without new code,
 run the workflow by hand.
 
-## Database migrations
-
-With `SUPABASE_DB_URL` set, each deploy runs `supabase db push` against that database before the
-build. It applies the migrations in `supabase/migrations/` that the database hasn't had yet, and
-never loads the seed files.
-
-- **Use the session pooler string.** In Supabase, open **Connect → Session pooler** and copy the
-  URI. Supabase's direct connection (`db.<ref>.supabase.co`) is IPv6-only, and GitHub's runners
-  have no IPv6.
-- **Migrations run before the build**, because the build prerenders public pages from the live
-  database and new code may read new columns. A build that fails afterwards leaves the migrations
-  applied while the old release keeps serving. Write migrations the old code can live with:
-  add columns and tables first, and drop old ones in a later deploy.
-- **They only move forward.** To undo one, write a new migration. For a bad data change, restore
-  from Supabase's backups (**Database → Backups**). Point-in-time recovery needs the Pro plan and
-  its add-on.
-
-Without `SUPABASE_DB_URL`, the deploy prints a notice and skips this step. Then push migrations
-yourself before merging code that needs them:
-
-```bash
-pnpm exec supabase db push --remote='<session pooler URI>' --dry-run   # list what would run
-pnpm exec supabase db push --remote='<session pooler URI>'
-```
-
 ## First deploy
 
-Set up Supabase first, as described in the main README under "Going live": create the project,
-apply the migrations (the first deploy does it if `SUPABASE_DB_URL` is set), configure the scheduled
-jobs and create the first owner account. Then:
+The first deploy creates `data/keshderma.db` with the starter content from
+`src/lib/db/seed/starter.json`: placeholder clinic facts, the doctor, services and hours, condition
+and treatment pages, blog articles and **sample** testimonials (marked "Sample content"). The admin
+dashboard lists everything placeholder under "Needs attention".
 
-1. Run the Deploy workflow, or push to `main`.
-2. Point the Razorpay and WhatsApp webhooks at `https://<DOMAIN>/api/razorpay/webhook` and
+It has **no staff login**. Create the owner in either of two ways.
+
+**Through the deploy (no SSH needed).** Add these lines to the environment's `APP_ENV_FILE` secret,
+then run the Deploy workflow:
+
+```bash
+ADMIN_EMAIL=owner@clinic.in
+ADMIN_PASSWORD='a-strong-password'
+ADMIN_NAME="Owner's name"
+```
+
+The build creates that owner only while there is no owner at all, so it can't overwrite anyone
+later. Remove the lines from the secret once you can sign in. Leave out `ADMIN_PASSWORD` and the
+account gets a random password: then use **Forgot password** on `/admin/login`, which needs email
+(below).
+
+**Over SSH**, as the subscription user (Plesk also has an **SSH Terminal** under the domain):
+
+```bash
+APP=/var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
+export PATH=/opt/plesk/node/22/bin:$PATH
+cd $APP/current && DATA_DIR=$APP/data node_modules/.bin/tsx scripts/create-admin.ts owner@clinic.in 'a-strong-password' "Owner's name"
+```
+
+At the first sign-in the owner sets up two-factor with an authenticator app, then invites the rest of
+the staff from **Admin → Settings → Staff**. Each invitation is emailed, and the owner also sees the
+link to share another way. It works for 72 hours.
+
+Then:
+
+1. Point the Razorpay and WhatsApp webhooks at `https://<DOMAIN>/api/razorpay/webhook` and
    `https://<DOMAIN>/api/whatsapp/webhook`.
-3. Check that `app_base_url` in `app_private.config` is `https://<DOMAIN>`, so the scheduled jobs
-   call the live site.
-4. Create a free [UptimeRobot](https://uptimerobot.com) monitor for `https://<DOMAIN>/en` that
+2. Create a free [UptimeRobot](https://uptimerobot.com) monitor for `https://<DOMAIN>/en` that
    alerts your email or WhatsApp.
+
+## Scheduled jobs
+
+The app runs its own jobs while it is up ([src/lib/scheduler.ts](../src/lib/scheduler.ts)): releasing
+unpaid booking holds every minute, appointment reminders every 10 minutes, scheduled blog posts every
+15 minutes and Google reviews every 6 hours. They need `CRON_SECRET`; nothing needs setting up in
+Plesk.
+
+## Email (SMTP)
+
+With SMTP set up, the site sends booking confirmations, receipts and invoices, reminders, staff
+invitations and password resets. Without it, emails are logged as "skipped" in **Admin → Messages
+log**, and invitation links still show to the owner. The settings go in `APP_ENV_FILE`:
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587               # 587 = STARTTLS, 465 = TLS
+SMTP_USER=clinic@gmail.com
+SMTP_PASSWORD='app-password'
+MAIL_FROM=clinic@gmail.com  # a bare address is sent as "KeshDerma Clinic <address>"
+```
+
+- **Gmail / Google Workspace:** `smtp.gmail.com`, your address as `SMTP_USER`, and an app password
+  (Google Account → Security → App passwords) as `SMTP_PASSWORD`.
+- **Plesk mailbox:** create e.g. `no-reply@<DOMAIN>` under **Mail**, use the server's mail hostname as
+  `SMTP_HOST`, and turn on DKIM and check SPF, otherwise mail may land in spam.
+
+## Data and backups
+
+Everything the site stores is in `data/`. Deploys never touch it except to apply migrations.
+
+- **Before every deploy** the database is copied to `backups/keshderma-<release>.db` using SQLite's
+  backup API, which is safe while the site is writing. The last 10 copies are kept. Files are not
+  copied.
+- **Every night** (once set up below) the database, `uploads/` and `private/` go into one archive in
+  `nightly-backups/`, and Plesk's Backup Manager copies that folder off the server.
+
+SQLite allows one writer at a time, which is plenty for one clinic. Keep it to the single PM2 process
+the deploy starts: don't scale it to cluster mode (the scheduled jobs also rely on one process).
+
+### Nightly backups (set up once)
+
+[deploy/nightly-backup.sh](nightly-backup.sh) writes `nightly-backups/keshderma-YYYYMMDD-HHMM.tar.gz`
+(UTC time) with a consistent copy of the database and both file folders, keeps the newest 14, and
+exits with an error if anything fails.
+
+1. **Schedule it.** In Plesk: **Websites & Domains → rnch.scriptertech.net → Scheduled Tasks → Add
+   Task** (the subscription's tasks run as its user).
+   - Task type: **Run a command**
+   - Command:
+     ```
+     bash /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext/current/deploy/nightly-backup.sh /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
+     ```
+   - Run: **Daily** at 02:45
+   - Notify: **Errors only**, to your email
+
+   Click **Run Now** once to check it. It should print `✓ …/nightly-backups/keshderma-….tar.gz`.
+2. **Copy it off the server.** rnch.org's Backup Manager schedule backs up the subscription's files,
+   which include this folder. Add these to its **Exclude files**:
+   `keshderma.scriptertech.net/keshdermanext/releases/*/node_modules` and
+   `keshderma.scriptertech.net/keshdermanext/releases/*/.next`.
+
+**Restoring from an archive:**
+
+```bash
+cd /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
+pm2 stop keshdermanext
+mkdir restore && tar -xzf nightly-backups/keshderma-<stamp>.tar.gz -C restore
+cp restore/keshderma.db data/keshderma.db && rm -f data/keshderma.db-wal data/keshderma.db-shm
+rsync -a restore/uploads/ data/uploads/ && rsync -a restore/private/ data/private/   # only if files are missing
+rm -rf restore
+pm2 start keshdermanext
+```
 
 ## Rolling back
 
@@ -228,23 +313,38 @@ jobs and create the first owner account. Then:
   ln -sfn releases/<id> current && pm2 restart keshdermanext
   ```
 
-Rolling back code doesn't roll back migrations (see Database migrations). The site is down for a
-second or two during each restart.
+Migrations only move forward, and they run before the build, so even a deploy that failed may have
+applied them. If the live release can't read the migrated database, restore the copy taken just
+before the bad release, the backup named after it (the run's warning names it). Anything written
+since then is lost.
+
+```bash
+cd /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
+pm2 stop keshdermanext
+cp backups/keshderma-<bad-release>.db data/keshderma.db && rm -f data/keshderma.db-wal data/keshderma.db-shm
+pm2 start keshdermanext
+```
+
+The site is down for a second or two during each restart.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| The Check job fails | Lint, type or unit test errors. Its log shows them, and nothing was deployed. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` locally. |
+| The Check job fails | Lint, type or test errors. Its log shows them, and nothing was sent to the server. Run `pnpm lint`, `pnpm typecheck` and `pnpm test` locally. |
 | `… is not set for live` | A secret or variable from GitHub setup is missing on that environment |
-| `… does not exist on the server` | `DOMAIN` or `SUBSCRIPTION_DOMAIN` doesn't match the folders under `/var/www/vhosts` |
-| Migrations fail with a network error | `SUPABASE_DB_URL` is the direct connection. Use the session pooler string. |
-| Build fails reading data | The build prerenders from Supabase: check the Supabase URL and keys in `APP_ENV_FILE`, and that migrations have been applied |
-| `The server's host key doesn't match SSH_KNOWN_HOSTS` | Redo `SSH_KNOWN_HOSTS` |
 | `The server refused SSH_PRIVATE_KEY` | `SSH_PRIVATE_KEY` or `SSH_USER` isn't the pair rnch.org deploys with |
+| `The server's host key doesn't match SSH_KNOWN_HOSTS` | Redo `SSH_KNOWN_HOSTS` |
+| `… does not exist on the server` | `DOMAIN` or `SUBSCRIPTION_DOMAIN` doesn't match the folders under `/var/www/vhosts` |
+| `node is not installed on the server` / `pm2 is not installed` | rnch.org's server setup, or the subscription's shell is chrooted |
+| Build `Killed` or exit code 137 | The server ran out of memory during `next build`. Add swap or RAM. |
+| `better-sqlite3` fails to install | No prebuilt binary could be downloaded. Install `python3`, `make` and `g++`, or check the server can reach github.com. |
 | `did not start serving` | It was rolled back automatically. The PM2 log is in the run. A port another app already uses (rnch.org: 3300) is a common cause. |
 | `502 Bad Gateway` | PM2 isn't running the app, or nginx proxies to a different port than `APP_PORT`. Check `pm2 ls` as the subscription user. |
 | Plesk's "Domain Default page" | The nginx directives aren't saved for the domain, or **Proxy mode** is still on |
 | `413 Request Entity Too Large` on upload | `client_max_body_size` is missing (The domain, step 2) |
 | `Invalid Server Actions request` | nginx isn't forwarding `Host` (The domain, step 2) |
+| Sign-in doesn't stick | The site is being served over HTTP. Turn on HTTPS and the redirect (The domain, step 3). |
+| Owner sign-in says the email and password don't match | The live database has no owner yet, or a different one. See First deploy. |
+| Emails show as "skipped" or "failed" in Admin → Messages log | SMTP isn't set, or its password is wrong. With Gmail, use an app password. |
 | Logs | `pm2 logs keshdermanext --lines 100`, as the subscription user |

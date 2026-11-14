@@ -15,15 +15,15 @@ Conventions and architecture are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Layer | Choice |
 |---|---|
 | App | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4 |
-| Data | Supabase: Postgres with row-level security, Storage, Auth with two-factor, pg_cron |
+| Data | SQLite (better-sqlite3 + Drizzle ORM), files on disk, staff sign-in with two-factor, scheduled jobs in the app: the same stack as rnch.org |
 | Payments | Razorpay: Checkout with UPI intent, hosted fallback, Payment Links, refunds |
-| Messages | WhatsApp Cloud API (Meta) and Resend email |
+| Messages | WhatsApp Cloud API (Meta) and email over SMTP |
 | Other | Google Calendar sync, Google reviews via Places API (New), Cloudflare Turnstile |
-| Hosting | The app on the Plesk server shared with rnch.org (PM2 behind nginx, deployed by GitHub Actions); data in Supabase cloud |
+| Hosting | The Plesk server shared with rnch.org: PM2 behind nginx, built and deployed by GitHub Actions |
 
 ## Run it locally
 
-You need Node 22+, pnpm 10 and Docker.
+You need Node 22+ and pnpm 10.
 
 1. Install dependencies.
 
@@ -31,31 +31,19 @@ You need Node 22+, pnpm 10 and Docker.
    pnpm install
    ```
 
-2. Start local Supabase (Postgres, Auth, Storage, Mailpit).
-
-   ```bash
-   pnpm db:start
-   ```
-
-3. Create the local env file, then paste the anon and service-role keys that `pnpm exec supabase status` prints.
+2. Create the local env file. Every value is optional in development.
 
    ```bash
    cp .env.example .env.local
    ```
 
-4. Create the schema and load the seed data.
-
-   ```bash
-   pnpm db:reset
-   ```
-
-5. Start the dev server. It runs at http://localhost:3100.
+3. Start the dev server. It runs at http://localhost:3100. The first run creates `data/keshderma.db` with the starter content and the local staff logins.
 
    ```bash
    pnpm dev
    ```
 
-Local staff logins are created by the seed. They are for development only.
+`pnpm dev` applies new migrations each time it starts. The local staff logins are for development only.
 
 | Email | Role | Password |
 |---|---|---|
@@ -64,11 +52,11 @@ Local staff logins are created by the seed. They are for development only.
 | reception@keshderma.local | Reception | KeshDerma!2026 |
 | editor@keshderma.local | Content editor | KeshDerma!2026 |
 
-The admin panel is at http://localhost:3100/admin. Emails sent by Supabase Auth, such as invites and password resets, appear in Mailpit at http://127.0.0.1:54324.
+The admin panel is at http://localhost:3100/admin. Staff invitation and password reset links are printed in the dev server's terminal, and an invitation link also shows to the owner who sent it.
 
 Without API keys, WhatsApp, email, Razorpay, Google and Turnstile run in development mode:
 
-- **Messages:** they are logged and recorded as "skipped" in Admin → Messages log.
+- **Messages:** they are logged and recorded as "skipped" in Admin → Messages log. With `SMTP_*` set, emails really go out.
 - **Payments:** a clearly labelled payment simulator replaces Razorpay Checkout.
 
 ## Scripts
@@ -76,19 +64,22 @@ Without API keys, WhatsApp, email, Razorpay, Google and Turnstile run in develop
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Dev server on port 3100 |
-| `pnpm build` / `pnpm start` | Production build and server. The build is standalone, so `start` prints a warning; it still works. |
+| `pnpm build` / `pnpm start` | Production build (applies migrations first) and server |
 | `pnpm typecheck` | Generate route types and run TypeScript |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Unit tests and database tests (Vitest; the database tests need local Supabase) |
+| `pnpm test` | Unit tests and database tests (Vitest; the database tests use a throwaway SQLite file) |
 | `pnpm test:e2e` | Playwright end-to-end tests on phone and desktop viewports |
-| `pnpm db:reset` | Recreate the local database from migrations and seeds |
-| `pnpm db:types` | Regenerate `src/lib/supabase/database.types.ts` |
+| `pnpm db:reset` | Delete the local database and recreate it with the starter content and staff logins |
+| `pnpm db:generate` | Write a migration in `drizzle/` after changing `src/lib/db/schema.ts` |
+| `pnpm create-admin <email> <password>` | Create an owner account, or reset an account's password and make it an owner |
+| `pnpm backup` | Archive the database and files into `nightly-backups/` |
 | `pnpm brand` | Regenerate logo, emblem and icons from `assets/brand/keshderma-logo-source.png` |
 
 ## Testing notes
 
 - The end-to-end tests run against the dev server on port 3100. They reuse it if it is already running.
-- Run one Playwright process at a time. All specs share one local database, the owner's two-factor factor and the per-IP rate limits on sign-in and public forms.
+- Run one Playwright process at a time. All specs share one local database, the owner's two-factor secret and the per-IP rate limits on sign-in and public forms.
+- The test server starts with email turned off (`SMTP_HOST` empty), so tests never send real email.
 - Playwright writes its output to `.tmp/test-results`.
 - Tailwind scans `src/` only (`@import "tailwindcss" source("../")` in `globals.css`). Text in docs or test output that looks like a class name can't break the CSS build.
 - Run `pnpm db:reset` before a full run if earlier runs left data behind.
@@ -102,8 +93,10 @@ src/app/api/             Razorpay and WhatsApp webhooks, cron jobs, invoice down
 src/components/          ui (design system), site chrome, feature components
 src/lib/                 data access, booking engine, payments, invoices, notifications, SEO
 src/messages/{en,hi}/    interface text per area
-supabase/migrations/     schema, row-level security, storage, scheduled jobs
-supabase/seeds/          placeholder clinic data, sample content (clearly marked)
+src/lib/db/              schema, atomic operations (booking, refunds, invoice numbers), starter content
+drizzle/                 database migrations
+scripts/                 database setup, create-admin, backup
+data/                    the local database and uploaded files (not committed)
 tests/                   unit, database and end-to-end tests
 deploy/                  server deploy script and the deployment guide
 .github/workflows/       checks on pull requests, deploys on push to main
@@ -113,41 +106,26 @@ deploy/                  server deploy script and the deployment guide
 
 ### 1. Accounts the clinic needs
 
-1. **Supabase.** Create a project in the Mumbai region (ap-south-1). Set `SUPABASE_DB_URL` and the deploy applies the migrations, or push them yourself (see [deploy/README.md](deploy/README.md#database-migrations)). Do **not** load `supabase/seeds/00_core.sql` staff logins in production: create the owner with the invite flow below.
-2. **Razorpay.** Start with test keys, then complete KYC for live keys.
+1. **Razorpay.** Start with test keys, then complete KYC for live keys.
    - Add a webhook to `https://<domain>/api/razorpay/webhook` with these events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`, `payment_link.paid`.
-3. **WhatsApp Business (Meta).**
+2. **WhatsApp Business (Meta).**
    - Verify the business and add the clinic number to the WhatsApp Cloud API.
    - Submit every template in `docs/whatsapp-templates.md`. Approval can take a few days, so do this early.
    - Set the webhook to `https://<domain>/api/whatsapp/webhook`, using the same verify token as `WHATSAPP_VERIFY_TOKEN`.
-4. **Resend.** Verify the sending domain (SPF and DKIM).
-5. **Google Cloud.**
+3. **Email.** An SMTP mailbox: Gmail with an app password, a Plesk mailbox with DKIM and SPF, or a transactional email service.
+4. **Google Cloud.**
    - Enable Places API (New) and create an API key restricted to it.
    - Create a service account for Calendar and share the doctor's calendar with it ("Make changes to events").
-6. **Cloudflare Turnstile.** Create a site key for the domain.
-7. **Server and deploys.** The app runs at keshderma.scriptertech.net, inside rnch.org's Plesk subscription on the same server. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the domain's nginx and the GitHub secrets, including every variable from `.env.example`.
+5. **Cloudflare Turnstile.** Create a site key for the domain.
+6. **Server and deploys.** The app runs at keshderma.scriptertech.net, inside rnch.org's Plesk subscription on the same server. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the domain's nginx and the GitHub secrets, including every variable from `.env.example`.
 
 ### 2. Scheduled jobs
 
-Supabase pg_cron runs the jobs: releasing unpaid holds, reminders, scheduled posts and Google review refreshes. Point the jobs at the live site once, in the Supabase SQL editor:
-
-```sql
-insert into app_private.config (key, value) values
-  ('app_base_url', 'https://<domain>'),
-  ('cron_secret', '<same value as CRON_SECRET>')
-on conflict (key) do update set value = excluded.value;
-```
+The app runs them itself while it is up: releasing unpaid holds, reminders, scheduled posts and Google review refreshes ([src/lib/scheduler.ts](src/lib/scheduler.ts)). They only need `CRON_SECRET`.
 
 ### 3. First owner account
 
-In Supabase Auth, invite the owner's email. Then insert their staff row in the SQL editor:
-
-```sql
-insert into public.staff (user_id, full_name, email, role)
-select id, 'Owner name', email, 'owner' from auth.users where email = 'owner@clinic.in';
-```
-
-The owner signs in, sets up two-factor, and invites everyone else from Admin → Settings → Staff.
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the environment's settings for one deploy, or run `pnpm create-admin` on the server (see [deploy/README.md](deploy/README.md#first-deploy)). The owner signs in, sets up two-factor, and invites everyone else from Admin → Settings → Staff.
 
 ### 4. Content and facts to replace
 
@@ -170,5 +148,6 @@ These are not legal advice. Have the clinic's advisers confirm them.
 - **Personal data:** patient data falls under India's Digital Personal Data Protection Act 2023.
   - Forms ask for consent.
   - The privacy policy lists the data processors.
+  - Patient data is stored on the clinic's web server (in the UK), in `data/` next to the site. Back it up nightly (see [deploy/README.md](deploy/README.md#data-and-backups)).
   - The admin panel stores only what the front desk needs. It holds no clinical notes or prescriptions.
 - **GST:** invoices support CGST, SGST and IGST. Consultation services default to 0% as exempt healthcare. Confirm the treatment of each service with the clinic's accountant.

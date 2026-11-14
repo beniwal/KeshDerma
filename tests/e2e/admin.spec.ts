@@ -47,7 +47,8 @@ test.describe('admin access control', () => {
 test.describe('owner settings', () => {
   test('changing the WhatsApp message updates the public site and is audited', async ({ page }) => {
     const marker = `E2E check ${Date.now()}`
-    const [before] = await sql<{ value: unknown }>("select value from settings where key = 'site'")
+    // Raw SQL returns JSON columns as text.
+    const [before] = await sql<{ value: string }>("select value from settings where key = 'site'")
     try {
       await signInOwner(page)
       await page.goto('/admin/settings/site')
@@ -63,7 +64,7 @@ test.describe('owner settings', () => {
       expect(audit[0]?.action).toBe('settings.update')
     } finally {
       // Restore through the admin form so the public cache is refreshed too.
-      const original = (before.value as { whatsappMessage: { en: string } }).whatsappMessage.en
+      const original = (JSON.parse(before.value) as { whatsappMessage: { en: string } }).whatsappMessage.en
       await page.goto('/admin/settings/site')
       await page.fill('textarea[name=wa_en]', original)
       await page.getByRole('button', { name: 'Save website settings' }).click()

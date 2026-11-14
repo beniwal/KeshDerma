@@ -1,16 +1,18 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { publicDb } from '@/lib/supabase/clients'
+import { and, asc, desc, eq, inArray, or } from 'drizzle-orm'
+import { db, blog_categories, blog_posts } from '@/lib/db'
+import { contains } from '@/lib/db/sql'
 import { TAGS } from '@/lib/cache-tags'
 import type { Locale } from '@/i18n/config'
-import type { Database } from '@/lib/supabase/database.types'
+import type { Row } from '@/lib/db/types'
 import type { I18nText } from '@/lib/i18n-text'
 import { cleanFaqs, parseToc, type Faq, type TocItem } from '@/lib/blog/content'
 import { paginate, postBrand, type BlogBrand } from '@/lib/blog/listing'
 
 export type { BlogBrand } from '@/lib/blog/listing'
 
-type PostRow = Database['public']['Tables']['blog_posts']['Row']
+type PostRow = Row<'blog_posts'>
 
 export type BlogCategory = {
   id: string
@@ -53,8 +55,27 @@ export type BlogPost = PostCard & {
   seoDescription: string | null
 }
 
-const CARD_COLUMNS =
-  'id, slug, locale, translation_group, title, excerpt, cover_image, cover_alt, published_at, updated_at, reading_minutes, tags, blog_post_categories(blog_categories(id, slug, name, brand, sort))'
+const CARD_COLUMNS = {
+  id: true,
+  slug: true,
+  locale: true,
+  translation_group: true,
+  title: true,
+  excerpt: true,
+  cover_image: true,
+  cover_alt: true,
+  published_at: true,
+  updated_at: true,
+  reading_minutes: true,
+  tags: true,
+} as const
+
+const CARD_WITH = {
+  blog_post_categories: { columns: {}, with: { category: { columns: { id: true, slug: true, name: true, brand: true, sort: true } } } },
+} as const
+
+// The public site only ever reads published posts (and, through them, their category links).
+const published = eq(blog_posts.status, 'published')
 
 type CardRow = Pick<
   PostRow,
@@ -70,11 +91,11 @@ type CardRow = Pick<
   | 'updated_at'
   | 'reading_minutes'
   | 'tags'
-> & { blog_post_categories: { blog_categories: CategoryRef | null }[] | null }
+> & { blog_post_categories: { category: CategoryRef | null }[] | null }
 
 function toCard(row: CardRow): PostCard {
   const categories = (row.blog_post_categories ?? [])
-    .map((pc) => pc.blog_categories)
+    .map((pc) => pc.category)
     .filter((c): c is CategoryRef => Boolean(c))
     .sort((a, b) => a.sort - b.sort || a.slug.localeCompare(b.slug))
   return {
@@ -102,9 +123,18 @@ export async function getBlogCategories(): Promise<BlogCategory[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.blogCategories)
-  const { data, error } = await publicDb().from('blog_categories').select('id, slug, name, description, brand, sort').order('sort').order('slug')
-  if (error) throw new Error(`blog_categories: ${error.message}`)
-  return data as unknown as BlogCategory[]
+  return db
+    .select({
+      id: blog_categories.id,
+      slug: blog_categories.slug,
+      name: blog_categories.name,
+      description: blog_categories.description,
+      brand: blog_categories.brand,
+      sort: blog_categories.sort,
+    })
+    .from(blog_categories)
+    .orderBy(asc(blog_categories.sort), asc(blog_categories.slug))
+    .all()
 }
 
 export async function getBlogCategory(slug: string): Promise<BlogCategory | null> {
@@ -119,14 +149,13 @@ async function getAllPublishedCards(): Promise<PostCard[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.blog, TAGS.blogCategories)
-  const { data, error } = await publicDb()
-    .from('blog_posts')
-    .select(CARD_COLUMNS)
-    .eq('status', 'published')
-    .order('published_at', { ascending: false })
-    .order('id')
-  if (error) throw new Error(`blog_posts: ${error.message}`)
-  return (data as unknown as CardRow[]).map(toCard)
+  const rows = await db.query.blog_posts.findMany({
+    columns: CARD_COLUMNS,
+    with: CARD_WITH,
+    where: published,
+    orderBy: [desc(blog_posts.published_at), asc(blog_posts.id)],
+  })
+  return rows.map(toCard)
 }
 
 /**
@@ -228,18 +257,22 @@ export async function getPost(slug: string, locale: Locale): Promise<PostResult 
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.blog, TAGS.blogPost(slug), TAGS.blogCategories)
-  const { data, error } = await publicDb()
-    .from('blog_posts')
-    .select(
-      `${CARD_COLUMNS}, content_html, toc, faqs, author_id, reviewed_by, reviewed_at, seo_title, seo_description`,
-    )
-    .eq('slug', slug)
-    .eq('status', 'published')
-  if (error) throw new Error(`blog_posts: ${error.message}`)
-  if (!data?.length) return null
-  type FullRow = CardRow &
-    Pick<PostRow, 'content_html' | 'toc' | 'faqs' | 'author_id' | 'reviewed_by' | 'reviewed_at' | 'seo_title' | 'seo_description'>
-  const rows = data as unknown as FullRow[]
+  const rows = await db.query.blog_posts.findMany({
+    columns: {
+      ...CARD_COLUMNS,
+      content_html: true,
+      toc: true,
+      faqs: true,
+      author_id: true,
+      reviewed_by: true,
+      reviewed_at: true,
+      seo_title: true,
+      seo_description: true,
+    },
+    with: CARD_WITH,
+    where: and(eq(blog_posts.slug, slug), published),
+  })
+  if (!rows.length) return null
   const exact = rows.find((r) => r.locale === locale)
   const en = rows.find((r) => r.locale === 'en')
   const row = exact ?? en
@@ -273,37 +306,26 @@ export async function listPostSlugs(): Promise<string[]> {
 
 export type SearchResult = { posts: PostCard[]; query: string }
 
-/** Escape characters that have meaning in PostgREST filters and LIKE patterns. */
-function likeSafe(q: string): string {
-  return q.replace(/[%_,()\\*:."']/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
 /**
- * Full-text search over title, excerpt and body (`search` tsvector column, "simple" config).
- * Request-time: call from a component inside <Suspense>. Falls back to a title/excerpt match
- * so partial words still find something.
+ * Search over title, excerpt and body text: every word of the query must appear in one of them
+ * (case-insensitive, partial words match). Request-time: call from a component inside <Suspense>.
  */
 export async function searchPosts(rawQuery: string, locale: Locale, limit = 24): Promise<SearchResult> {
   const query = rawQuery.replace(/\s+/g, ' ').trim().slice(0, 80)
   if (query.length < 2) return { posts: [], query }
-  const locales = locale === 'en' ? ['en'] : ['hi', 'en']
-  const db = publicDb()
-  const base = () => db.from('blog_posts').select(CARD_COLUMNS).eq('status', 'published').in('locale', locales)
-
-  const { data: fts } = await base()
-    .textSearch('search', query, { config: 'simple', type: 'websearch' })
-    .order('published_at', { ascending: false })
-    .limit(limit)
-  let rows = (fts ?? []) as unknown as CardRow[]
-
-  const safe = likeSafe(query)
-  if (rows.length === 0 && safe.length >= 2) {
-    const { data: like } = await base()
-      .or(`title.ilike.*${safe}*,excerpt.ilike.*${safe}*,content_text.ilike.*${safe}*`)
-      .order('published_at', { ascending: false })
-      .limit(limit)
-    rows = (like ?? []) as unknown as CardRow[]
-  }
+  const locales: Locale[] = locale === 'en' ? ['en'] : ['hi', 'en']
+  const words = query.split(' ')
+  const rows = await db.query.blog_posts.findMany({
+    columns: CARD_COLUMNS,
+    with: CARD_WITH,
+    where: and(
+      published,
+      inArray(blog_posts.locale, locales),
+      ...words.map((w) => or(contains(blog_posts.title, w), contains(blog_posts.excerpt, w), contains(blog_posts.content_text, w))),
+    ),
+    orderBy: [desc(blog_posts.published_at)],
+    limit,
+  })
 
   const cards = rows.map(toCard)
   // Hindi readers: drop English rows whose Hindi translation is also in the results.

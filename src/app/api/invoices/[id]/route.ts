@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, invoices } from '@/lib/db'
 import { verifySignedValue } from '@/lib/security/tokens'
 import { requireRole } from '@/lib/auth/staff'
 import { getInvoicePdf, invoiceFileName } from '@/lib/invoices'
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/invoices
     await requireRole('payments')
   }
 
-  const { data: invoice } = await serviceDb().from('invoices').select('*').eq('id', id).maybeSingle()
+  const invoice = db.select().from(invoices).where(eq(invoices.id, id)).get()
   if (!invoice) return new Response('Not found', { status: 404 })
   const bytes = await getInvoicePdf(invoice)
   const download = request.nextUrl.searchParams.get('download') === '1'

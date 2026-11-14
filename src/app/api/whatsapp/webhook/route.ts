@@ -1,6 +1,8 @@
+import { and, eq, inArray } from 'drizzle-orm'
 import { env } from '@/lib/env'
 import { hmacHex, safeEqual, sha256 } from '@/lib/security/tokens'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, notification_log } from '@/lib/db'
+import type { Enums } from '@/lib/db/types'
 
 /**
  * Meta WhatsApp Cloud API webhook. Configure in Meta → WhatsApp → Configuration:
@@ -33,8 +35,10 @@ type WebhookBody = {
   entry?: { changes?: { field?: string; value?: { statuses?: StatusEvent[] } }[] }[]
 }
 
+type Status = Enums['notification_status']
+
 // Never move a message backwards (webhooks can arrive out of order): only update from these states.
-const UPGRADE_FROM: Record<string, string[]> = {
+const UPGRADE_FROM: Record<string, Status[]> = {
   sent: ['queued'],
   delivered: ['queued', 'sent'],
   read: ['queued', 'sent', 'delivered'],
@@ -56,7 +60,6 @@ export async function POST(request: Request) {
     return new Response('Bad request', { status: 400 })
   }
 
-  const db = serviceDb()
   let updated = 0
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
@@ -65,13 +68,11 @@ export async function POST(request: Request) {
         if (!s.id || !(status in UPGRADE_FROM)) continue
         const err = s.errors?.[0]
         const error = status === 'failed' && err ? [err.code, err.title ?? err.message, err.error_data?.details].filter(Boolean).join(' · ').slice(0, 500) : null
-        const { data } = await db
-          .from('notification_log')
-          .update({ status: status as 'sent' | 'delivered' | 'read' | 'failed', ...(error ? { error } : {}) })
-          .eq('provider_message_id', s.id)
-          .in('status', UPGRADE_FROM[status] as ('queued' | 'sent' | 'delivered' | 'skipped')[])
-          .select('id')
-        updated += data?.length ?? 0
+        updated += db
+          .update(notification_log)
+          .set({ status: status as Status, ...(error ? { error } : {}) })
+          .where(and(eq(notification_log.provider_message_id, s.id), inArray(notification_log.status, UPGRADE_FROM[status])))
+          .run().changes
       }
     }
   }

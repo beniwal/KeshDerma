@@ -1,6 +1,6 @@
 /**
  * Clinic time helpers. India Standard Time is a fixed UTC+05:30 with no daylight saving,
- * so conversions are exact arithmetic. All storage is UTC (timestamptz).
+ * so conversions are exact arithmetic. All storage is UTC (ISO strings, see src/lib/db/time.ts).
  */
 export const CLINIC_TZ = 'Asia/Kolkata'
 const IST_OFFSET_MIN = 330

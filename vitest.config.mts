@@ -10,7 +10,10 @@ export default defineConfig({
     },
   },
   test: {
+    // Database tests run against a throwaway SQLite file each (tests/support/db.ts): no services needed.
     include: ['tests/unit/**/*.test.ts', 'tests/db/**/*.test.ts'],
+    // Points DATA_DIR at a temporary folder before anything opens the app database.
+    setupFiles: ['tests/support/setup.ts'],
     environment: 'node',
     testTimeout: 20_000,
   },

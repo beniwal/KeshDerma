@@ -3,7 +3,8 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, payments } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { normalizePhone } from '@/lib/phone'
 import { failure, str, zodFailure, type ActionState } from '@/lib/admin/action-state'
@@ -196,7 +197,7 @@ export async function refundAction(_prev: ActionState, fd: FormData): Promise<Ac
     confirm: str(fd, 'confirm'),
   })
   if (!parsed.success) return zodFailure(parsed.error)
-  const { data: payment } = await serviceDb().from('payments').select('*').eq('id', parsed.data.id).maybeSingle()
+  const payment = db.select().from(payments).where(eq(payments.id, parsed.data.id)).get()
   if (!payment) return failure('Payment not found.')
   const remaining = payment.amount_paise - payment.refunded_paise
   let amountPaise = remaining

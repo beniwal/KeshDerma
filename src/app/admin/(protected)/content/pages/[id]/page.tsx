@@ -2,9 +2,10 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ExternalLink, Languages } from 'lucide-react'
+import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
-import { sessionDb } from '@/lib/supabase/clients'
+import { db, content_pages, doctors } from '@/lib/db'
 import { getClinicFresh } from '@/lib/settings'
 import { href } from '@/i18n/config'
 import { tx } from '@/lib/i18n-text'
@@ -27,17 +28,17 @@ export default async function EditContentPage({ params, searchParams }: PageProp
   const user = await requireRole('content')
   const [{ id }, sp] = await Promise.all([params, searchParams])
   if (!z.uuid().safeParse(id).success) notFound()
-  const db = await sessionDb()
-  const { data: page } = await db.from('content_pages').select('*').eq('id', id).maybeSingle()
+  const page = db.select().from(content_pages).where(eq(content_pages.id, id)).get()
   if (!page) notFound()
 
-  const [{ data: siblings }, { data: reviewer }, options, clinic] = await Promise.all([
-    db.from('content_pages').select('id, locale, status, title').eq('translation_group', page.translation_group).eq('type', page.type).neq('id', page.id),
-    page.reviewed_by ? db.from('doctors').select('name').eq('id', page.reviewed_by).maybeSingle() : Promise.resolve({ data: null }),
-    relatedOptions(),
-    getClinicFresh(),
-  ])
-  const other = siblings?.find((s) => s.locale !== page.locale)
+  const siblings = db
+    .select({ id: content_pages.id, locale: content_pages.locale, status: content_pages.status, title: content_pages.title })
+    .from(content_pages)
+    .where(and(eq(content_pages.translation_group, page.translation_group), eq(content_pages.type, page.type), ne(content_pages.id, page.id)))
+    .all()
+  const reviewer = page.reviewed_by ? db.select({ name: doctors.name }).from(doctors).where(eq(doctors.id, page.reviewed_by)).get() : undefined
+  const [options, clinic] = await Promise.all([relatedOptions(), getClinicFresh()])
+  const other = siblings.find((s) => s.locale !== page.locale)
   const locale = page.locale === 'hi' ? 'hi' : 'en'
   const publicUrl = href(locale, contentPath(page.type, page.slug))
   const published = page.status === 'published'

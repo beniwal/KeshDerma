@@ -1,12 +1,13 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { publicDb } from '@/lib/supabase/clients'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { db, results_cases, testimonials } from '@/lib/db'
 import { TAGS } from '@/lib/cache-tags'
 import type { Locale } from '@/i18n/config'
-import type { Database } from '@/lib/supabase/database.types'
+import type { Enums } from '@/lib/db/types'
 import { isI18nText, type I18nText } from '@/lib/i18n-text'
 
-export type Brand = Database['public']['Enums']['brand_line']
+export type Brand = Enums['brand_line']
 
 /** Public fields of an approved testimonial. Never includes the patient's real name or record links. */
 export type PublicTestimonial = {
@@ -26,25 +27,35 @@ export type PublicTestimonial = {
   createdAt: string
 }
 
-const TESTIMONIAL_COLUMNS =
-  'id, display_name, city, rating, body, locale, youtube_id, condition_slug, brand, source, featured, is_sample, approved_at, created_at'
+const TESTIMONIAL_COLUMNS = {
+  id: testimonials.id,
+  display_name: testimonials.display_name,
+  city: testimonials.city,
+  rating: testimonials.rating,
+  body: testimonials.body,
+  locale: testimonials.locale,
+  youtube_id: testimonials.youtube_id,
+  condition_slug: testimonials.condition_slug,
+  brand: testimonials.brand,
+  source: testimonials.source,
+  featured: testimonials.featured,
+  is_sample: testimonials.is_sample,
+  approved_at: testimonials.approved_at,
+  created_at: testimonials.created_at,
+}
 
-/** Every approved testimonial (RLS also limits anonymous reads to approved rows). Cached. */
+/** Every approved testimonial (only approved rows are ever public). Cached. */
 export async function listApprovedTestimonials(): Promise<PublicTestimonial[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.testimonials)
-  const { data, error } = await publicDb()
-    .from('testimonials')
+  const data = db
     .select(TESTIMONIAL_COLUMNS)
-    .eq('status', 'approved')
-    .order('featured', { ascending: false })
-    .order('approved_at', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false })
-  if (error) {
-    console.error('[feedback] testimonials read failed', error.message)
-    return []
-  }
+    .from(testimonials)
+    .where(eq(testimonials.status, 'approved'))
+    // SQLite sorts nulls last in descending order, so undated approvals come after dated ones.
+    .orderBy(desc(testimonials.featured), desc(testimonials.approved_at), desc(testimonials.created_at))
+    .all()
   return data.map((r) => ({
     id: r.id,
     displayName: r.display_name,
@@ -109,7 +120,18 @@ export type PublicResultCase = {
   publishedAt: string | null
 }
 
-const RESULT_COLUMNS = 'id, brand, condition_slug, title, summary, duration_weeks, before_public_url, after_public_url, published_at, sort'
+const RESULT_COLUMNS = {
+  id: results_cases.id,
+  brand: results_cases.brand,
+  condition_slug: results_cases.condition_slug,
+  title: results_cases.title,
+  summary: results_cases.summary,
+  duration_weeks: results_cases.duration_weeks,
+  before_public_url: results_cases.before_public_url,
+  after_public_url: results_cases.after_public_url,
+  published_at: results_cases.published_at,
+  sort: results_cases.sort,
+}
 
 /**
  * Published before/after cases. The database only allows `published` with written consent on file
@@ -119,17 +141,13 @@ export async function listPublishedResults(): Promise<PublicResultCase[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.results)
-  const { data, error } = await publicDb()
-    .from('results_cases')
+  const data = db
     .select(RESULT_COLUMNS)
-    .eq('published', true)
-    .is('consent_withdrawn_at', null)
-    .order('sort')
-    .order('published_at', { ascending: false, nullsFirst: false })
-  if (error) {
-    console.error('[feedback] results read failed', error.message)
-    return []
-  }
+    .from(results_cases)
+    .where(and(eq(results_cases.published, true), isNull(results_cases.consent_withdrawn_at)))
+    // Descending puts null publish dates last in SQLite.
+    .orderBy(asc(results_cases.sort), desc(results_cases.published_at))
+    .all()
   const out: PublicResultCase[] = []
   for (const r of data) {
     if (!r.before_public_url || !r.after_public_url || !isI18nText(r.title)) continue

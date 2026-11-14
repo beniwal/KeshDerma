@@ -1,10 +1,12 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
+import { and, desc, gte, isNotNull, isNull, lt, ne } from 'drizzle-orm'
 import { env, integrations } from '@/lib/env'
-import { publicDb, serviceDb } from '@/lib/supabase/clients'
+import { db, google_review_snapshots as snapshots } from '@/lib/db'
+import { iso } from '@/lib/db/time'
+import type { NewRow } from '@/lib/db/types'
 import { getClinicFresh } from '@/lib/settings'
 import { TAGS } from '@/lib/cache-tags'
-import type { Database, Json } from '@/lib/supabase/database.types'
 import {
   PLACES_FIELD_MASK,
   mapPlacesResponse,
@@ -25,7 +27,7 @@ export const SNAPSHOT_MAX_AGE_DAYS = 30
 
 export type GoogleReviewsSnapshot = PlaceReviews & { fetchedAt: string }
 
-type SnapshotInsert = Database['public']['Tables']['google_review_snapshots']['Insert']
+type SnapshotInsert = NewRow<'google_review_snapshots'>
 
 /** Fetch rating, count, reviews and the Maps link for a place from the Places API (New). */
 export async function fetchPlaceReviews(placeId: string, apiKey: string): Promise<PlaceReviews> {
@@ -57,7 +59,6 @@ export type RefreshResult =
  * admin panel can show the last failure). Never call this while rendering a page.
  */
 export async function refreshReviews(): Promise<RefreshResult> {
-  const db = serviceDb()
   const clinic = await getClinicFresh()
   const placeId = clinic.googlePlaceId.trim()
 
@@ -80,11 +81,15 @@ export async function refreshReviews(): Promise<RefreshResult> {
         error: null,
         rating: data!.rating,
         total: data!.total,
-        reviews: data!.reviews as unknown as Json[],
+        reviews: data!.reviews as unknown as SnapshotInsert['reviews'],
         place_url: data!.placeUrl,
       }
-  const { data: inserted, error: insErr } = await db.from('google_review_snapshots').insert(row).select('id').single()
-  if (insErr) console.error('[reviews] could not store snapshot', insErr.message)
+  let inserted: { id: number } | undefined
+  try {
+    inserted = db.insert(snapshots).values(row).returning({ id: snapshots.id }).get()
+  } catch (err) {
+    console.error('[reviews] could not store snapshot', err instanceof Error ? err.message : err)
+  }
 
   await pruneSnapshots().catch((err) => console.error('[reviews] prune failed', err))
 
@@ -94,18 +99,9 @@ export async function refreshReviews(): Promise<RefreshResult> {
 
 /** Delete snapshots older than the display window, always keeping the newest successful one. */
 async function pruneSnapshots(): Promise<void> {
-  const db = serviceDb()
-  const cutoff = new Date(Date.now() - SNAPSHOT_MAX_AGE_DAYS * 86_400_000).toISOString()
-  const { data: latest } = await db
-    .from('google_review_snapshots')
-    .select('id')
-    .is('error', null)
-    .order('fetched_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  let q = db.from('google_review_snapshots').delete().lt('fetched_at', cutoff)
-  if (latest) q = q.neq('id', latest.id)
-  await q
+  const cutoff = iso(Date.now() - SNAPSHOT_MAX_AGE_DAYS * 86_400_000)
+  const latest = db.select({ id: snapshots.id }).from(snapshots).where(isNull(snapshots.error)).orderBy(desc(snapshots.fetched_at)).limit(1).get()
+  db.delete(snapshots).where(and(lt(snapshots.fetched_at, cutoff), latest ? ne(snapshots.id, latest.id) : undefined)).run()
 }
 
 /**
@@ -116,20 +112,20 @@ export async function getGoogleReviews(): Promise<GoogleReviewsSnapshot | null> 
   'use cache'
   cacheLife('days')
   cacheTag(TAGS.reviews)
-  const cutoff = new Date(Date.now() - SNAPSHOT_MAX_AGE_DAYS * 86_400_000).toISOString()
-  const { data, error } = await publicDb()
-    .from('google_review_snapshots')
-    .select('fetched_at, rating, total, reviews, place_url')
-    .is('error', null)
-    .not('rating', 'is', null)
-    .gte('fetched_at', cutoff)
-    .order('fetched_at', { ascending: false })
+  const cutoff = iso(Date.now() - SNAPSHOT_MAX_AGE_DAYS * 86_400_000)
+  const data = db
+    .select({
+      fetched_at: snapshots.fetched_at,
+      rating: snapshots.rating,
+      total: snapshots.total,
+      reviews: snapshots.reviews,
+      place_url: snapshots.place_url,
+    })
+    .from(snapshots)
+    .where(and(isNull(snapshots.error), isNotNull(snapshots.rating), gte(snapshots.fetched_at, cutoff)))
+    .orderBy(desc(snapshots.fetched_at))
     .limit(1)
-    .maybeSingle()
-  if (error) {
-    console.error('[reviews] snapshot read failed', error.message)
-    return null
-  }
+    .get()
   if (!data || data.rating == null) return null
   return {
     fetchedAt: data.fetched_at,
@@ -140,20 +136,29 @@ export async function getGoogleReviews(): Promise<GoogleReviewsSnapshot | null> 
   }
 }
 
-/** Status for the admin Google tab (request-time, service role). */
+/** Status for the admin Google tab (request-time). */
 export async function getReviewsSyncStatus() {
-  const db = serviceDb()
-  const [{ data: last }, { data: lastOk }, clinic] = await Promise.all([
-    db.from('google_review_snapshots').select('id, fetched_at, error').order('fetched_at', { ascending: false }).limit(1).maybeSingle(),
-    db
-      .from('google_review_snapshots')
-      .select('id, fetched_at, rating, total, reviews, place_url')
-      .is('error', null)
-      .order('fetched_at', { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    getClinicFresh(),
-  ])
+  const last = db
+    .select({ id: snapshots.id, fetched_at: snapshots.fetched_at, error: snapshots.error })
+    .from(snapshots)
+    .orderBy(desc(snapshots.fetched_at))
+    .limit(1)
+    .get()
+  const lastOk = db
+    .select({
+      id: snapshots.id,
+      fetched_at: snapshots.fetched_at,
+      rating: snapshots.rating,
+      total: snapshots.total,
+      reviews: snapshots.reviews,
+      place_url: snapshots.place_url,
+    })
+    .from(snapshots)
+    .where(isNull(snapshots.error))
+    .orderBy(desc(snapshots.fetched_at))
+    .limit(1)
+    .get()
+  const clinic = await getClinicFresh()
   return {
     keyConfigured: integrations.googlePlaces,
     placeId: clinic.googlePlaceId,

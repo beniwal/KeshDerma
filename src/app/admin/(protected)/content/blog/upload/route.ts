@@ -2,7 +2,7 @@ import { can, getStaff, needsMfa } from '@/lib/auth/staff'
 import { UploadError, uploadPublicImage } from '@/lib/storage'
 
 /**
- * Upload a blog image (cover or in-article) to the public bucket and return its URL.
+ * Upload a blog image (cover or in-article) to public storage and return its URL.
  * A route handler rather than a server action because photos are often larger than the 1 MB
  * server-action body limit. Same checks as an admin action: staff session, two-factor where
  * required, the `content` permission and a same-origin request.

@@ -3,7 +3,9 @@ import { after } from 'next/server'
 import { isLocale, type Locale } from '@/i18n/config'
 import { dictionaryFor } from '@/i18n/dictionaries'
 import { format } from '@/i18n/translate'
-import { serviceDb } from '@/lib/supabase/clients'
+import { count, eq } from 'drizzle-orm'
+import { db, appointments, testimonials } from '@/lib/db'
+import { errorMessage } from '@/lib/db/errors'
 import { guardPublicForm } from '@/lib/security/guard'
 import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
@@ -60,43 +62,41 @@ export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promis
   if (blocked === 'rate_limited') return { ok: false, error: forms.rateLimited, at }
   if (blocked === 'captcha_failed') return { ok: false, error: forms.captchaFailed, at }
 
-  const db = serviceDb()
-
   // Link the visit from the ?a=<ref> link the clinic sends after an appointment. Unknown references
   // are ignored: the feedback is still stored, just not linked to a patient record.
   let visit: { id: string; patientId: string; patientName: string | null; brand: Brand } | null = null
   if (input.ref) {
-    const { data, error } = await db
-      .from('appointments')
-      .select('id, patient_id, patient:patients(name), service:services(brand)')
-      .eq('ref', input.ref)
-      .maybeSingle()
-    if (error) console.error('[feedback] appointment lookup failed', error.message)
+    const data = await db.query.appointments.findFirst({
+      columns: { id: true, patient_id: true },
+      with: { patient: { columns: { name: true } }, service: { columns: { brand: true } } },
+      where: eq(appointments.ref, input.ref),
+    })
     if (data) {
-      const patient = data.patient as unknown as { name: string } | null
-      const service = data.service as unknown as { brand: Brand } | null
-      visit = { id: data.id, patientId: data.patient_id, patientName: patient?.name ?? null, brand: service?.brand ?? 'both' }
-      const { count } = await db.from('testimonials').select('id', { count: 'exact', head: true }).eq('appointment_id', data.id)
-      if ((count ?? 0) > 0) return { ok: false, error: e.duplicate, at }
+      visit = { id: data.id, patientId: data.patient_id, patientName: data.patient?.name ?? null, brand: data.service?.brand ?? 'both' }
+      const linked = db.select({ n: count() }).from(testimonials).where(eq(testimonials.appointment_id, data.id)).get()!.n
+      if (linked > 0) return { ok: false, error: e.duplicate, at }
     }
   }
 
-  const { error } = await db.from('testimonials').insert({
-    patient_name: visit?.patientName ?? input.displayName,
-    display_name: input.displayName,
-    city: input.city || null,
-    rating: input.rating,
-    body: input.body || null,
-    locale,
-    brand: visit?.brand ?? 'both',
-    source: 'feedback_form',
-    status: 'pending',
-    publish_consent: input.publish,
-    patient_id: visit?.patientId ?? null,
-    appointment_id: visit?.id ?? null,
-  })
-  if (error) {
-    console.error('[feedback] insert failed', error.message)
+  try {
+    db.insert(testimonials)
+      .values({
+        patient_name: visit?.patientName ?? input.displayName,
+        display_name: input.displayName,
+        city: input.city || null,
+        rating: input.rating,
+        body: input.body || null,
+        locale,
+        brand: visit?.brand ?? 'both',
+        source: 'feedback_form',
+        status: 'pending',
+        publish_consent: input.publish,
+        patient_id: visit?.patientId ?? null,
+        appointment_id: visit?.id ?? null,
+      })
+      .run()
+  } catch (err) {
+    console.error('[feedback] insert failed', errorMessage(err))
     return { ok: false, error: forms.genericError, at }
   }
 

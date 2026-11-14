@@ -1,6 +1,6 @@
 import 'server-only'
 import { headers } from 'next/headers'
-import { serviceDb } from '@/lib/supabase/clients'
+import { hitRateLimit } from '@/lib/db/procedures'
 import { env, integrations } from '@/lib/env'
 import { sha256 } from './tokens'
 
@@ -13,21 +13,17 @@ export async function clientIp(): Promise<string> {
 }
 
 /**
- * Fixed-window rate limit backed by Postgres (no Redis needed).
+ * Fixed-window rate limit stored in the database (no Redis needed).
  * Returns true when allowed. Keys are hashed so raw IPs are not stored.
  */
 export async function rateLimit(bucket: string, identity: string, max: number, windowSeconds: number): Promise<boolean> {
   const key = `${bucket}:${sha256(identity).slice(0, 24)}`
-  const { data, error } = await serviceDb().rpc('hit_rate_limit', {
-    p_key: key,
-    p_max: max,
-    p_window_seconds: windowSeconds,
-  })
-  if (error) {
-    console.error('[rate-limit] failed open', error.message)
+  try {
+    return hitRateLimit(key, max, windowSeconds)
+  } catch (err) {
+    console.error('[rate-limit] failed open', err instanceof Error ? err.message : err)
     return true
   }
-  return data === true
 }
 
 /**

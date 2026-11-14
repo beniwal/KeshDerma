@@ -1,10 +1,15 @@
 'use server'
 import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
+import { and, count, eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, settings, staff, users } from '@/lib/db'
+import { isUniqueViolation } from '@/lib/db/errors'
+import { iso } from '@/lib/db/time'
+import type { Json } from '@/lib/db/types'
+import { sendPasswordLink } from '@/lib/auth/links'
 import { audit } from '@/lib/audit'
-import { env } from '@/lib/env'
+import { integrations } from '@/lib/env'
 import { TAGS } from '@/lib/cache-tags'
 import { normalizePhone } from '@/lib/phone'
 import {
@@ -13,13 +18,14 @@ import {
   siteSettingsSchema,
 } from '@/lib/settings-schema'
 import { failure, success, str, zodFailure, type ActionState } from '@/lib/admin/action-state'
-import type { Json } from '@/lib/supabase/database.types'
 
-async function saveSetting(key: 'clinic' | 'booking' | 'site', value: unknown, userId: string) {
-  const db = serviceDb()
-  const { data: before } = await db.from('settings').select('value').eq('key', key).maybeSingle()
-  const { error } = await db.from('settings').upsert({ key, value: value as { [k: string]: Json | undefined }, updated_by: userId })
-  if (error) throw new Error(error.message)
+function saveSetting(key: 'clinic' | 'booking' | 'site', value: unknown, userId: string) {
+  const before = db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get()
+  const set = { value: value as Json, updated_by: userId, updated_at: iso() }
+  db.insert(settings)
+    .values({ key, ...set })
+    .onConflictDoUpdate({ target: settings.key, set })
+    .run()
   return before?.value ?? null
 }
 
@@ -68,7 +74,7 @@ export async function saveClinic(_prev: ActionState, fd: FormData): Promise<Acti
   }
   const parsed = clinicSettingsSchema.safeParse(candidate)
   if (!parsed.success) return zodFailure(parsed.error)
-  const before = await saveSetting('clinic', parsed.data, user.id)
+  const before = saveSetting('clinic', parsed.data, user.id)
   await audit(user, 'settings.update', 'settings', 'clinic', { before, after: parsed.data })
   updateTag(TAGS.settings)
   return success('Clinic details saved. The website updates immediately.')
@@ -89,7 +95,7 @@ export async function saveBooking(_prev: ActionState, fd: FormData): Promise<Act
     reminderHoursBefore: reminders,
   })
   if (!parsed.success) return zodFailure(parsed.error)
-  const before = await saveSetting('booking', parsed.data, user.id)
+  const before = saveSetting('booking', parsed.data, user.id)
   await audit(user, 'settings.update', 'settings', 'booking', { before, after: parsed.data })
   updateTag(TAGS.settings)
   return success('Booking policy saved.')
@@ -104,7 +110,7 @@ export async function saveSite(_prev: ActionState, fd: FormData): Promise<Action
     analytics: { provider: str(fd, 'analytics_provider') || 'none', id: str(fd, 'analytics_id') },
   })
   if (!parsed.success) return zodFailure(parsed.error)
-  const before = await saveSetting('site', parsed.data, user.id)
+  const before = saveSetting('site', parsed.data, user.id)
   await audit(user, 'settings.update', 'settings', 'site', { before, after: parsed.data })
   updateTag(TAGS.settings)
   return success('Website settings saved.')
@@ -114,12 +120,27 @@ export async function saveSite(_prev: ActionState, fd: FormData): Promise<Action
 
 const roleSchema = z.enum(['owner', 'doctor', 'reception', 'editor'])
 
-async function activeOwnerCount(): Promise<number> {
-  const { count } = await serviceDb().from('staff').select('user_id', { count: 'exact', head: true }).eq('role', 'owner').eq('active', true)
-  return count ?? 0
+/** An invitation result also carries the sign-in link, so the owner can copy it and share it another way. */
+export type InviteState = ActionState & { link?: string }
+
+function activeOwnerCount(): number {
+  return (
+    db
+      .select({ n: count() })
+      .from(staff)
+      .where(and(eq(staff.role, 'owner'), eq(staff.active, true)))
+      .get()?.n ?? 0
+  )
 }
 
-export async function inviteStaff(_prev: ActionState, fd: FormData): Promise<ActionState> {
+function linkSent(email: string, link: string): InviteState {
+  const message = integrations.email
+    ? `Invitation sent to ${email}. You can also share this link (valid 72 hours): ${link}`
+    : `Email is not set up, so share this link with ${email} yourself (valid 72 hours): ${link}`
+  return { ...success(message), link }
+}
+
+export async function inviteStaff(_prev: InviteState, fd: FormData): Promise<InviteState> {
   const user = await requireRole('settings')
   const parsed = z
     .object({
@@ -132,25 +153,54 @@ export async function inviteStaff(_prev: ActionState, fd: FormData): Promise<Act
   if (!parsed.success) return zodFailure(parsed.error)
   if (parsed.data.role === 'doctor' && !parsed.data.doctor_id) return failure('Choose which doctor profile this login belongs to.', { doctor_id: 'Required for doctors.' })
 
-  const db = serviceDb()
-  const { data: invited, error } = await db.auth.admin.inviteUserByEmail(parsed.data.email, {
-    redirectTo: `${env.siteUrl}/admin/auth/callback?next=/admin/set-password`,
-    data: { full_name: parsed.data.full_name },
-  })
-  if (error || !invited.user) return failure(error?.message ?? 'Could not send the invitation.')
+  const { email } = parsed.data
+  const taken = failure('A user with this email address has already been registered.', { email: 'Already registered.' })
+  if (db.select({ id: users.id }).from(users).where(eq(users.email, email)).get()) return taken
   const row = {
-    user_id: invited.user.id,
     full_name: parsed.data.full_name,
-    email: parsed.data.email,
+    email,
     role: parsed.data.role,
     doctor_id: parsed.data.role === 'doctor' ? parsed.data.doctor_id : null,
     active: true,
   }
-  const { error: insErr } = await db.from('staff').upsert(row)
-  if (insErr) return failure(insErr.message)
-  await audit(user, 'staff.invite', 'staff', invited.user.id, { after: row })
+  let userId: string
+  try {
+    // No password yet: the invited person chooses one from the emailed link.
+    userId = db.transaction((tx) => {
+      const created = tx.insert(users).values({ email, password_hash: null }).returning({ id: users.id }).get()
+      tx.insert(staff)
+        .values({ user_id: created.id, ...row })
+        .run()
+      return created.id
+    })
+  } catch (e) {
+    if (isUniqueViolation(e)) return taken
+    throw e
+  }
+  await audit(user, 'staff.invite', 'staff', userId, { after: { user_id: userId, ...row } })
+  const link = await sendPasswordLink(userId, email, 'invite', user.fullName)
   revalidatePath('/admin/settings/staff')
-  return success(`Invitation sent to ${parsed.data.email}.`)
+  return linkSent(email, link)
+}
+
+/** A new invitation link for someone who has not chosen a password yet (the earlier link stops working). */
+export async function resendInvite(_prev: InviteState, fd: FormData): Promise<InviteState> {
+  const user = await requireRole('settings')
+  const parsed = z.uuid().safeParse(str(fd, 'user_id'))
+  if (!parsed.success) return failure('Staff member not found.')
+  const member = db
+    .select({ id: users.id, email: users.email, password_hash: users.password_hash, active: staff.active })
+    .from(staff)
+    .innerJoin(users, eq(users.id, staff.user_id))
+    .where(eq(staff.user_id, parsed.data))
+    .get()
+  if (!member) return failure('Staff member not found.')
+  if (member.password_hash) return failure('They have already chosen a password. If they forgot it, they can reset it from the sign-in page.')
+  if (!member.active) return failure('Reactivate this login before sending a new invitation.')
+  const link = await sendPasswordLink(member.id, member.email, 'invite', user.fullName)
+  await audit(user, 'staff.invite_resend', 'staff', member.id)
+  revalidatePath('/admin/settings/staff')
+  return linkSent(member.email, link)
 }
 
 export async function updateStaff(_prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -167,19 +217,16 @@ export async function updateStaff(_prev: ActionState, fd: FormData): Promise<Act
   if (!parsed.success) return failure('Check the form and try again.')
   const { user_id, role, doctor_id } = parsed.data
   const active = parsed.data.active === 'true'
-  const db = serviceDb()
-  const { data: before } = await db.from('staff').select('*').eq('user_id', user_id).single()
+  const before = db.select().from(staff).where(eq(staff.user_id, user_id)).get()
   if (!before) return failure('Staff member not found.')
   if (user_id === user.id && (!active || role !== 'owner')) return failure('You cannot remove your own owner access.')
-  if (before.role === 'owner' && before.active && (role !== 'owner' || !active) && (await activeOwnerCount()) <= 1) {
+  if (before.role === 'owner' && before.active && (role !== 'owner' || !active) && activeOwnerCount() <= 1) {
     return failure('There must always be at least one active owner.')
   }
   if (role === 'doctor' && !doctor_id) return failure('Choose which doctor profile this login belongs to.')
   const after = { role, doctor_id: role === 'doctor' ? doctor_id : null, active }
-  const { error } = await db.from('staff').update(after).eq('user_id', user_id)
-  if (error) return failure(error.message)
-  // Block or unblock sign-in at the auth level too.
-  await db.auth.admin.updateUserById(user_id, { ban_duration: active ? 'none' : '876000h' })
+  // staff.active is the only switch: an inactive login is refused on its very next request.
+  db.update(staff).set(after).where(eq(staff.user_id, user_id)).run()
   await audit(user, active === before.active ? 'staff.update' : active ? 'staff.reactivate' : 'staff.deactivate', 'staff', user_id, {
     before: { role: before.role, doctor_id: before.doctor_id, active: before.active },
     after,
@@ -188,13 +235,14 @@ export async function updateStaff(_prev: ActionState, fd: FormData): Promise<Act
   return success('Saved.')
 }
 
-/** Remove a staff member's two-factor factors (e.g. lost phone). They will enrol again at next sign-in. */
+/** Remove a staff member's two-factor setup (e.g. lost phone). They will enrol again at next sign-in. */
 export async function resetStaffMfa(fd: FormData): Promise<void> {
   const user = await requireRole('settings')
   const userId = z.uuid().parse(str(fd, 'user_id'))
-  const db = serviceDb()
-  const { data } = await db.auth.admin.mfa.listFactors({ userId })
-  for (const f of data?.factors ?? []) await db.auth.admin.mfa.deleteFactor({ userId, id: f.id })
+  db.update(users)
+    .set({ totp_secret: null, totp_pending_secret: null, totp_confirmed_at: null, totp_last_step: null })
+    .where(eq(users.id, userId))
+    .run()
   await audit(user, 'staff.mfa_reset', 'staff', userId)
   revalidatePath('/admin/settings/staff')
 }

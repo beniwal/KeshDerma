@@ -75,7 +75,7 @@ test.describe('marketing site', () => {
       await form.getByRole('button', { name: 'Send message' }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Thank you' })).toBeVisible()
 
-      const rows = await sql('select phone, concern, preferred_time, source_page, locale, consent, status from enquiries where name = $1', [name])
+      const rows = await sql('select phone, concern, preferred_time, source_page, locale, consent, status from enquiries where name = ?', [name])
       expect(rows).toHaveLength(1)
       expect(rows[0]).toMatchObject({
         phone: '+919876543210',
@@ -83,14 +83,14 @@ test.describe('marketing site', () => {
         preferred_time: 'evening',
         source_page: '/contact',
         locale: 'en',
-        consent: true,
+        consent: 1, // raw SQL returns booleans as 0/1
         status: 'new',
       })
       // The front-desk WhatsApp alert is logged (as "skipped" without API keys).
       await expect
         .poll(async () => {
           const [r] = await sql<{ n: number }>(
-            "select count(*)::int as n from notification_log where template = 'staff_alert' and payload::text like $1",
+            "select count(*) as n from notification_log where template = 'staff_alert' and payload like ?",
             [`%${name}%`],
           )
           return r.n
@@ -101,8 +101,8 @@ test.describe('marketing site', () => {
       await page.goto('/admin/enquiries')
       await expect(page.getByText(name)).toBeVisible()
     } finally {
-      await sql("delete from notification_log where template = 'staff_alert' and payload::text like $1", [`%${name}%`])
-      await sql('delete from enquiries where name = $1', [name])
+      await sql("delete from notification_log where template = 'staff_alert' and payload like ?", [`%${name}%`])
+      await sql('delete from enquiries where name = ?', [name])
     }
   })
 

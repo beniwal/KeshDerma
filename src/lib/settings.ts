@@ -1,6 +1,7 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
-import { publicDb, serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, settings } from '@/lib/db'
 import { TAGS } from '@/lib/cache-tags'
 import { defaultBooking, defaultClinic, defaultSite } from '@/config/site'
 import {
@@ -12,12 +13,13 @@ import {
   type SiteSettings,
 } from '@/lib/settings-schema'
 
-type SettingKey = 'clinic' | 'booking' | 'site'
+// The only settings keys the public site may read; any other key is staff-only.
+const PUBLIC_KEYS = ['clinic', 'booking', 'site'] as const
+type SettingKey = (typeof PUBLIC_KEYS)[number]
 
-async function readSetting(key: SettingKey): Promise<unknown> {
-  const { data, error } = await publicDb().from('settings').select('value').eq('key', key).maybeSingle()
-  if (error) throw new Error(`settings.${key}: ${error.message}`)
-  return data?.value ?? null
+function readSetting(key: SettingKey): unknown {
+  if (!PUBLIC_KEYS.includes(key)) return null
+  return db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get()?.value ?? null
 }
 
 function merge<T extends object>(defaults: T, value: unknown): T {
@@ -30,7 +32,7 @@ export async function getClinic(): Promise<ClinicSettings> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, await readSetting('clinic')))
+  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, readSetting('clinic')))
   return parsed.success ? parsed.data : defaultClinic
 }
 
@@ -38,7 +40,7 @@ export async function getBookingSettings(): Promise<BookingSettings> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, await readSetting('booking')))
+  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, readSetting('booking')))
   return parsed.success ? parsed.data : defaultBooking
 }
 
@@ -46,19 +48,17 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const parsed = siteSettingsSchema.safeParse(merge(defaultSite, await readSetting('site')))
+  const parsed = siteSettingsSchema.safeParse(merge(defaultSite, readSetting('site')))
   return parsed.success ? parsed.data : defaultSite
 }
 
 /** Uncached read for request-time code paths (webhooks, invoices) that must see the latest values. */
 export async function getClinicFresh(): Promise<ClinicSettings> {
-  const { data } = await serviceDb().from('settings').select('value').eq('key', 'clinic').maybeSingle()
-  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, data?.value))
+  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, readSetting('clinic')))
   return parsed.success ? parsed.data : defaultClinic
 }
 
 export async function getBookingSettingsFresh(): Promise<BookingSettings> {
-  const { data } = await serviceDb().from('settings').select('value').eq('key', 'booking').maybeSingle()
-  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, data?.value))
+  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, readSetting('booking')))
   return parsed.success ? parsed.data : defaultBooking
 }

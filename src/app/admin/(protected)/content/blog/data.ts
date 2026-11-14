@@ -1,11 +1,13 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { and, asc, eq, ne } from 'drizzle-orm'
+import { db, blog_categories, blog_posts, content_pages, doctors } from '@/lib/db'
+import type { Enums } from '@/lib/db/types'
 import { tx, type I18nText } from '@/lib/i18n-text'
 import { cleanFaqs, type Faq, type JSONNode } from '@/lib/blog/content'
 import { utcToIstParts } from '@/lib/time'
-import type { Database } from '@/lib/supabase/database.types'
+import { pageTypeOrder } from '../pages/data'
 
-export type PostStatus = Database['public']['Enums']['content_status']
+export type PostStatus = Enums['content_status']
 export const POST_STATUSES: PostStatus[] = ['draft', 'scheduled', 'published', 'archived']
 
 export type AdminCategory = { id: string; slug: string; name: I18nText; description: I18nText | null; brand: 'kesh' | 'derma' | 'both'; sort: number }
@@ -44,35 +46,42 @@ export function toIstLocal(iso: string | null): string {
 }
 
 export async function loadCategories(): Promise<AdminCategory[]> {
-  const { data, error } = await serviceDb().from('blog_categories').select('id, slug, name, description, brand, sort').order('sort').order('slug')
-  if (error) throw new Error(error.message)
-  return data as unknown as AdminCategory[]
+  return db
+    .select({ id: blog_categories.id, slug: blog_categories.slug, name: blog_categories.name, description: blog_categories.description, brand: blog_categories.brand, sort: blog_categories.sort })
+    .from(blog_categories)
+    .orderBy(asc(blog_categories.sort), asc(blog_categories.slug))
+    .all()
 }
 
 export async function loadDoctors(): Promise<DoctorOption[]> {
-  const { data, error } = await serviceDb().from('doctors').select('id, name, active').order('sort')
-  if (error) throw new Error(error.message)
-  return data.map((d) => ({ id: d.id, name: `${tx(d.name, 'en')}${d.active ? '' : ' (inactive)'}` }))
+  const rows = db.select({ id: doctors.id, name: doctors.name, active: doctors.active }).from(doctors).orderBy(asc(doctors.sort)).all()
+  return rows.map((d) => ({ id: d.id, name: `${tx(d.name, 'en')}${d.active ? '' : ' (inactive)'}` }))
 }
 
 /** Condition / treatment / service slugs, suggested as tags so posts link up with those pages. */
 export async function loadTopics(): Promise<TopicOption[]> {
-  const { data, error } = await serviceDb().from('content_pages').select('slug, title, type, locale').eq('locale', 'en').order('type').order('title')
-  if (error) throw new Error(error.message)
+  const rows = db
+    .select({ slug: content_pages.slug, title: content_pages.title, type: content_pages.type })
+    .from(content_pages)
+    .where(eq(content_pages.locale, 'en'))
+    .orderBy(pageTypeOrder, asc(content_pages.title))
+    .all()
   const seen = new Set<string>()
-  return data.filter((r) => (seen.has(r.slug) ? false : (seen.add(r.slug), true))).map((r) => ({ slug: r.slug, title: r.title, type: r.type }))
+  return rows.filter((r) => (seen.has(r.slug) ? false : (seen.add(r.slug), true)))
 }
 
 export async function loadPost(id: string): Promise<{ post: EditorPost; siblings: { id: string; locale: string; status: PostStatus }[] } | null> {
-  const db = serviceDb()
-  const { data: row } = await db.from('blog_posts').select('*, blog_post_categories(category_id)').eq('id', id).maybeSingle()
+  const row = await db.query.blog_posts.findFirst({
+    where: eq(blog_posts.id, id),
+    with: { blog_post_categories: { columns: { category_id: true } } },
+  })
   if (!row) return null
-  const { data: siblings } = await db
-    .from('blog_posts')
-    .select('id, locale, status')
-    .eq('translation_group', row.translation_group)
-    .neq('id', row.id)
-  const cats = (row as unknown as { blog_post_categories: { category_id: string }[] }).blog_post_categories ?? []
+  const siblings = db
+    .select({ id: blog_posts.id, locale: blog_posts.locale, status: blog_posts.status })
+    .from(blog_posts)
+    .where(and(eq(blog_posts.translation_group, row.translation_group), ne(blog_posts.id, row.id)))
+    .all()
+  const cats = row.blog_post_categories
   return {
     post: {
       id: row.id,
@@ -96,7 +105,7 @@ export async function loadPost(id: string): Promise<{ post: EditorPost; siblings
       publishedAtLocal: toIstLocal(row.published_at),
       updatedAt: row.updated_at,
     },
-    siblings: siblings ?? [],
+    siblings,
   }
 }
 

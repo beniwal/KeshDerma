@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { Trash2 } from 'lucide-react'
+import { count } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { serviceDb } from '@/lib/supabase/clients'
+import { db, blog_post_categories } from '@/lib/db'
 import { Card, Chip, PageHeader } from '@/components/admin/ui'
 import { SubmitButton } from '@/components/admin/client'
 import { deleteCategory } from '../actions'
@@ -13,9 +14,9 @@ export const instant = false
 
 export default async function BlogCategoriesPage({ searchParams }: PageProps<'/admin/content/blog/categories'>) {
   await requireRole('content')
-  const [categories, sp, { data: links }] = await Promise.all([loadCategories(), searchParams, serviceDb().from('blog_post_categories').select('category_id')])
-  const counts = new Map<string, number>()
-  for (const l of links ?? []) counts.set(l.category_id, (counts.get(l.category_id) ?? 0) + 1)
+  const [categories, sp] = await Promise.all([loadCategories(), searchParams])
+  const links = db.select({ category_id: blog_post_categories.category_id, n: count() }).from(blog_post_categories).groupBy(blog_post_categories.category_id).all()
+  const counts = new Map(links.map((l) => [l.category_id, l.n]))
   const nextSort = categories.reduce((m, c) => Math.max(m, c.sort), 0) + 1
 
   return (

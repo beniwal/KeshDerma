@@ -1,5 +1,6 @@
 import 'server-only'
-import { serviceDb } from '@/lib/supabase/clients'
+import { eq } from 'drizzle-orm'
+import { db, appointments, payments } from '@/lib/db'
 import { mockId } from '@/lib/razorpay/client'
 import { isMockId, isMockMode } from '@/lib/razorpay/config'
 import type { RazorpayPayment, RazorpayPaymentLink, RazorpayRefund, RazorpayWebhookEvent } from '@/lib/razorpay/types'
@@ -52,8 +53,7 @@ function paymentEntity(
 export async function simulateOrderPayment(orderId: string, outcome: 'success' | 'failure') {
   assertMock()
   if (!isMockId(orderId)) throw new PaymentError('invalid')
-  const db = serviceDb()
-  const { data: row } = await db.from('payments').select('*').eq('razorpay_order_id', orderId).maybeSingle()
+  const row = db.select().from(payments).where(eq(payments.razorpay_order_id, orderId)).get()
   if (!row) throw new PaymentError('not_found')
   const attempt = row.attempts + 1
   const payId = mockId('mock_pay_', `${orderId}|${attempt}|${outcome}`)
@@ -84,19 +84,22 @@ export async function simulateOrderPayment(orderId: string, outcome: 'success' |
   } else {
     await ingestEvent(mockId('mock_evt_', `payment.failed|${payId}`), event('payment.failed', { payment: { entity } }))
   }
-  const { data: after } = await db.from('payments').select('status, failure_reason, appointment_id').eq('id', row.id).single()
+  const after = db
+    .select({ status: payments.status, failure_reason: payments.failure_reason, appointment_id: payments.appointment_id })
+    .from(payments)
+    .where(eq(payments.id, row.id))
+    .get()
   return { paymentId: payId, status: after?.status ?? row.status, failureReason: after?.failure_reason ?? null }
 }
 
 /** Simulate the patient paying a mock payment link (admin, development only). */
 export async function simulatePaymentLinkPaid(paymentRowId: string) {
   assertMock()
-  const db = serviceDb()
-  const { data: row } = await db.from('payments').select('*').eq('id', paymentRowId).maybeSingle()
+  const row = db.select().from(payments).where(eq(payments.id, paymentRowId)).get()
   if (!row?.razorpay_payment_link_id || !isMockId(row.razorpay_payment_link_id)) throw new PaymentError('invalid')
-  const { data: appt } = row.appointment_id
-    ? await db.from('appointments').select('ref').eq('id', row.appointment_id).maybeSingle()
-    : { data: null }
+  const appt = row.appointment_id
+    ? db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, row.appointment_id)).get()
+    : null
   const payId = mockId('mock_pay_', `${row.razorpay_payment_link_id}|paid`)
   const link: RazorpayPaymentLink = {
     id: row.razorpay_payment_link_id,

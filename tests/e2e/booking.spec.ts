@@ -1,5 +1,6 @@
 import { test, expect as baseExpect, type Page } from '@playwright/test'
-import { signIn, sql } from '../support/auth'
+import { placeholders, signIn, sql } from '../support/auth'
+import { insertBooking } from '../support/booking'
 
 /**
  * Appointment booking end to end against the dev server and local database:
@@ -26,17 +27,17 @@ test.use({ navigationTimeout: 60_000, actionTimeout: 30_000 })
 
 test.beforeAll(async () => {
   // Booking forms and staff sign-in are rate limited; clear the local counters so repeated runs stay green.
-  await sql(`delete from public.rate_limits where key like 'booking:%' or key like 'manage-%' or key like 'admin-login:%'`)
+  await sql(`delete from rate_limits where key like 'booking:%' or key like 'manage-%' or key like 'admin-login:%'`)
 })
 
 test.afterAll(async () => {
   if (!phones.length) return
-  const ids = `(select a.id from public.appointments a join public.patients p on p.id = a.patient_id where p.phone = any($1))`
-  await sql(`delete from public.notification_log where appointment_id in ${ids}`, [phones])
-  await sql(`delete from public.payments where appointment_id in ${ids}`, [phones])
-  await sql(`update public.appointments set rescheduled_from = null where id in ${ids}`, [phones])
-  await sql(`delete from public.appointments where id in ${ids}`, [phones])
-  await sql(`delete from public.patients where phone = any($1)`, [phones])
+  const ids = `(select a.id from appointments a join patients p on p.id = a.patient_id where p.phone in (${placeholders(phones)}))`
+  await sql(`delete from notification_log where appointment_id in ${ids}`, phones)
+  await sql(`delete from payments where appointment_id in ${ids}`, phones)
+  await sql(`update appointments set rescheduled_from = null where id in ${ids}`, phones)
+  await sql(`delete from appointments where id in ${ids}`, phones)
+  await sql(`delete from patients where phone in (${placeholders(phones)})`, phones)
 })
 
 /** Pick a bookable date a little ahead (avoids today's lead time) and a random free slot on it. */
@@ -80,13 +81,13 @@ test('patient books a pay-at-clinic consultation, then reschedules and cancels i
   await expect(page.getByText(/Please pay ₹500 at reception/)).toBeVisible()
 
   const [row] = await sql<{ id: string; status: string; payment_mode: string; locale: string }>(
-    `select a.id, a.status, a.payment_mode, a.locale from public.appointments a where a.ref = $1`,
+    `select a.id, a.status, a.payment_mode, a.locale from appointments a where a.ref = ?`,
     [ref],
   )
   expect(row).toMatchObject({ status: 'confirmed', payment_mode: 'at_clinic', locale: 'en' })
   // Messages are sent after the response; wait for the WhatsApp log row.
   await expect
-    .poll(async () => (await sql(`select 1 from public.notification_log where appointment_id = $1 and template = 'booking_received'`, [row.id])).length)
+    .poll(async () => (await sql(`select 1 from notification_log where appointment_id = ? and template = 'booking_received'`, [row.id])).length)
     .toBeGreaterThan(0)
 
   // ---- 2. reschedule from the manage link
@@ -107,12 +108,12 @@ test('patient books a pay-at-clinic consultation, then reschedules and cancels i
   await expect(page.getByText(/Done\. Your appointment is now on/)).toBeVisible()
 
   const moved = await sql<{ id: string; status: string; rescheduled_from: string | null }>(
-    `select id, status, rescheduled_from from public.appointments where rescheduled_from = $1`,
+    `select id, status, rescheduled_from from appointments where rescheduled_from = ?`,
     [row.id],
   )
   expect(moved).toHaveLength(1)
   expect(moved[0].status).toBe('confirmed')
-  const [old] = await sql<{ status: string; cancel_reason: string }>(`select status, cancel_reason from public.appointments where id = $1`, [row.id])
+  const [old] = await sql<{ status: string; cancel_reason: string }>(`select status, cancel_reason from appointments where id = ?`, [row.id])
   expect(old).toMatchObject({ status: 'cancelled', cancel_reason: 'rescheduled' })
 
   // The same private link keeps working for the moved booking.
@@ -126,7 +127,7 @@ test('patient books a pay-at-clinic consultation, then reschedules and cancels i
   await page.getByRole('button', { name: 'Yes, cancel my appointment' }).click()
   await page.waitForURL(/done=cancelled/)
   await expect(page.getByText('Your appointment has been cancelled.')).toBeVisible()
-  const [cancelled] = await sql<{ status: string; cancelled_by: string }>(`select status, cancelled_by from public.appointments where id = $1`, [moved[0].id])
+  const [cancelled] = await sql<{ status: string; cancelled_by: string }>(`select status, cancelled_by from appointments where id = ?`, [moved[0].id])
   expect(cancelled).toMatchObject({ status: 'cancelled', cancelled_by: 'patient' })
 })
 
@@ -136,10 +137,7 @@ test('a slot taken by someone else while the patient types is reported as "just 
   await pickSlot(page, 8 + Math.floor(Math.random() * 6))
   const start = await page.locator('input[name=start]').inputValue()
   // Someone else books the same time while this patient is typing.
-  await sql(
-    `select id from public.book_appointment('11111111-1111-4111-8111-111111111111', '22222222-0000-4000-8000-000000000001', $1, 'in_clinic', 'Other Patient', $2, '', '', 'at_clinic', 'phone', 10, $3, null, null, 'en')`,
-    [start, testPhone().e164, `e2e-race-${Date.now()}`],
-  )
+  await insertBooking({ start, name: 'Other Patient', phone: testPhone().e164, paymentMode: 'at_clinic', source: 'phone', tokenHash: `e2e-race-${Date.now()}` })
   await page.fill('#bk-name', 'E2E Second Patient')
   await page.fill('#bk-phone', phone.local)
   await page.locator('input[name=payment][value=at_clinic]').check()
@@ -154,9 +152,11 @@ test('reception books a walk-in and that time disappears from online booking', a
   await signIn(page, 'reception@keshderma.local')
 
   // A weekday 15–25 days ahead, inside the 30-day online horizon.
+  // ('+330 minutes' turns UTC into clinic time, Asia/Kolkata; %w is the weekday, 0 = Sunday.)
   const [{ d }] = await sql<{ d: string }>(
-    `select to_char(d, 'YYYY-MM-DD') as d from generate_series((now() at time zone 'Asia/Kolkata')::date + 15, (now() at time zone 'Asia/Kolkata')::date + 25, interval '1 day') d
-      where extract(dow from d) between 1 and 6 order by random() limit 1`,
+    `with recursive ahead(n) as (select 15 union all select n + 1 from ahead where n < 25),
+       days(d) as (select date('now', '+330 minutes', '+' || n || ' days') from ahead)
+     select d from days where cast(strftime('%w', d) as integer) between 1 and 6 order by random() limit 1`,
   )
 
   await page.goto(`/admin/appointments/new?phone=${phone.local}&name=E2E%20Walk%20In`)
@@ -179,12 +179,12 @@ test('reception books a walk-in and that time disappears from online booking', a
 
   const id = page.url().split('/admin/appointments/')[1].split('?')[0]
   const [appt] = await sql<{ status: string; source: string; payment_mode: string; created_by: string | null }>(
-    `select status, source, payment_mode, created_by from public.appointments where id = $1`,
+    `select status, source, payment_mode, created_by from appointments where id = ?`,
     [id],
   )
   expect(appt).toMatchObject({ status: 'confirmed', source: 'phone', payment_mode: 'at_clinic' })
   expect(appt.created_by).not.toBeNull()
-  const audits = await sql(`select 1 from public.audit_log where entity = 'appointment' and entity_id = $1 and action = 'appointment.create_staff'`, [id])
+  const audits = await sql(`select 1 from audit_log where entity = 'appointment' and entity_id = ? and action = 'appointment.create_staff'`, [id])
   expect(audits.length).toBe(1)
 
   // Online, the same time is shown as taken (not a link).
