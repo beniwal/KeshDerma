@@ -5,7 +5,7 @@ import path from 'node:path'
 import * as schema from './schema'
 
 /** Everything the site stores: the database, public uploads and private documents. Shared by every release. */
-export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? path.join(process.cwd(), 'data'))
+export const DATA_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? path.join(/*turbopackIgnore: true*/ process.cwd(), 'data'))
 export const DB_FILE = path.join(DATA_DIR, 'keshderma.db')
 /** Public images, served at /uploads/<path>. */
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads')

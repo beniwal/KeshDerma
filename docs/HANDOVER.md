@@ -2,17 +2,17 @@
 
 Last updated 14 Nov 2026. All six workstreams are finished and integrated. This file records how the build was verified, what each workstream built, and what is still needed before launch. The approved plan is in `~/.claude/plans/https-www-keshayurved-com-https-www-arog-misty-gosling.md`. Architecture rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Verification on 14 Nov
+## Verification on 14 Nov (after the move from Supabase to SQLite)
 
 | Check | Result |
 |---|---|
-| `pnpm db:reset` (6 migrations, 4 seed files) | Clean |
+| `pnpm db:reset` (2 migrations, starter content, local staff logins) | Clean |
 | `pnpm typecheck` | Clean |
 | `pnpm lint` | Clean |
-| `pnpm test` (unit and database) | 308 passed in 28 files |
-| `pnpm build` | Succeeds: 209 pages, no warnings |
-| Admin dashboard and sidebar links | All resolve; target pages read their query filters |
-| `pnpm test:e2e` (7 specs, phone and desktop, 84 tests) | 80 pass, 4 skipped by design. The full run had 6 failures: 5 owner tests (two-factor was off in `.env.local`) and 1 hydration-timing flake, which is now fixed. Re-runs of those specs passed with owner two-factor on. |
+| `pnpm test` (unit and database, on a throwaway SQLite file) | 340 passed in 29 files |
+| `pnpm build` | Succeeds: 208 pages, no warnings |
+| `pnpm test:e2e` (7 specs, phone and desktop, 84 tests) | 80 pass, 4 skipped by design. The first full run had 6 failures: 5 owner tests because `ADMIN_REQUIRE_OWNER_MFA=false` in `.env.local` (they expect two-factor), and 1 blog test that failed when Next streamed the metadata, which now accepts that. Re-runs of the admin, payments and blog specs with two-factor on passed. |
+| Server deploy (`deploy/remote-deploy.sh`) in a Linux container with Node 22 and PM2 | First deploy creates the database and the owner from `ADMIN_EMAIL`; a second deploy backs the database up, reuses the build cache and goes live. |
 
 Not done yet: Lighthouse on throttled mobile, Google Rich Results Test, and a sandbox send of a WhatsApp and an email template. These need a deployed URL or real keys.
 

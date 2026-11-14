@@ -64,8 +64,9 @@ test.describe('public blog', () => {
     expect(ld.some((d) => d['@type'] === 'FAQPage')).toBe(true)
     expect(ld.some((d) => d['@type'] === 'BreadcrumbList')).toBe(true)
 
-    // hreflang only for the languages this post exists in (it has a Hindi version).
-    await expect(page.locator('link[rel="alternate"][hreflang="hi-IN"]')).toHaveAttribute('href', /\/hi\/blog\/hair-fall-in-monsoon-ayurvedic-guide$/)
+    // hreflang only for the languages this post exists in (it has a Hindi version). When the page's data
+    // isn't cached yet, Next streams the metadata and the browser briefly holds a second, identical copy.
+    await expect(page.locator('link[rel="alternate"][hreflang="hi-IN"]').first()).toHaveAttribute('href', /\/hi\/blog\/hair-fall-in-monsoon-ayurvedic-guide$/)
   })
 
   test('Hindi URL of an English-only post shows a notice and canonicalises to English', async ({ page }) => {
