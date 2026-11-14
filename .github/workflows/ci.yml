@@ -1,0 +1,31 @@
+name: Check
+
+# Lint, type-check and unit tests. Runs on pull requests, and the deploy
+# workflow calls it first, so a commit that fails here never reaches the
+# database or the server. The database tests need a local Supabase, so they
+# run on developer machines only (README, Testing notes).
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm exec vitest run tests/unit

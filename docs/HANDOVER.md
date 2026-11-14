@@ -165,7 +165,7 @@ All six workstreams finished on 14 Nov. Each section lists what it built, how it
 
 People, not code, need to do these:
 
-1. **Accounts and keys:** Razorpay (test, then live after KYC), Meta WhatsApp templates in English and Hindi, Resend, Google Places and Calendar, Turnstile, and Supabase and Vercel in Mumbai. See the README's "Going live" section.
+1. **Accounts and keys:** Razorpay (test, then live after KYC), Meta WhatsApp templates in English and Hindi, Resend, Google Places and Calendar, Turnstile, and Supabase in Mumbai. See the README's "Going live" section. The app deploys to the Plesk server shared with rnch.org on every push to `main` ([deploy/README.md](../deploy/README.md)).
 2. **Clinic facts:** the doctor's full name, qualifications, registration number and photo; the address, hours and phones; GSTIN; the Google Place ID; real fees and the cancellation policy; gallery photos.
 3. **Content review:**
    - The doctor reviews every condition, treatment and blog page; each is flagged until marked reviewed.

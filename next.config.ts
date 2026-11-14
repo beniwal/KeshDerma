@@ -12,6 +12,8 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // The deploy ships .next/standalone (server.js plus only the node_modules it needs) to the server.
+  output: 'standalone',
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

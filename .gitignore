@@ -45,6 +45,10 @@ next-env.d.ts
 # local scratch
 .tmp/
 
+# Supabase CLI state
+/supabase/.branches/
+/supabase/.temp/
+
 # Playwright output
 /test-results/
 /playwright-report/

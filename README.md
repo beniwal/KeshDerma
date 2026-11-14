@@ -19,7 +19,7 @@ Conventions and architecture are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Payments | Razorpay: Checkout with UPI intent, hosted fallback, Payment Links, refunds |
 | Messages | WhatsApp Cloud API (Meta) and Resend email |
 | Other | Google Calendar sync, Google reviews via Places API (New), Cloudflare Turnstile |
-| Hosting | Vercel for the app and Supabase cloud for data |
+| Hosting | The app on the Plesk server shared with rnch.org (PM2 behind nginx, deployed by GitHub Actions); data in Supabase cloud |
 
 ## Run it locally
 
@@ -76,7 +76,7 @@ Without API keys, WhatsApp, email, Razorpay, Google and Turnstile run in develop
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Dev server on port 3100 |
-| `pnpm build` / `pnpm start` | Production build and server |
+| `pnpm build` / `pnpm start` | Production build and server. The build is standalone, so `start` prints a warning; it still works. |
 | `pnpm typecheck` | Generate route types and run TypeScript |
 | `pnpm lint` | ESLint |
 | `pnpm test` | Unit tests and database tests (Vitest; the database tests need local Supabase) |
@@ -105,13 +105,15 @@ src/messages/{en,hi}/    interface text per area
 supabase/migrations/     schema, row-level security, storage, scheduled jobs
 supabase/seeds/          placeholder clinic data, sample content (clearly marked)
 tests/                   unit, database and end-to-end tests
+deploy/                  server deploy script and the deployment guide
+.github/workflows/       checks on pull requests, deploys on push to main
 ```
 
 ## Going live
 
 ### 1. Accounts the clinic needs
 
-1. **Supabase.** Create a project in the Mumbai region (ap-south-1). Run the migrations with `supabase link` and `supabase db push`. Do **not** load `supabase/seeds/00_core.sql` staff logins in production: create the owner with the invite flow below.
+1. **Supabase.** Create a project in the Mumbai region (ap-south-1). Set `SUPABASE_DB_URL` and the deploy applies the migrations, or push them yourself (see [deploy/README.md](deploy/README.md#database-migrations)). Do **not** load `supabase/seeds/00_core.sql` staff logins in production: create the owner with the invite flow below.
 2. **Razorpay.** Start with test keys, then complete KYC for live keys.
    - Add a webhook to `https://<domain>/api/razorpay/webhook` with these events: `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`, `payment_link.paid`.
 3. **WhatsApp Business (Meta).**
@@ -123,9 +125,7 @@ tests/                   unit, database and end-to-end tests
    - Enable Places API (New) and create an API key restricted to it.
    - Create a service account for Calendar and share the doctor's calendar with it ("Make changes to events").
 6. **Cloudflare Turnstile.** Create a site key for the domain.
-7. **Vercel.**
-   - Import the repository and set every variable from `.env.example`.
-   - Use the Mumbai region (bom1) if the plan allows it.
+7. **Server and deploys.** The app runs on the Plesk server shared with rnch.org. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the Plesk subscription, nginx and the GitHub secrets, including every variable from `.env.example`.
 
 ### 2. Scheduled jobs
 

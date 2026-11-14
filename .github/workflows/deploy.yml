@@ -1,0 +1,156 @@
+name: Deploy
+
+# main deploys to live, dev to staging; "Run workflow" deploys the chosen
+# branch to any environment. Every credential and setting lives on GitHub (see
+# deploy/README.md). The app is migrated and built here, then sent over SSH as
+# a standalone bundle to /var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next, as a
+# non-root user. The server never sees the repository or any GitHub token.
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy to
+        type: environment
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_ENV: ${{ inputs.environment || (github.ref_name == 'main' && 'live') || 'staging' }}
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || (github.ref_name == 'main' && 'live') || 'staging' }}
+    concurrency:
+      group: deploy-${{ inputs.environment || (github.ref_name == 'main' && 'live') || 'staging' }}
+      cancel-in-progress: false
+    timeout-minutes: 20
+    env:
+      PROJECT_NAME: ${{ vars.PROJECT_NAME }}
+      DOMAIN: ${{ vars.DOMAIN }}
+      SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+      # rnch.org's app already listens on 3300 on this server.
+      APP_PORT: ${{ vars.APP_PORT || '3400' }}
+      PM2_APP_NAME: ${{ vars.PM2_APP_NAME }}
+      KEEP_RELEASES: ${{ vars.KEEP_RELEASES || '5' }}
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - name: Check settings
+        env:
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          # Secrets rather than variables: a public repository's run logs are public, and GitHub masks secrets in them.
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          fail() { echo "::error::$1"; failed=1; }
+          failed=0
+          for name in APP_ENV_FILE SSH_PRIVATE_KEY SSH_KNOWN_HOSTS SSH_HOST SSH_USER PROJECT_NAME DOMAIN; do
+            [ -n "${!name}" ] || fail "$name is not set for $DEPLOY_ENV (see deploy/README.md)"
+          done
+          # These are spliced into remote shell commands, paths and the PM2 config.
+          # Empty values were reported above, so each check skips them.
+          [[ $DEPLOY_ENV =~ ^[A-Za-z0-9_-]+$ ]] || fail "Environment names may only contain letters, digits, _ -"
+          [[ -z $PROJECT_NAME || $PROJECT_NAME =~ ^[a-z0-9_-]+$ ]] || fail "PROJECT_NAME may only contain lower-case letters, digits, _ -"
+          [[ $PROJECT_NAME != *next ]] || fail "PROJECT_NAME is the bare name, e.g. keshderma. The deploy adds next to make the folder name"
+          [[ -z $DOMAIN || $DOMAIN =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || fail "DOMAIN must be a domain name, e.g. keshderma.in"
+          [[ -z $SSH_HOST || $SSH_HOST =~ ^[A-Za-z0-9.-]+$ ]] || fail "SSH_HOST must be a hostname or IPv4 address"
+          [[ -z $SSH_USER || $SSH_USER =~ ^[A-Za-z0-9._-]+$ ]] || fail "SSH_USER may only contain letters, digits, . _ -"
+          [ "$SSH_USER" != root ] || fail "SSH_USER must be the subscription's own user, not root"
+          [[ -z $PM2_APP_NAME || $PM2_APP_NAME =~ ^[A-Za-z0-9._-]+$ ]] || fail "PM2_APP_NAME may only contain letters, digits, . _ -"
+          [[ $SSH_PORT =~ ^[0-9]+$ && $KEEP_RELEASES =~ ^[1-9][0-9]*$ && $APP_PORT =~ ^[0-9]+$ ]] || fail "APP_PORT, SSH_PORT and KEEP_RELEASES must be numbers (KEEP_RELEASES at least 1)"
+          # GitHub masks every line of a secret in the log, so these messages
+          # name the setting without quoting the line.
+          if [ -n "$APP_ENV_FILE" ]; then
+            for name in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY; do
+              grep -q "^$name=." <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE has no $name"
+            done
+            for name in APP_TOKEN_SECRET CRON_SECRET; do
+              grep -Eq "^$name=.{32,}" <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE needs a $name of at least 32 characters (openssl rand -hex 32)"
+            done
+            ! grep -Eq "^[A-Z_]+=[\"']?https?://(([^/]*\.)?(test|local|localhost)|127\.0\.0\.1)([:/\"']|$)" <<<"$APP_ENV_FILE" \
+              || fail "APP_ENV_FILE still points at a local address (localhost, 127.0.0.1, .test or .local). Use this environment's real URLs"
+            ! grep -Eq "^ADMIN_REQUIRE_OWNER_MFA=[\"']?false" <<<"$APP_ENV_FILE" \
+              || echo "::warning::APP_ENV_FILE sets ADMIN_REQUIRE_OWNER_MFA=false, so the owner can sign in without two-factor"
+          fi
+          # The standard layout: one folder per domain and project.
+          {
+            echo "DEPLOY_PATH=/var/www/vhosts/$DOMAIN/${PROJECT_NAME}next"
+            echo "PM2_APP_NAME=${PM2_APP_NAME:-${PROJECT_NAME}next-$DEPLOY_ENV}"
+          } >> "$GITHUB_ENV"
+          exit "$failed"
+
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Write environment file
+        env:
+          APP_ENV_FILE: ${{ secrets.APP_ENV_FILE }}
+        run: |
+          # next build inlines NEXT_PUBLIC_* from it and copies it into the
+          # standalone bundle, where server.js reads the rest on startup.
+          install -m 600 /dev/null .env.production
+          printf '%s\n' "$APP_ENV_FILE" > .env.production
+
+      - name: Apply database migrations
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          # Before the build, which prerenders public pages from the live
+          # database: new code may read columns that only its migrations add.
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::notice::SUPABASE_DB_URL is not set for $DEPLOY_ENV, so no migrations were applied. Push them yourself (deploy/README.md, Database migrations)."
+            exit 0
+          fi
+          pnpm exec supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+      - name: Build
+        run: pnpm build
+
+      - name: Package release
+        run: |
+          release_id="$(date -u +%Y%m%d%H%M%S)-${GITHUB_SHA::7}"
+          echo "RELEASE_ID=$release_id" >> "$GITHUB_ENV"
+          out=.next/standalone
+          [ -f $out/server.js ] || { echo "::error::No standalone build. Is output: 'standalone' still set in next.config.ts?"; exit 1; }
+          [ -f $out/.env.production ] || { echo "::error::The build did not copy .env.production into the bundle"; exit 1; }
+          # server.js serves these itself once they sit next to it.
+          cp -r public $out/
+          cp -r .next/static $out/.next/
+          echo "$GITHUB_SHA" > $out/REVISION
+          tar -czf release.tgz -C $out .
+          du -h release.tgz
+
+      - name: Upload and activate
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          remote() {
+            ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" "$@"
+          }
+          vhost=/var/www/vhosts/$DOMAIN
+          remote "[ -d $vhost ] || { echo '::error::$vhost does not exist on the server. Check DOMAIN.'; exit 1; }
+            mkdir -p $DEPLOY_PATH/releases && cat > $DEPLOY_PATH/releases/$RELEASE_ID.tgz" < release.tgz
+          remote bash -s -- "$DEPLOY_PATH" "$DEPLOY_ENV" "$RELEASE_ID" "$PM2_APP_NAME" "$APP_PORT" "$KEEP_RELEASES" < deploy/remote-deploy.sh
