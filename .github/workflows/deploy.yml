@@ -104,9 +104,11 @@ jobs:
             printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
             printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
             deploy_path=$site_dir/${PROJECT_NAME}next
-            # Prints "ok", "no-site", or the first folder the deploy user can't write to.
+            # Prints "ok", "no-site", or the first path the deploy writes to that the user can't write.
+            # Anything else in the folder (e.g. a leftover git checkout) is never touched, so not checked.
             probe="if [ ! -d '$site_dir' ]; then echo no-site; elif [ -e '$deploy_path' ]; then
-              bad=\$(find '$deploy_path' -maxdepth 2 ! -writable -print -quit 2>/dev/null); echo \${bad:-ok}
+              bad=; for f in '$deploy_path' '$deploy_path/releases' '$deploy_path/data' '$deploy_path/backups' '$deploy_path/ecosystem.config.js' '$deploy_path/.environment'; do
+                if [ -e \"\$f\" ] && [ ! -w \"\$f\" ]; then bad=\$f; break; fi; done; echo \${bad:-ok}
             elif [ -w '$site_dir' ]; then echo ok; else echo '$site_dir'; fi"
             if ! out=$(ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
                 -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$SSH_USER@$SSH_HOST" "$probe" 2>&1); then
