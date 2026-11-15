@@ -1,0 +1,25 @@
+{
+  "name": "@keshderma/ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The building blocks both apps' screens use (cards, buttons, fields, chips, the time-slot picker), in the website's colours.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@keshderma/contract": "workspace:*",
+    "@keshderma/shared": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "~6.0.3"
+  }
+}

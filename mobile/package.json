@@ -1,0 +1,11 @@
+{
+  "name": "keshderma-mobile",
+  "private": true,
+  "description": "KeshDerma's iOS and Android apps (Expo): the staff app in apps/admin and the patient app in apps/patient.",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
+  },
+  "packageManager": "pnpm@10.33.2"
+}

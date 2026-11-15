@@ -1,0 +1,13 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "base": { "node": "22.19.0", "pnpm": "10.33.2" },
+    "preview": { "extends": "base", "distribution": "internal", "channel": "preview" },
+    "production": { "extends": "base", "autoIncrement": true, "channel": "production" }
+  },
+  "submit": {
+    "production": {
+      "android": { "track": "internal", "releaseStatus": "draft" }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+name: Mobile
+
+# Type-check, lint and test the Expo apps in mobile/, and bundle both apps for iOS and Android
+# (catches import and build errors without Xcode or the Android SDK). Device builds run on EAS.
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'src/lib/api/v1/contract/**'
+      - '.github/workflows/mobile-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'src/lib/api/v1/contract/**'
+      - '.github/workflows/mobile-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      # The apps use a copy of the /api/v1 contract; it must match src/.
+      - run: node scripts/sync-contract.mjs --check
+        working-directory: .
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r typecheck
+      - run: pnpm -r lint
+      - run: pnpm -r test
+      - run: pnpm --filter keshderma-admin bundle:check
+      - run: pnpm --filter keshderma-patient bundle:check
