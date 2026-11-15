@@ -1,0 +1,94 @@
+name: Android APK
+
+# Builds the admin app as a signed APK that staff install directly, without Google Play. Runs on
+# every push to the `apk` branch that touches the apps, or by hand (Actions → Android APK → Run
+# workflow, branch `apk`). The APK is under the run's "Artifacts" for 90 days.
+# How staff install and update it: docs/STORE-SUBMISSION.md, "APK without the stores".
+#
+# Secrets: ANDROID_ADMIN_KEYSTORE (the PKCS12 signing key, base64) and
+# ANDROID_ADMIN_KEYSTORE_PASSWORD. Every APK must be signed with the same key, or phones refuse it
+# as an update; the master copy is kept outside the repo.
+on:
+  push:
+    branches: [apk]
+    paths:
+      - 'mobile/**'
+      - 'src/lib/api/v1/contract/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Each APK needs a higher version code than the last one to install over it.
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Unpack the signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_ADMIN_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_ADMIN_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Add the ANDROID_ADMIN_KEYSTORE and ANDROID_ADMIN_KEYSTORE_PASSWORD secrets."
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/admin.p12"
+          keytool -list -keystore "$RUNNER_TEMP/admin.p12" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias keshderma-admin > /dev/null
+      - run: node scripts/sync-contract.mjs --check
+      - run: pnpm install --frozen-lockfile && pnpm -r typecheck && pnpm -r test
+        working-directory: mobile
+      - name: Generate the Android project
+        working-directory: mobile/apps/admin
+        run: CI=1 npx expo prebuild --platform android --no-install
+      - name: Build the signed APK
+        working-directory: mobile/apps/admin/android
+        env:
+          KD_ANDROID_KEYSTORE: ${{ runner.temp }}/admin.p12
+          KD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_ADMIN_KEYSTORE_PASSWORD }}
+          KD_ANDROID_KEY_ALIAS: keshderma-admin
+        # Real phones only (64- and 32-bit ARM), which keeps the APK small.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Check the signature and name the file
+        id: apk
+        working-directory: mobile/apps/admin
+        run: |
+          VERSION=$(npx expo config --type public --json | jq -r .version)
+          NAME="keshderma-admin-$VERSION-$ANDROID_VERSION_CODE.apk"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          SIGNER=$("$BUILD_TOOLS/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep "certificate DN")
+          echo "$SIGNER"
+          # A debug-signed APK would install, but could never be updated by a properly signed one.
+          echo "$SIGNER" | grep -q "CN=KeshDerma Clinic" || { echo "::error::The APK is not signed with the clinic's key."; exit 1; }
+          mv android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/${{ steps.apk.outputs.name }}
+          archive: false
+          retention-days: 90
+          if-no-files-found: error
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/admin.p12"
