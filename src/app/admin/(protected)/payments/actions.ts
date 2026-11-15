@@ -8,7 +8,7 @@ import { db, payments } from '@/lib/db'
 import { audit } from '@/lib/audit'
 import { normalizePhone } from '@/lib/phone'
 import { failure, str, zodFailure, type ActionState } from '@/lib/admin/action-state'
-import { PaymentError } from '@/lib/payments/data'
+import { paymentErrorText } from '@/lib/payments/errors'
 import { rupeesToPaise } from '@/lib/payments/math'
 import { cancelPaymentLinkFor, createPaymentLinkFor, resendPaymentLink } from '@/lib/payments/links'
 import { recordDeskPayment } from '@/lib/payments/desk'
@@ -16,30 +16,6 @@ import { refundPayment } from '@/lib/payments/refunds'
 import { resendPaymentReceipt } from '@/lib/payments/notifications'
 import { createInvoiceForPayment } from '@/lib/invoices'
 import { isMockMode } from '@/lib/razorpay/config'
-
-const ERRORS: Record<PaymentError['code'], string> = {
-  payments_disabled: 'Online payments are not configured (add the Razorpay keys).',
-  not_found: 'Not found.',
-  not_held: 'This booking is not waiting for payment.',
-  not_online: 'This booking is not set to pay online.',
-  no_fee: 'This booking has no fee.',
-  hold_expired: 'The slot hold has ended.',
-  not_refundable: 'Only captured payments can be refunded.',
-  refund_exceeds_payment: 'That is more than is left to refund on this payment.',
-  provider_error: 'Razorpay rejected the request.',
-  no_provider_payment: 'This payment has no Razorpay payment id to refund.',
-  already_paid: 'This booking already has a payment recorded.',
-  invalid: 'This action is not allowed for this payment.',
-}
-
-function errorText(err: unknown): string {
-  if (err instanceof PaymentError) {
-    const base = ERRORS[err.code]
-    return err.message && err.message !== err.code ? `${base} ${err.message}`.trim() : base
-  }
-  console.error('[admin/payments] action failed', err instanceof Error ? err.message : err)
-  return 'Something went wrong. Please try again.'
-}
 
 const amountField = z
   .string()
@@ -102,7 +78,7 @@ export async function createPaymentLinkAction(_prev: ActionState, fd: FormData):
     )
     id = res.paymentId
   } catch (err) {
-    return failure(errorText(err))
+    return failure(paymentErrorText(err))
   }
   revalidatePath('/admin/payments', 'layout')
   redirect(`/admin/payments/${id}?notice=link_sent`)
@@ -117,7 +93,7 @@ export async function resendLinkAction(fd: FormData): Promise<void> {
   try {
     await resendPaymentLink(id, user)
   } catch (err) {
-    notice = `error:${errorText(err)}`
+    notice = `error:${paymentErrorText(err)}`
   }
   revalidatePath('/admin/payments', 'layout')
   redirect(`${returnTo(fd, id)}notice=${encodeURIComponent(notice)}`)
@@ -130,7 +106,7 @@ export async function cancelLinkAction(fd: FormData): Promise<void> {
   try {
     await cancelPaymentLinkFor(id, user)
   } catch (err) {
-    notice = `error:${errorText(err)}`
+    notice = `error:${paymentErrorText(err)}`
   }
   revalidatePath('/admin/payments', 'layout')
   redirect(`${returnTo(fd, id)}notice=${encodeURIComponent(notice)}`)
@@ -152,7 +128,7 @@ export async function simulateLinkPaidAction(fd: FormData): Promise<void> {
     await simulatePaymentLinkPaid(id)
     await audit(user, 'payment_link.simulate_paid', 'payment', id, {})
   } catch (err) {
-    notice = `error:${errorText(err)}`
+    notice = `error:${paymentErrorText(err)}`
   }
   revalidatePath('/admin/payments', 'layout')
   redirect(`/admin/payments/${id}?notice=${encodeURIComponent(notice)}`)
@@ -170,7 +146,7 @@ export async function resendReceiptAction(fd: FormData): Promise<void> {
     if (!sent) notice = 'error:No patient contact on this payment.'
     await audit(user, 'invoice.resend', 'payment', id, { after: { sent } })
   } catch (err) {
-    notice = `error:${errorText(err)}`
+    notice = `error:${paymentErrorText(err)}`
   }
   revalidatePath('/admin/payments', 'layout')
   const back = str(fd, 'return') === 'invoices' ? '/admin/payments?tab=invoices&' : `/admin/payments/${id}?`
@@ -212,7 +188,7 @@ export async function refundAction(_prev: ActionState, fd: FormData): Promise<Ac
     const refund = await refundPayment(payment, { amountPaise }, parsed.data.reason, user)
     if (!refund) return failure('Nothing left to refund on this payment.')
   } catch (err) {
-    return failure(errorText(err))
+    return failure(paymentErrorText(err))
   }
   revalidatePath('/admin/payments', 'layout')
   redirect(`/admin/payments/${payment.id}?notice=refunded`)
@@ -236,7 +212,7 @@ export async function recordDeskPaymentAction(_prev: ActionState, fd: FormData):
     const row = await recordDeskPayment({ ref: parsed.data.ref, amountPaise: parsed.data.amount, method: parsed.data.method, note: parsed.data.note || null }, user)
     id = row.id
   } catch (err) {
-    return failure(errorText(err))
+    return failure(paymentErrorText(err))
   }
   revalidatePath('/admin/payments', 'layout')
   redirect(`/admin/payments/${id}?notice=desk_recorded`)

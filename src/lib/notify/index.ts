@@ -12,13 +12,13 @@ export type { WhatsAppTemplateName } from './whatsapp'
 type Links = { appointmentId?: string | null; paymentId?: string | null }
 
 type LogRow = {
-  channel: 'whatsapp' | 'email'
+  channel: 'whatsapp' | 'email' | 'sms'
   template: string
   recipient: string
   payload: { [key: string]: Json | undefined }
 } & Links
 
-async function logStart(row: LogRow): Promise<string | null> {
+export async function logStart(row: LogRow): Promise<string | null> {
   try {
     const inserted = db
       .insert(notification_log)
@@ -41,7 +41,7 @@ async function logStart(row: LogRow): Promise<string | null> {
   }
 }
 
-async function logFinish(
+export async function logFinish(
   id: string | null,
   status: 'sent' | 'failed' | 'skipped',
   extra: { providerId?: string; error?: string } = {},

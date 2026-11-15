@@ -8,10 +8,13 @@ import { clientIp, rateLimit } from '@/lib/security/guard'
 import { audit } from '@/lib/audit'
 import { failure, success, str, type ActionState } from '@/lib/admin/action-state'
 import { createSession, deleteSession } from '@/lib/auth/session'
-import { checkPassword, hashPassword, passwordSchema } from '@/lib/auth/password'
+import { hashPassword, passwordSchema } from '@/lib/auth/password'
 import { consumeAuthLink, peekAuthLink, sendPasswordLink } from '@/lib/auth/links'
-import { newTotpSecret, totpQrDataUrl, totpUri, verifyTotp } from '@/lib/auth/totp'
+import { totpQrDataUrl } from '@/lib/auth/totp'
 import { getStaff } from '@/lib/auth/staff'
+import { verifyStaffPassword } from '@/lib/auth/sign-in'
+import { beginMfaEnrollment, checkMfaCode } from '@/lib/auth/mfa'
+import { revokeStaffAppSessions } from '@/lib/auth/app-sessions'
 
 function safeNext(next: string): string {
   return next.startsWith('/admin') && !next.startsWith('//') ? next : '/admin'
@@ -23,21 +26,10 @@ export async function signIn(_prev: ActionState, fd: FormData): Promise<ActionSt
   const next = safeNext(str(fd, 'next') || '/admin')
   if (!email || !password) return failure('Enter your email and password.')
 
-  const ip = await clientIp()
-  if (!(await rateLimit('admin-login', `${ip}:${email}`, 8, 900))) {
-    return failure('Too many sign-in attempts. Wait 15 minutes and try again.')
-  }
-
-  const user = db.select().from(users).where(eq(users.email, email)).get()
-  if (!checkPassword(password, user?.password_hash) || !user) return failure('Email or password is incorrect.')
-
-  const member = db.select({ active: staff.active }).from(staff).where(eq(staff.user_id, user.id)).get()
-  if (!member?.active) return failure('This account does not have admin access.')
-
-  db.update(users).set({ last_sign_in_at: iso() }).where(eq(users.id, user.id)).run()
+  const result = await verifyStaffPassword(email, password, await clientIp())
+  if (!result.ok) return failure(result.message)
   // Two-factor, when the account has it, raises the session to aal2 on the next screen.
-  await createSession({ uid: user.id, aal: 'aal1' })
-  await audit({ id: user.id, email }, 'auth.sign_in', 'staff', user.id)
+  await createSession({ uid: result.userId, aal: 'aal1' })
   redirect(next)
 }
 
@@ -78,6 +70,8 @@ export async function setPassword(_prev: ActionState, fd: FormData): Promise<Act
   if (!user) return failure('This account no longer exists.')
   const now = iso()
   db.update(users).set({ password_hash: hashPassword(password), password_changed_at: now, last_sign_in_at: now }).where(eq(users.id, link.userId)).run()
+  // Older sessions are refused anyway (password_changed_at); ending them also clears the devices list.
+  revokeStaffAppSessions(link.userId, 'password_changed')
   await audit({ id: link.userId, email: user.email }, 'auth.set_password', 'staff', link.userId)
   await createSession({ uid: link.userId, aal: 'aal1' })
   redirect('/admin')
@@ -89,10 +83,9 @@ export type MfaEnrollment = { qr: string; secret: string } | { error: string }
 export async function startMfaEnrollment(): Promise<MfaEnrollment> {
   const user = await getStaff()
   if (!user) return { error: 'Your session has ended. Sign in again.' }
-  if (user.hasVerifiedFactor) return { error: 'Two-factor sign-in is already set up for this account.' }
-  const secret = newTotpSecret()
-  db.update(users).set({ totp_pending_secret: secret }).where(eq(users.id, user.id)).run()
-  return { qr: await totpQrDataUrl(totpUri(secret, user.email)), secret }
+  const started = beginMfaEnrollment(user)
+  if (!started.ok) return { error: started.error }
+  return { qr: await totpQrDataUrl(started.uri), secret: started.secret }
 }
 
 /**
@@ -102,24 +95,8 @@ export async function startMfaEnrollment(): Promise<MfaEnrollment> {
 export async function verifyMfaCode(code: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await getStaff()
   if (!user) return { ok: false, error: 'Your session has ended. Sign in again.' }
-  if (!(await rateLimit('admin-mfa', user.id, 10, 900))) {
-    return { ok: false, error: 'Too many attempts. Wait 15 minutes and try again.' }
-  }
-  const row = db.select().from(users).where(eq(users.id, user.id)).get()
-  if (!row) return { ok: false, error: 'Your session has ended. Sign in again.' }
-
-  const enrolling = !row.totp_confirmed_at
-  const secret = enrolling ? row.totp_pending_secret : row.totp_secret
-  if (!secret) return { ok: false, error: 'Start two-factor setup again.' }
-  const step = verifyTotp(secret, code, row.totp_last_step)
-  if (step === null) return { ok: false, error: 'That code did not match. Check the time on your phone and try again.' }
-
-  const now = iso()
-  db.update(users)
-    .set(enrolling ? { totp_secret: secret, totp_pending_secret: null, totp_confirmed_at: now, totp_last_step: step } : { totp_last_step: step })
-    .where(eq(users.id, user.id))
-    .run()
-  if (enrolling) await audit({ id: user.id, email: user.email }, 'auth.mfa_enrolled', 'staff', user.id)
+  const checked = await checkMfaCode(user, code)
+  if (!checked.ok) return { ok: false, error: checked.error }
   await createSession({ uid: user.id, aal: 'aal2' })
   return { ok: true }
 }

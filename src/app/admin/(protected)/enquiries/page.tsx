@@ -1,9 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { and, count, desc, eq, or } from 'drizzle-orm'
 import { requireRole, can } from '@/lib/auth/staff'
-import { db, enquiries } from '@/lib/db'
-import { contains } from '@/lib/db/sql'
+import { ENQUIRY_STATUSES as STATUSES, enquiryCounts, isEnquiryStatus, listEnquiries } from '@/lib/enquiries/admin'
 import { PageHeader, Table, THead, TH, TR, TD, StatusChip, EmptyState, Tabs, SearchBox, Pagination } from '@/components/admin/ui'
 import { formatDate, formatPhone } from '@/lib/format'
 import { waLink } from '@/lib/phone'
@@ -13,32 +11,18 @@ import { setEnquiryStatus } from './actions'
 export const metadata: Metadata = { title: 'Enquiries' }
 export const instant = false
 
-const STATUSES = ['new', 'contacted', 'booked', 'closed'] as const
 const PAGE_SIZE = 25
 
 export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/enquiries'>) {
   const user = await requireRole('enquiries')
   const sp = await searchParams
-  const status = typeof sp.status === 'string' && (STATUSES as readonly string[]).includes(sp.status) ? sp.status : 'new'
+  const status = sp.status === 'all' || isEnquiryStatus(sp.status) ? sp.status : 'new'
   const q = typeof sp.q === 'string' ? sp.q.trim() : ''
   const page = Math.max(1, Number(sp.page) || 1)
 
   // Every staff role with this permission sees all enquiries; editing is limited by enquiriesEdit.
-  const where = and(
-    status !== 'all' ? eq(enquiries.status, status as (typeof STATUSES)[number]) : undefined,
-    q ? or(contains(enquiries.name, q), contains(enquiries.phone, q.replace(/\D/g, ''))) : undefined,
-  )
-  const rows = await db.query.enquiries.findMany({
-    columns: { id: true, name: true, phone: true, email: true, concern: true, message: true, preferred_time: true, source_page: true, status: true, created_at: true },
-    with: { assigned: { columns: { full_name: true } } },
-    where,
-    orderBy: [desc(enquiries.created_at)],
-    limit: PAGE_SIZE,
-    offset: (page - 1) * PAGE_SIZE,
-  })
-  const total = db.select({ n: count() }).from(enquiries).where(where).get()?.n ?? 0
-
-  const counts = STATUSES.map((s) => db.select({ n: count() }).from(enquiries).where(eq(enquiries.status, s)).get()?.n ?? 0)
+  const { rows, count: total } = await listEnquiries({ status, q, page, pageSize: PAGE_SIZE })
+  const counts = enquiryCounts()
   const canEdit = can(user, 'enquiriesEdit')
 
   return (
@@ -47,7 +31,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
       <Tabs
         active={status}
         items={[
-          ...STATUSES.map((s, i) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: `/admin/enquiries?status=${s}`, count: counts[i] })),
+          ...STATUSES.map((s) => ({ key: s, label: s[0].toUpperCase() + s.slice(1), href: `/admin/enquiries?status=${s}`, count: counts[s] })),
           { key: 'all', label: 'All', href: '/admin/enquiries?status=all' },
         ]}
       />

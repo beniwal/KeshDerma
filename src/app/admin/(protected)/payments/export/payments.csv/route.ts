@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     ['created_ist', 'paid_ist', 'status', 'amount_inr', 'refunded_inr', 'net_inr', 'method', 'provider', 'purpose', 'booking_ref', 'patient', 'phone', 'razorpay_order_id', 'razorpay_payment_id', 'razorpay_payment_link_id', 'attempts', 'payment_id'],
   ]
   for (let page = 1; page <= 50; page++) {
-    const { rows: batch } = await listPayments(filters, page, 1000)
+    const { rows: batch } = await listPayments(user, filters, page, 1000)
     for (const r of batch) {
       const patient = r.patient
       const appt = r.appointment

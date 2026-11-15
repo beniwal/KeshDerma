@@ -6,7 +6,11 @@ import { sha256 } from './tokens'
 
 /** Best-effort client IP from proxy headers. */
 export async function clientIp(): Promise<string> {
-  const h = await headers()
+  return clientIpFrom(await headers())
+}
+
+/** The same, from a request's headers (route handlers that are given the request). */
+export function clientIpFrom(h: Headers): string {
   const fwd = h.get('x-forwarded-for')
   if (fwd) return fwd.split(',')[0].trim()
   return h.get('x-real-ip') ?? 'unknown'

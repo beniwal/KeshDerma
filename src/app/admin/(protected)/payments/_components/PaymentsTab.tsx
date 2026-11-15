@@ -2,13 +2,14 @@ import Link from 'next/link'
 import { EmptyState, Pagination, Table, TD, TH, THead, TR } from '@/components/admin/ui'
 import { formatDate, formatINR, formatPhone } from '@/lib/format'
 import { filtersQuery, listPayments, METHODS, PAYMENT_STATUSES, PROVIDERS, type PaymentFilters } from '@/lib/payments/admin'
+import type { StaffUser } from '@/lib/auth/staff'
 import { isMockId } from '@/lib/razorpay/config'
 import { DevChip, FilterBar, METHOD_LABELS, MethodCell, MiniField, miniControl, Money, PaymentStatus } from './shared'
 
 const PAGE_SIZE = 30
 
-export async function PaymentsTab({ filters, page }: { filters: PaymentFilters; page: number }) {
-  const { rows, count } = await listPayments(filters, page, PAGE_SIZE)
+export async function PaymentsTab({ user, filters, page }: { user: StaffUser; filters: PaymentFilters; page: number }) {
+  const { rows, count } = await listPayments(user, filters, page, PAGE_SIZE)
   const pageTotal = rows.filter((r) => ['captured', 'partially_refunded', 'refunded'].includes(r.status)).reduce((a, r) => a + r.amount_paise, 0)
   return (
     <>

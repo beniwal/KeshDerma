@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ExternalLink, PlayCircle, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { count, desc, eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { db, testimonials } from '@/lib/db'
+import { TESTIMONIAL_STATUSES, listTestimonials, testimonialCounts } from '@/lib/feedback/moderation'
 import { listContent } from '@/lib/data/content'
 import { getReviewsSyncStatus } from '@/lib/reviews/google'
 import { formatDate } from '@/lib/format'
@@ -15,7 +14,7 @@ import { AddTestimonialDialog, EditTestimonialDialog, ModerationButtons, Refresh
 export const metadata: Metadata = { title: 'Feedback' }
 export const instant = false
 
-const STATUSES = ['pending', 'approved', 'rejected'] as const
+const STATUSES = TESTIMONIAL_STATUSES
 type Status = (typeof STATUSES)[number]
 type TabKey = Status | 'google'
 const PAGE_SIZE = 20
@@ -28,7 +27,8 @@ export default async function FeedbackAdminPage({ searchParams }: PageProps<'/ad
   const tab: TabKey = sp.tab === 'google' || (STATUSES as readonly string[]).includes(String(sp.tab)) ? (sp.tab as TabKey) : 'pending'
   const page = Math.max(1, Number(sp.page) || 1)
 
-  const counts = STATUSES.map((s) => db.select({ n: count() }).from(testimonials).where(eq(testimonials.status, s)).get()!.n)
+  const byStatus = testimonialCounts()
+  const counts = STATUSES.map((s) => byStatus[s])
   const conditions = await listContent('condition', 'en').catch(() => [])
   const conditionOptions = conditions.map((c) => ({ slug: c.slug, title: c.title }))
   const conditionTitle = new Map(conditionOptions.map((c) => [c.slug, c.title]))
@@ -73,32 +73,7 @@ async function Queue({
   conditionTitle: Map<string, string>
   conditions: { slug: string; title: string }[]
 }) {
-  const rows = await db.query.testimonials.findMany({
-    columns: {
-      id: true,
-      patient_name: true,
-      display_name: true,
-      city: true,
-      rating: true,
-      body: true,
-      locale: true,
-      youtube_id: true,
-      condition_slug: true,
-      brand: true,
-      source: true,
-      publish_consent: true,
-      status: true,
-      featured: true,
-      is_sample: true,
-      created_at: true,
-      approved_at: true,
-    },
-    with: { appointment: { columns: { id: true, ref: true } } },
-    where: eq(testimonials.status, status),
-    orderBy: [desc(status === 'approved' ? testimonials.featured : testimonials.created_at), desc(testimonials.created_at)],
-    limit: PAGE_SIZE,
-    offset: (page - 1) * PAGE_SIZE,
-  })
+  const rows = await listTestimonials(status, page, PAGE_SIZE)
 
   if (!rows.length) {
     const empty = {

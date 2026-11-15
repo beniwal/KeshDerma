@@ -9,6 +9,7 @@ import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
 import { formatPhone } from '@/lib/format'
 import { notifyEmail, notifyWhatsApp } from '@/lib/notify'
+import { pushToStaff } from '@/lib/notify/staff-push'
 import { emailLayout } from '@/lib/notify/email'
 import {
   cleanSourcePage,
@@ -115,6 +116,7 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
           .join(' · '),
         900,
       )
+      await pushToStaff({ kind: 'enquiry', body: `${data.name} · ${CONCERN_EN[data.concern]} · call ${TIME_EN[data.preferredTime]}`, enquiryId: row.id })
       await notifyWhatsApp(env.receptionWhatsapp ?? clinic.whatsapp, 'staff_alert', [summary])
       if (env.email.receptionEmail) {
         const adminUrl = `${env.siteUrl}/admin/enquiries/${row.id}`

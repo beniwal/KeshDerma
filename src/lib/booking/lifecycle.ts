@@ -18,12 +18,12 @@ import {
   bookedNoticeKind,
   loadAppointment,
   paidPaiseFor,
-  runAfter,
   sendPatientNotice,
   sendStaffAlert,
   syncCalendar,
   type AppointmentContext,
 } from './notices'
+import { runAfter } from '@/lib/after'
 
 export type Actor = { id: string; email: string } | null | undefined
 

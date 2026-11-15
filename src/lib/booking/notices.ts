@@ -1,13 +1,15 @@
 import 'server-only'
-import { after } from 'next/server'
 import { and, eq, inArray } from 'drizzle-orm'
-import { db, appointments, payments } from '@/lib/db'
+import { db, appointments, patients, payments } from '@/lib/db'
 import { env } from '@/lib/env'
 import { getClinicFresh } from '@/lib/settings'
 import type { ClinicSettings } from '@/lib/settings-schema'
 import { tx } from '@/lib/i18n-text'
 import { notifyEmail, notifyWhatsApp } from '@/lib/notify'
+import { pushToStaff } from '@/lib/notify/staff-push'
+import { pushToPatient } from '@/lib/notify/patient-push'
 import { upsertEvent } from '@/lib/calendar/google'
+import { isAppReviewPhone } from '@/lib/patients/review'
 import {
   bookingEmail,
   staffAlertEmail,
@@ -119,12 +121,17 @@ export function bookedNoticeKind(ctx: AppointmentContext, paidPaise: number): 'c
   return ctx.appt.payment_mode === 'at_clinic' ? 'received' : 'confirmed'
 }
 
-/** WhatsApp (always) + email (when the patient gave one) in the appointment's locale. */
+/** WhatsApp (always), email (when the patient gave one) and the patient app, in the appointment's locale. */
 export async function sendPatientNotice(
   kind: PatientNoticeKind,
   ctx: AppointmentContext,
   opts: { manageToken?: string | null; refund?: RefundOutcome } = {},
 ): Promise<void> {
+  // A deleted app account has no contact details left to message.
+  if (ctx.patient.deleted_at) return
+  await pushToPatient(ctx.patient, kind, { startAt: ctx.appt.start_at, appointmentId: ctx.appt.id })
+  // The App Review number belongs to nobody: the reviewer's phone gets the push, nothing else.
+  if (isAppReviewPhone(ctx.patient.phone)) return
   const input = await messageInput(ctx, { manageToken: opts.manageToken })
   const feedbackUrl = `${env.siteUrl}/${input.locale}/feedback?a=${encodeURIComponent(ctx.appt.ref)}`
   const bookUrl = `${env.siteUrl}/${input.locale}/book`
@@ -145,8 +152,22 @@ export async function sendPatientNotice(
   }
 }
 
-/** Front-desk alert on WhatsApp (reception number, else the clinic WhatsApp) and email if configured. */
+/** Whether an appointment was booked by the App Review account (staff are not alerted to those). */
+function isReviewBooking(appointmentId: string): boolean {
+  if (!env.appReview.phone) return false
+  const row = db
+    .select({ phone: patients.phone })
+    .from(appointments)
+    .innerJoin(patients, eq(patients.id, appointments.patient_id))
+    .where(eq(appointments.id, appointmentId))
+    .get()
+  return isAppReviewPhone(row?.phone)
+}
+
+/** Front-desk alert on WhatsApp (reception number, else the clinic WhatsApp), email if configured, and the admin app. */
 export async function sendStaffAlert(text: string, appointmentId: string | null): Promise<void> {
+  if (appointmentId && isReviewBooking(appointmentId)) return
+  await pushToStaff({ kind: 'booking', body: text, appointmentId })
   const clinic = await getClinicFresh()
   const to = env.receptionWhatsapp ?? clinic.whatsapp
   await sendWa(to, whatsapp.staffAlert(text), appointmentId)
@@ -160,7 +181,7 @@ export async function sendStaffAlert(text: string, appointmentId: string | null)
 
 /** Create/update the doctor's Google Calendar event and remember its id. Never throws. */
 export async function syncCalendar(ctx: AppointmentContext): Promise<void> {
-  if (!ctx.doctor.google_calendar_id) return
+  if (!ctx.doctor.google_calendar_id || isAppReviewPhone(ctx.patient.phone)) return
   try {
     const clinic = await getClinicFresh()
     const eventId = await upsertEvent({
@@ -185,21 +206,3 @@ export async function syncCalendar(ctx: AppointmentContext): Promise<void> {
   }
 }
 
-/**
- * Run side effects (messages, calendar) after the response is sent, so a slow provider never
- * delays the patient. Outside a request (scripts, tests) it runs immediately in the background.
- */
-export function runAfter(label: string, fn: () => Promise<unknown>): void {
-  const job = async () => {
-    try {
-      await fn()
-    } catch (err) {
-      console.error(`[booking] ${label} failed`, err instanceof Error ? err.message : err)
-    }
-  }
-  try {
-    after(job)
-  } catch {
-    void job()
-  }
-}

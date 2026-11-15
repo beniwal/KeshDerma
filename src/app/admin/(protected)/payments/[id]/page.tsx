@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { asc, eq, or, sql, type SQL } from 'drizzle-orm'
-import { can, doctorScope, requireRole } from '@/lib/auth/staff'
-import { db, invoices, payment_events, payments, refunds as refundsTable, staff } from '@/lib/db'
+import { can, requireRole } from '@/lib/auth/staff'
+import { getPaymentDetail } from '@/lib/payments/admin'
 import { Card, Chip, DetailList, EmptyState, PageHeader, StatusChip, Table, TD, TH, THead, TR } from '@/components/admin/ui'
 import { CopyButton, SubmitButton } from '@/components/admin/client'
 import { RefundForm } from '@/components/payments/admin/RefundForm'
@@ -22,59 +21,12 @@ export default async function PaymentDetailPage({ params, searchParams }: PagePr
   const user = await requireRole('payments')
   const [{ id }, sp] = await Promise.all([params, searchParams])
   if (!UUID_RE.test(id)) notFound()
-  const p = await db.query.payments.findFirst({
-    with: {
-      appointment: { columns: { id: true, ref: true, start_at: true, status: true, mode: true, payment_mode: true, doctor_id: true } },
-      patient: { columns: { name: true, phone: true, email: true } },
-    },
-    where: eq(payments.id, id),
-  })
-  if (!p) notFound()
-  // A doctor may open only payments for their own appointments.
-  const scope = doctorScope(user)
-  if (scope && p.appointment?.doctor_id !== scope.doctorId) notFound()
+  const detail = await getPaymentDetail(user, id)
+  if (!detail) notFound()
+  const { payment: p, refunds, documents: docs, events, createdBy } = detail
+  const isOwner = user.role === 'owner'
   const appt = p.appointment
   const patient = p.patient
-
-  const isOwner = user.role === 'owner'
-  // As before: refund rows are shown to owner and reception, webhook events to the owner, and the
-  // "Created by" name to the owner (others see it only on payments they created).
-  const refunds = scope
-    ? []
-    : db.select().from(refundsTable).where(eq(refundsTable.payment_id, id)).orderBy(asc(refundsTable.created_at)).all()
-  const docs = db
-    .select({ id: invoices.id, number: invoices.number, kind: invoices.kind, total_paise: invoices.total_paise, issued_at: invoices.issued_at, refund_id: invoices.refund_id })
-    .from(invoices)
-    .where(eq(invoices.payment_id, id))
-    .orderBy(asc(invoices.issued_at))
-    .all()
-  const payload = (path: string) => sql`json_extract(${payment_events.payload}, ${path})`
-  const eventMatches = [
-    p.razorpay_payment_id && eq(payload('$.payload.payment.entity.id'), p.razorpay_payment_id),
-    p.razorpay_order_id && eq(payload('$.payload.payment.entity.order_id'), p.razorpay_order_id),
-    p.razorpay_payment_link_id && eq(payload('$.payload.payment_link.entity.id'), p.razorpay_payment_link_id),
-    p.razorpay_payment_id && eq(payload('$.payload.refund.entity.payment_id'), p.razorpay_payment_id),
-  ].filter((c): c is SQL => Boolean(c))
-  const events =
-    isOwner && eventMatches.length
-      ? db
-          .select({
-            id: payment_events.id,
-            event: payment_events.event,
-            received_at: payment_events.received_at,
-            processed_at: payment_events.processed_at,
-            error: payment_events.error,
-          })
-          .from(payment_events)
-          .where(or(...eventMatches))
-          .orderBy(asc(payment_events.received_at))
-          .limit(50)
-          .all()
-      : []
-  const createdBy =
-    p.created_by && (isOwner || p.created_by === user.id)
-      ? db.select({ full_name: staff.full_name }).from(staff).where(eq(staff.user_id, p.created_by)).get()
-      : undefined
 
   const canEdit = can(user, 'paymentsEdit')
   const canRefund = can(user, 'refunds') && ['captured', 'partially_refunded'].includes(p.status) && p.amount_paise - p.refunded_paise > 0

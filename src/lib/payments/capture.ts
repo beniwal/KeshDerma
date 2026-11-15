@@ -2,6 +2,8 @@ import 'server-only'
 import { after } from 'next/server'
 import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { db, appointments, invoices, payments } from '@/lib/db'
+import { runAfter } from '@/lib/after'
+import { pushToStaff } from '@/lib/notify/staff-push'
 import { recordPaymentFailure } from '@/lib/db/procedures'
 import { iso } from '@/lib/db/time'
 import { audit } from '@/lib/audit'
@@ -148,6 +150,12 @@ export async function applyCapturedPayment(
       before: { status: row.status },
       after: { status: 'captured', razorpay_payment_id: p.id, method: p.method, source: opts.source },
     })
+    // Paid bookings already alert staff as "New booking (paid)"; links and other payments don't.
+    if (current.razorpay_payment_link_id || !current.appointment_id) {
+      runAfter('payment-received-push', () =>
+        pushToStaff({ kind: 'payment', body: `${formatINR(current.amount_paise)} · ${current.purpose}`, paymentId: current.id, appointmentId: current.appointment_id }),
+      )
+    }
   }
 
   if (!current.appointment_id) {

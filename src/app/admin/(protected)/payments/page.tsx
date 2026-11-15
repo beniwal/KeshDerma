@@ -52,10 +52,10 @@ export default async function PaymentsPage({ searchParams }: PageProps<'/admin/p
           { key: 'totals', label: 'Daily totals', href: '/admin/payments?tab=totals' },
         ]}
       />
-      {tab === 'payments' && <PaymentsTab filters={parsePaymentFilters(sp)} page={page} />}
-      {tab === 'links' && <LinksTab filters={parsePaymentFilters({})} page={page} canEdit={canEdit} />}
+      {tab === 'payments' && <PaymentsTab user={user} filters={parsePaymentFilters(sp)} page={page} />}
+      {tab === 'links' && <LinksTab user={user} filters={parsePaymentFilters({})} page={page} canEdit={canEdit} />}
       {tab === 'invoices' && <InvoicesTab filters={parseInvoiceFilters(sp)} page={page} canEdit={canEdit} />}
-      {tab === 'totals' && <TotalsTab sp={sp} />}
+      {tab === 'totals' && <TotalsTab user={user} sp={sp} />}
     </>
   )
 }

@@ -608,6 +608,15 @@
         "items": []
       },
       {
+        "title": "The KeshDerma apps",
+        "body": [
+          "Our patient app signs you in with a one-time code sent by SMS to your mobile number. The code itself is not stored, only a scrambled copy for 10 minutes. Our SMS provider (MSG91) delivers the code.",
+          "If you allow notifications, the app stores a notification token for your phone so we can send appointment updates. Notifications pass through Expo, Apple and Google; they show the clinic, the date and the time, never your health details.",
+          "You can delete your app account in the app (Profile → Delete my account) or by asking us. The account deletion page on this website explains what is deleted and what we must keep."
+        ],
+        "items": []
+      },
+      {
         "title": "Grievance officer and contact",
         "body": [
           "For questions, requests or complaints about your personal data, contact our Grievance Officer at {email} or {phone}, or write to {address}. We will acknowledge your request promptly and respond within the time required by law."
@@ -803,6 +812,53 @@
         "title": "Emergencies",
         "body": [
           "This website and our WhatsApp line are not for emergencies. In a medical emergency, call 112 or go to the nearest hospital."
+        ],
+        "items": []
+      }
+    ]
+  },
+  "accountDeletion": {
+    "meta": {
+      "title": "Delete your app account",
+      "description": "How to delete your KeshDerma Clinic app account and what happens to your data."
+    },
+    "title": "Delete your app account",
+    "lead": "You can delete your KeshDerma Clinic app account at any time, from the app or by asking the clinic.",
+    "sections": [
+      {
+        "title": "Delete it in the app",
+        "body": [
+          "Open the KeshDerma Clinic app, go to Profile and tap “Delete my account”, then confirm. It takes effect at once."
+        ],
+        "items": []
+      },
+      {
+        "title": "Or ask the clinic",
+        "body": [
+          "If you no longer have the app, write to {email} or call {phone} from the mobile number you signed in with. We delete the account within 7 days and confirm when it is done."
+        ],
+        "items": []
+      },
+      {
+        "title": "What is deleted",
+        "body": [],
+        "items": [
+          "Your name, email and mobile number are removed from your account.",
+          "Every phone signed in to your account is signed out and stops getting notifications.",
+          "Upcoming appointments are cancelled, with any refund due under our refund policy."
+        ]
+      },
+      {
+        "title": "What the clinic must keep",
+        "body": [
+          "Records of past consultations, payments and GST invoices are kept as Indian law requires (invoices for at least 6 years). They are not used for marketing and are not shown in the app."
+        ],
+        "items": []
+      },
+      {
+        "title": "Signing up again",
+        "body": [
+          "You can sign up again later with the same mobile number. It starts a new, empty account."
         ],
         "items": []
       }

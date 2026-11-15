@@ -1,0 +1,2 @@
+# The deploy uploads `git archive` of the commit; the mobile apps are built by EAS, not the server.
+mobile export-ignore

@@ -1,10 +1,8 @@
 'use server'
 import { forbidden } from 'next/navigation'
 import { z } from 'zod'
-import { eq } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
-import { db, patients } from '@/lib/db'
-import { audit } from '@/lib/audit'
+import { canEditPatients, updatePatientContact } from '@/lib/patients/admin'
 import { failure, success, str, type ActionState } from '@/lib/admin/action-state'
 
 const schema = z.object({
@@ -17,7 +15,7 @@ const schema = z.object({
 /** Front desk (owner, reception) may edit a patient's contact details and notes. */
 export async function updatePatient(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('patients')
-  if (user.role !== 'owner' && user.role !== 'reception') forbidden()
+  if (!canEditPatients(user)) forbidden()
   if (!/^[0-9a-f-]{36}$/i.test(id)) return failure('Patient not found.')
   const parsed = schema.safeParse({ name: str(fd, 'name'), email: str(fd, 'email'), locale: str(fd, 'locale') || 'en', notes: str(fd, 'notes') })
   if (!parsed.success) {
@@ -25,14 +23,12 @@ export async function updatePatient(id: string, _prev: ActionState, fd: FormData
     for (const i of parsed.error.issues) fe[String(i.path[0])] ??= i.message
     return failure('Please correct the highlighted fields.', fe)
   }
-  const before = db
-    .select({ name: patients.name, email: patients.email, locale: patients.locale, notes: patients.notes })
-    .from(patients)
-    .where(eq(patients.id, id))
-    .get()
-  if (!before) return failure('Patient not found.')
-  const after = { name: parsed.data.name, email: parsed.data.email || null, locale: parsed.data.locale, notes: parsed.data.notes || null }
-  db.update(patients).set(after).where(eq(patients.id, id)).run()
-  await audit(user, 'patient.update', 'patient', id, { before, after })
+  const saved = await updatePatientContact(user, id, {
+    name: parsed.data.name,
+    email: parsed.data.email || null,
+    locale: parsed.data.locale,
+    notes: parsed.data.notes || null,
+  })
+  if (!saved) return failure('Patient not found.')
   return success('Patient saved.')
 }

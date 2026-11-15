@@ -7,6 +7,8 @@ import { href } from '@/i18n/config'
 import { tx } from '@/lib/i18n-text'
 import { formatDate, formatINR } from '@/lib/format'
 import { notifyEmail, notifyWhatsApp } from '@/lib/notify'
+import { pushToStaff } from '@/lib/notify/staff-push'
+import { pushToPatient } from '@/lib/notify/patient-push'
 import {
   conflictRefundNote,
   paymentLinkEmail,
@@ -20,9 +22,10 @@ import { paymentLinkButtonSuffix } from '@/lib/razorpay/client'
 import { getInvoicePdf, invoiceDownloadUrl, invoiceFileName } from '@/lib/invoices'
 import { loadPaymentContext } from './data'
 
-/** Short alert to reception's WhatsApp (when configured) and the server log. */
+/** Short alert to reception's WhatsApp (when configured), the admin app and the server log. */
 export async function alertStaff(text: string): Promise<void> {
   console.warn(`[payments:alert] ${text}`)
+  await pushToStaff({ kind: 'payment_issue', body: text })
   if (env.receptionWhatsapp) {
     await notifyWhatsApp(env.receptionWhatsapp, 'staff_alert', [text.slice(0, 900)]).catch(() => undefined)
   }
@@ -42,6 +45,8 @@ export async function sendPaymentReceipt(paymentId: string): Promise<boolean> {
     .get()
   if (!claimed) return false
   try {
+    const ctx = await loadPaymentContext(paymentId)
+    if (ctx?.patient) await pushToPatient(ctx.patient, 'payment_received', { appointmentId: ctx.payment.appointment_id, paymentId })
     return await deliverReceipt(paymentId)
   } catch (err) {
     // Release the claim so a webhook retry can send it.
@@ -104,7 +109,8 @@ export async function sendRefundNotice(refundId: string): Promise<boolean> {
     .get()
   if (!refund) return false
   const ctx = await loadPaymentContext(refund.payment_id)
-  if (!ctx?.patient?.email) return false
+  if (ctx?.patient) await pushToPatient(ctx.patient, 'refund', { appointmentId: ctx.payment.appointment_id, paymentId: ctx.payment.id })
+  if (!ctx?.patient?.email || ctx.patient.deleted_at) return false
   const creditNote = db.select({ number: invoices.number }).from(invoices).where(eq(invoices.refund_id, refundId)).get()
   const msg = refundNoticeEmail(ctx.locale, {
     name: ctx.patient.name,

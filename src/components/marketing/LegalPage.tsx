@@ -11,13 +11,14 @@ import { cn } from '@/components/ui/cn'
 import { PageHero } from './PageHero'
 import { addressLine } from './links'
 
-export type LegalDoc = 'privacy' | 'terms' | 'refunds' | 'disclaimer'
+export type LegalDoc = 'privacy' | 'terms' | 'refunds' | 'disclaimer' | 'accountDeletion'
 
 const PATHS: Record<LegalDoc, string> = {
   privacy: '/privacy',
   terms: '/terms',
   refunds: '/refund-policy',
   disclaimer: '/medical-disclaimer',
+  accountDeletion: '/account/delete',
 }
 
 async function legalVars(): Promise<Vars> {
@@ -58,6 +59,7 @@ export async function LegalPage({ doc }: { doc: LegalDoc }) {
     terms: t.common.footer.terms,
     refunds: t.common.footer.refunds,
     disclaimer: t.common.footer.disclaimer,
+    accountDeletion: t.pages.accountDeletion.title,
   }[doc]
   const sections = d.sections.map((s, i) => ({
     id: `section-${i + 1}`,

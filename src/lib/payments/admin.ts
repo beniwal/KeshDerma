@@ -1,25 +1,23 @@
 import 'server-only'
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, ne, not, or, type SQL } from 'drizzle-orm'
-import { db, appointments, patients, payments, refunds } from '@/lib/db'
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, ne, not, or, sql, type SQL } from 'drizzle-orm'
+import { db, appointments, invoices, patients, payment_events, payments, refunds, staff } from '@/lib/db'
 import { contains } from '@/lib/db/sql'
 import { iso } from '@/lib/db/time'
 import type { Enums } from '@/lib/db/types'
-import { doctorScope, requireRole } from '@/lib/auth/staff'
+import { doctorScope, type StaffUser } from '@/lib/auth/staff-core'
 import { addDays, istDayRange, istToday, isISODate, type ISODate } from '@/lib/time'
 import { aggregateDaily, METHODS, type DayTotals } from './reports'
 import { normalizePhone } from '@/lib/phone'
 
 /**
- * Admin read models for the signed-in staff member. A doctor sees only payments for their own
- * appointments (and, as before, no refund rows); owner and reception see everything.
+ * Admin read models for a staff member with the "payments" permission (the caller checks it). A
+ * doctor sees only payments for their own appointments (and, as before, no refund rows); owner
+ * and reception see everything. Shared by the admin panel and the admin app.
  */
 export type PaymentStatus = Enums['payment_status']
 
 type Scope = ReturnType<typeof doctorScope>
-
-async function viewerScope(): Promise<Scope> {
-  return doctorScope(await requireRole('payments'))
-}
+type Viewer = Pick<StaffUser, 'id' | 'role' | 'doctorId'>
 
 /** Appointment ids a doctor may see (subquery). */
 const doctorAppointmentIds = (doctorId: string) => db.select({ id: appointments.id }).from(appointments).where(eq(appointments.doctor_id, doctorId))
@@ -125,8 +123,8 @@ async function searchIds(q: string, scope: Scope): Promise<{ appointmentIds?: st
   return { patientIds: rows.map((r) => r.id) }
 }
 
-export async function listPayments(f: PaymentFilters, page: number, pageSize: number) {
-  const scope = await viewerScope()
+export async function listPayments(user: Viewer, f: PaymentFilters, page: number, pageSize: number) {
+  const scope = doctorScope(user)
   const where: (SQL | undefined)[] = []
   if (scope) where.push(inArray(payments.appointment_id, doctorAppointmentIds(scope.doctorId)))
   if (f.links) where.push(isNotNull(payments.razorpay_payment_link_id))
@@ -172,8 +170,8 @@ export function defaultRange(days = 14): { from: ISODate; to: ISODate } {
   return { from: addDays(to, -(days - 1)), to }
 }
 
-export async function dailyTotals(from: ISODate, to: ISODate): Promise<DayTotals[]> {
-  const scope = await viewerScope()
+export async function dailyTotals(user: Viewer, from: ISODate, to: ISODate): Promise<DayTotals[]> {
+  const scope = doctorScope(user)
   const start = iso(istDayRange(from).start)
   const end = iso(istDayRange(to).end)
   const pays = db
@@ -200,3 +198,61 @@ export async function dailyTotals(from: ISODate, to: ISODate): Promise<DayTotals
         .all()
   return aggregateDaily(from, to, pays, refundRows)
 }
+
+// ----------------------------------------------------------------------------- one payment
+
+/**
+ * A payment with what this viewer may see of it, or null when it doesn't exist or (for a doctor)
+ * isn't for their own appointment. Refunds are for owner and reception; webhook events and who
+ * created it are for the owner (others see the creator only on payments they created).
+ */
+export async function getPaymentDetail(user: Viewer, id: string) {
+  const p = await db.query.payments.findFirst({
+    with: {
+      appointment: { columns: { id: true, ref: true, start_at: true, status: true, mode: true, payment_mode: true, doctor_id: true } },
+      patient: { columns: { name: true, phone: true, email: true } },
+    },
+    where: eq(payments.id, id),
+  })
+  if (!p) return null
+  const scope = doctorScope(user)
+  if (scope && p.appointment?.doctor_id !== scope.doctorId) return null
+  const isOwner = user.role === 'owner'
+
+  const refundRows = scope ? [] : db.select().from(refunds).where(eq(refunds.payment_id, id)).orderBy(asc(refunds.created_at)).all()
+  const docs = db
+    .select({ id: invoices.id, number: invoices.number, kind: invoices.kind, total_paise: invoices.total_paise, issued_at: invoices.issued_at, refund_id: invoices.refund_id })
+    .from(invoices)
+    .where(eq(invoices.payment_id, id))
+    .orderBy(asc(invoices.issued_at))
+    .all()
+  const payload = (path: string) => sql`json_extract(${payment_events.payload}, ${path})`
+  const eventMatches = [
+    p.razorpay_payment_id && eq(payload('$.payload.payment.entity.id'), p.razorpay_payment_id),
+    p.razorpay_order_id && eq(payload('$.payload.payment.entity.order_id'), p.razorpay_order_id),
+    p.razorpay_payment_link_id && eq(payload('$.payload.payment_link.entity.id'), p.razorpay_payment_link_id),
+    p.razorpay_payment_id && eq(payload('$.payload.refund.entity.payment_id'), p.razorpay_payment_id),
+  ].filter((c): c is SQL => Boolean(c))
+  const events =
+    isOwner && eventMatches.length
+      ? db
+          .select({
+            id: payment_events.id,
+            event: payment_events.event,
+            received_at: payment_events.received_at,
+            processed_at: payment_events.processed_at,
+            error: payment_events.error,
+          })
+          .from(payment_events)
+          .where(or(...eventMatches))
+          .orderBy(asc(payment_events.received_at))
+          .limit(50)
+          .all()
+      : []
+  const createdBy =
+    p.created_by && (isOwner || p.created_by === user.id)
+      ? (db.select({ full_name: staff.full_name }).from(staff).where(eq(staff.user_id, p.created_by)).get() ?? null)
+      : null
+  return { payment: p, refunds: refundRows, documents: docs, events, createdBy }
+}
+export type PaymentDetail = NonNullable<Awaited<ReturnType<typeof getPaymentDetail>>>

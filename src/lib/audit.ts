@@ -3,12 +3,16 @@ import { db, audit_log } from '@/lib/db'
 import type { Json } from '@/lib/db/types'
 import type { StaffUser } from '@/lib/auth/staff'
 
+/** A patient acting in the patient app: there is no user row, so only the email column names them. */
+export type PatientActor = { id: null; email: `patient:${string}` }
+export const patientActor = (patientId: string): PatientActor => ({ id: null, email: `patient:${patientId}` })
+
 /**
  * Record who changed what. Only server code writes here, so staff cannot forge or delete entries.
  * Failures are logged, never thrown: auditing must not break the action it records.
  */
 export async function audit(
-  actor: Pick<StaffUser, 'id' | 'email'> | null,
+  actor: Pick<StaffUser, 'id' | 'email'> | PatientActor | null,
   action: string,
   entity: string,
   entityId: string | null,

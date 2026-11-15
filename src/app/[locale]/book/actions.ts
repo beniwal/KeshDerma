@@ -4,17 +4,11 @@ import { z } from 'zod'
 import { isLocale, type Locale } from '@/i18n/config'
 import { guardPublicForm } from '@/lib/security/guard'
 import { normalizePhone } from '@/lib/phone'
-import { and, eq, gt } from 'drizzle-orm'
-import { db, appointments } from '@/lib/db'
-import { iso } from '@/lib/db/time'
-import { audit } from '@/lib/audit'
-import { tx } from '@/lib/i18n-text'
-import { staffText } from '@/lib/notify/templates/booking'
 import { bookSlot } from '@/lib/booking/create'
 import { getActiveDoctor, getBookableService } from '@/lib/booking/data'
 import { allowedPaymentModes } from '@/lib/booking/policy'
 import { bookingFromCookie, setBookingCookie } from '@/lib/booking/cookie'
-import { runAfter, sendPatientNotice, sendStaffAlert, syncCalendar, loadAppointment } from '@/lib/booking/notices'
+import { switchHeldToClinic } from '@/lib/booking/patient'
 import type { BookingFieldError, BookingFormState } from '@/lib/booking/form-types'
 
 const text = (fd: FormData, k: string) => {
@@ -122,38 +116,6 @@ export async function switchToPayAtClinic(localeArg: Locale, ref: string): Promi
   const found = await bookingFromCookie(ref)
   if (!found) redirect(`/${locale}/book/pay?ref=${encodeURIComponent(ref)}`)
   const { ctx, token } = found
-  if (ctx.appt.status !== 'held' || !allowedPaymentModes(ctx.service, ctx.appt.mode).includes('at_clinic')) {
-    redirect(`/${locale}/book/pay?ref=${ref}`)
-  }
-  const data = db
-    .update(appointments)
-    .set({ status: 'confirmed', payment_mode: 'at_clinic', hold_expires_at: null })
-    .where(and(eq(appointments.id, ctx.appt.id), eq(appointments.status, 'held'), gt(appointments.hold_expires_at, iso())))
-    .returning({ id: appointments.id })
-    .get()
-  if (!data) redirect(`/${locale}/book/pay?ref=${ref}`)
-  await audit(null, 'appointment.switch_to_clinic_payment', 'appointment', ctx.appt.id, {
-    before: { status: 'held', payment_mode: 'online' },
-    after: { status: 'confirmed', payment_mode: 'at_clinic' },
-  })
-  runAfter('switch-to-clinic', async () => {
-    const next = await loadAppointment(ctx.appt.id)
-    if (!next) return
-    await syncCalendar(next)
-    await sendPatientNotice('received', next, { manageToken: token })
-    await sendStaffAlert(
-      staffText.newBooking({
-        ref: next.appt.ref,
-        patientName: next.patient.name,
-        patientPhone: next.patient.phone,
-        serviceName: tx(next.service.name, 'en'),
-        startAt: next.appt.start_at,
-        source: next.appt.source,
-        paymentMode: 'at_clinic',
-        feePaise: next.appt.fee_paise,
-      }),
-      next.appt.id,
-    )
-  })
+  if (!(await switchHeldToClinic(ctx, { manageToken: token }))) redirect(`/${locale}/book/pay?ref=${ref}`)
   redirect(`/${locale}/book/confirmed?ref=${ref}`)
 }

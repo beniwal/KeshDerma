@@ -2,9 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { CalendarPlus, Phone } from 'lucide-react'
-import { and, desc, eq, inArray } from 'drizzle-orm'
-import { requireRole, can, doctorScope } from '@/lib/auth/staff'
-import { db, appointments, invoices as invoicesTable, patients, payments as paymentsTable, testimonials } from '@/lib/db'
+import { requireRole, can } from '@/lib/auth/staff'
+import { getPatientDetail } from '@/lib/patients/admin'
 import { PageHeader, Card, DetailList, StatusChip, EmptyState, Field, Input, Select, Textarea } from '@/components/admin/ui'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
 import { StarRating } from '@/components/ui/primitives'
@@ -21,55 +20,9 @@ export const instant = false
 export default async function PatientDetailPage({ params }: PageProps<'/admin/patients/[id]'>) {
   const user = await requireRole('patients')
   const { id } = await params
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
-  const p = db.select().from(patients).where(eq(patients.id, id)).get()
-  if (!p) notFound()
-  // Doctors see only patients who have an appointment with them, and only those visits and payments.
-  const scope = doctorScope(user)
-  const ownAppointments = scope ? db.select({ id: appointments.id }).from(appointments).where(eq(appointments.doctor_id, scope.doctorId)) : undefined
-
-  const visits = db.query.appointments.findMany({
-    columns: { id: true, ref: true, start_at: true, status: true, mode: true, source: true, fee_paise: true, payment_mode: true },
-    with: { service: { columns: { name: true } } },
-    where: and(eq(appointments.patient_id, id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined),
-    orderBy: [desc(appointments.start_at)],
-  }).sync()
-  if (scope && !visits.length) notFound()
-  const payments = can(user, 'payments')
-    ? db
-        .select({
-          id: paymentsTable.id,
-          amount_paise: paymentsTable.amount_paise,
-          refunded_paise: paymentsTable.refunded_paise,
-          status: paymentsTable.status,
-          method: paymentsTable.method,
-          provider: paymentsTable.provider,
-          purpose: paymentsTable.purpose,
-          paid_at: paymentsTable.paid_at,
-          created_at: paymentsTable.created_at,
-        })
-        .from(paymentsTable)
-        .where(and(eq(paymentsTable.patient_id, id), ownAppointments ? inArray(paymentsTable.appointment_id, ownAppointments) : undefined))
-        .orderBy(desc(paymentsTable.created_at))
-        .all()
-    : []
-  const invoices = can(user, 'payments')
-    ? db
-        .select({ id: invoicesTable.id, number: invoicesTable.number, kind: invoicesTable.kind, total_paise: invoicesTable.total_paise, issued_at: invoicesTable.issued_at })
-        .from(invoicesTable)
-        .where(eq(invoicesTable.patient_id, id))
-        .orderBy(desc(invoicesTable.issued_at))
-        .all()
-    : []
-  const feedback = can(user, 'feedback')
-    ? db
-        .select({ id: testimonials.id, rating: testimonials.rating, body: testimonials.body, status: testimonials.status, created_at: testimonials.created_at })
-        .from(testimonials)
-        .where(eq(testimonials.patient_id, id))
-        .orderBy(desc(testimonials.created_at))
-        .all()
-    : []
-  const editable = user.role === 'owner' || user.role === 'reception'
+  const detail = await getPatientDetail(user, id)
+  if (!detail) notFound()
+  const { patient: p, visits, payments, invoices, feedback, editable } = detail
   const live = visits.filter((v) => v.status !== 'expired')
 
   return (

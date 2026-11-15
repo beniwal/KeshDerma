@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import { asc, desc, eq, sql } from 'drizzle-orm'
 import { requireRole } from '@/lib/auth/staff'
 import { db, doctors as doctorsTable, staff as staffTable, users } from '@/lib/db'
-import { Card, Table, THead, TH, TR, TD, Chip } from '@/components/admin/ui'
+import { Card, Table, THead, TH, TR, TD, Chip, EmptyState } from '@/components/admin/ui'
 import { Dialog } from '@/components/admin/client'
 import { tx } from '@/lib/i18n-text'
 import { formatDate } from '@/lib/format'
-import { resetStaffMfa } from '../actions'
+import { listStaffDevices } from '@/lib/auth/app-sessions'
+import { resetStaffMfa, revokeStaffDevice } from '../actions'
 import { InviteForm, ResendInviteForm, StaffRowForm } from './StaffForms'
 
 export const metadata: Metadata = { title: 'Staff' }
@@ -40,6 +41,7 @@ export default async function StaffPage() {
     .all()
   const doctors = db.select({ id: doctorsTable.id, name: doctorsTable.name }).from(doctorsTable).orderBy(asc(doctorsTable.sort)).all()
   const doctorOptions = doctors.map((d) => ({ id: d.id, name: tx(d.name, 'en') }))
+  const devices = listStaffDevices()
 
   return (
     <div className="space-y-6">
@@ -87,6 +89,47 @@ export default async function StaffPage() {
             ))}
           </tbody>
         </Table>
+      </Card>
+      <Card title="Phones signed in to the admin app" padded={false}>
+        {devices.length === 0 ? (
+          <EmptyState title="No phones signed in yet" description="Staff who sign in to the KeshDerma admin app appear here, so you can sign out a lost or replaced phone." />
+        ) : (
+          <Table className="rounded-none border-0">
+            <THead>
+              <tr>
+                <TH>Staff member</TH>
+                <TH>Phone</TH>
+                <TH>Last used</TH>
+                <TH className="text-right">
+                  <span className="sr-only">Actions</span>
+                </TH>
+              </tr>
+            </THead>
+            <tbody>
+              {devices.map((d) => (
+                <TR key={d.id}>
+                  <TD className="font-semibold">{d.staff_name}</TD>
+                  <TD className="text-sm">
+                    {d.device_name ?? 'Unnamed phone'}
+                    <div className="text-xs text-muted">
+                      {d.platform === 'ios' ? 'iPhone' : d.platform === 'android' ? 'Android' : 'Other'}
+                      {d.app_version && ` · app ${d.app_version}`} · signed in {formatDate(d.created_at, 'date')}
+                    </div>
+                  </TD>
+                  <TD className="text-xs text-muted">{formatDate(d.last_used_at, 'dateTime')}</TD>
+                  <TD className="text-right">
+                    <form action={revokeStaffDevice}>
+                      <input type="hidden" name="session_id" value={d.id} />
+                      <button aria-label={`Sign out ${d.device_name ?? 'this phone'} (${d.staff_name})`} className="text-xs font-semibold text-muted underline hover:text-danger">
+                        Sign out
+                      </button>
+                    </form>
+                  </TD>
+                </TR>
+              ))}
+            </tbody>
+          </Table>
+        )}
       </Card>
       <Card title="What each role can do">
         <dl className="grid gap-3 text-sm md:grid-cols-2">

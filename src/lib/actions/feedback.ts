@@ -10,6 +10,7 @@ import { guardPublicForm } from '@/lib/security/guard'
 import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
 import { notifyWhatsApp } from '@/lib/notify'
+import { pushToStaff } from '@/lib/notify/staff-push'
 import { parseFeedback, type FeedbackField } from '@/components/feedback/feedback-input'
 
 export type FeedbackState = {
@@ -111,6 +112,7 @@ export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promis
           input.body ? `"${input.body.replace(/\s+/g, ' ').slice(0, 500)}"` : 'no comment',
           `Please follow up: ${env.siteUrl}/admin/feedback`,
         ].join(' · ')
+        await pushToStaff({ kind: 'feedback', title: 'Low rating', body: `${input.rating}/5 from ${input.displayName}${input.ref ? ` · visit ${input.ref}` : ''}`, appointmentId: visit?.id ?? null })
         await notifyWhatsApp(env.receptionWhatsapp ?? clinic.whatsapp, 'staff_alert', [alert.slice(0, 900)], {
           appointmentId: visit?.id ?? null,
         })

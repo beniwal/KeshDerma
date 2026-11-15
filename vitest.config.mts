@@ -7,6 +7,8 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, 'src'),
       // `server-only` throws outside React Server Components; tests import server modules directly.
       'server-only': path.resolve(import.meta.dirname, 'tests/support/empty.ts'),
+      // Only the Next.js compiler provides root params; message templates import the dictionaries.
+      'next/root-params': path.resolve(import.meta.dirname, 'tests/support/root-params.ts'),
     },
   },
   test: {

@@ -4,7 +4,6 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
 import { db, testimonials } from '@/lib/db'
-import { isCheckViolation } from '@/lib/db/errors'
 import { iso } from '@/lib/db/time'
 import type { NewRow } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
@@ -12,25 +11,11 @@ import { TAGS } from '@/lib/cache-tags'
 import { bool, failure, str, success, zodFailure, type ActionState } from '@/lib/admin/action-state'
 import { parseYouTubeId } from '@/lib/reviews/youtube'
 import { refreshReviews } from '@/lib/reviews/google'
+import { MODERATION_OPS, TESTIMONIAL_AUDIT_COLUMNS, moderateTestimonial as moderate } from '@/lib/feedback/moderation'
 
 type TestimonialUpdate = Partial<NewRow<'testimonials'>>
 
-const COLUMNS = {
-  id: testimonials.id,
-  patient_name: testimonials.patient_name,
-  display_name: testimonials.display_name,
-  city: testimonials.city,
-  rating: testimonials.rating,
-  body: testimonials.body,
-  locale: testimonials.locale,
-  youtube_id: testimonials.youtube_id,
-  condition_slug: testimonials.condition_slug,
-  brand: testimonials.brand,
-  source: testimonials.source,
-  publish_consent: testimonials.publish_consent,
-  status: testimonials.status,
-  featured: testimonials.featured,
-}
+const COLUMNS = TESTIMONIAL_AUDIT_COLUMNS
 
 function invalidate() {
   updateTag(TAGS.testimonials)
@@ -172,61 +157,17 @@ export async function updateTestimonial(_prev: ActionState, fd: FormData): Promi
 
 // ----------------------------------------------------------------------------- moderation
 
-const moderateSchema = z.object({
-  id: z.uuid(),
-  op: z.enum(['approve', 'reject', 'pending', 'feature', 'unfeature', 'delete']),
-})
+const moderateSchema = z.object({ id: z.uuid(), op: z.enum(MODERATION_OPS) })
 
 /** One-click moderation from the queue: approve, reject, back to pending, feature on home, delete. */
 export async function moderateTestimonial(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('feedback')
   const parsed = moderateSchema.safeParse({ id: str(fd, 'id'), op: str(fd, 'op') })
   if (!parsed.success) return failure('Unknown action.')
-  const { id, op } = parsed.data
-  const before = db.select(COLUMNS).from(testimonials).where(eq(testimonials.id, id)).get()
-  if (!before) return failure('This testimonial no longer exists.')
-
-  if (op === 'delete') {
-    db.delete(testimonials).where(eq(testimonials.id, id)).run()
-    await audit(user, 'testimonial.delete', 'testimonial', id, { before })
-    invalidate()
-    return success('Deleted.')
-  }
-
-  let patch: TestimonialUpdate
-  switch (op) {
-    case 'approve':
-      if (!before.publish_consent) return failure('This patient did not agree to publication, so it cannot be approved.')
-      patch = { status: 'approved', approved_by: user.id, approved_at: iso() }
-      break
-    case 'reject':
-      patch = { status: 'rejected', featured: false, approved_by: null, approved_at: null }
-      break
-    case 'pending':
-      patch = { status: 'pending', featured: false, approved_by: null, approved_at: null }
-      break
-    case 'feature':
-      if (before.status !== 'approved') return failure('Approve the testimonial before featuring it.')
-      patch = { featured: true }
-      break
-    case 'unfeature':
-      patch = { featured: false }
-      break
-  }
-  try {
-    db.update(testimonials).set(patch).where(eq(testimonials.id, id)).run()
-  } catch (e) {
-    // The database refuses an approved testimonial without publish consent.
-    if (isCheckViolation(e, 'testimonials_approved_requires_consent')) return failure('Publishing needs the patient’s consent.')
-    throw e
-  }
-  await audit(user, `testimonial.${op}`, 'testimonial', id, {
-    before: { status: before.status, featured: before.featured },
-    after: patch,
-  })
+  const result = await moderate(user, parsed.data.id, parsed.data.op)
+  if (!result.ok) return failure(result.error)
   invalidate()
-  const done = { approve: 'Approved and published.', reject: 'Rejected.', pending: 'Moved back to Pending.', feature: 'Featured on the home page.', unfeature: 'No longer featured.' }
-  return success(done[op])
+  return success(result.message)
 }
 
 // ----------------------------------------------------------------------------- Google

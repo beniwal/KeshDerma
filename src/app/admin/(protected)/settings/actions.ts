@@ -8,6 +8,7 @@ import { isUniqueViolation } from '@/lib/db/errors'
 import { iso } from '@/lib/db/time'
 import type { Json } from '@/lib/db/types'
 import { sendPasswordLink } from '@/lib/auth/links'
+import { getAppSession, revokeAppSession, revokeStaffAppSessions } from '@/lib/auth/app-sessions'
 import { audit } from '@/lib/audit'
 import { integrations } from '@/lib/env'
 import { TAGS } from '@/lib/cache-tags'
@@ -227,6 +228,8 @@ export async function updateStaff(_prev: ActionState, fd: FormData): Promise<Act
   const after = { role, doctor_id: role === 'doctor' ? doctor_id : null, active }
   // staff.active is the only switch: an inactive login is refused on its very next request.
   db.update(staff).set(after).where(eq(staff.user_id, user_id)).run()
+  // The admin app would refuse them too; ending the sessions also clears their phones from the list.
+  if (!active && before.active) revokeStaffAppSessions(user_id, 'deactivated')
   await audit(user, active === before.active ? 'staff.update' : active ? 'staff.reactivate' : 'staff.deactivate', 'staff', user_id, {
     before: { role: before.role, doctor_id: before.doctor_id, active: before.active },
     after,
@@ -244,5 +247,16 @@ export async function resetStaffMfa(fd: FormData): Promise<void> {
     .where(eq(users.id, userId))
     .run()
   await audit(user, 'staff.mfa_reset', 'staff', userId)
+  revalidatePath('/admin/settings/staff')
+}
+
+/** Sign out one phone from the admin app (e.g. lost or replaced). */
+export async function revokeStaffDevice(fd: FormData): Promise<void> {
+  const user = await requireRole('settings')
+  const sessionId = z.uuid().parse(str(fd, 'session_id'))
+  const session = getAppSession(sessionId)
+  if (session?.subject_type === 'staff' && revokeAppSession(sessionId, 'revoked_by_owner')) {
+    await audit(user, 'staff.app_session_revoke', 'staff', session.user_id, { after: { session_id: sessionId } })
+  }
   revalidatePath('/admin/settings/staff')
 }

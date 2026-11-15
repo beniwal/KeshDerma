@@ -28,6 +28,7 @@ const STATIC_ROUTES: { path: string; priority: number; changeFrequency: Metadata
   { path: '/terms', priority: 0.2, changeFrequency: 'yearly' },
   { path: '/refund-policy', priority: 0.2, changeFrequency: 'yearly' },
   { path: '/medical-disclaimer', priority: 0.2, changeFrequency: 'yearly' },
+  { path: '/account/delete', priority: 0.1, changeFrequency: 'yearly' },
 ]
 
 /** hreflang alternates (en-IN, hi-IN, x-default) for the locales a page exists in. */

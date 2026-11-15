@@ -81,6 +81,27 @@ Build links with `href(locale, '/path')` from `src/i18n/config.ts`. The booking 
   - `uploadPrivateFile()` is for consent forms. Private files are only reachable through `signedPrivateUrl()`, a link that expires.
   - `publishPrivateImage()` and `removePublicByUrl()` support the before/after consent flow.
 
+## Mobile API (`/api/v1`)
+
+The admin and patient apps (Expo, in `mobile/`; see [MOBILE-HANDOVER.md](MOBILE-HANDOVER.md)) call versioned route handlers under `src/app/api/v1/`.
+
+- **Every handler is wrapped in `withApi()`** from `src/lib/api/v1/handler.ts`. A test fails if one isn't. The wrapper:
+  - reads the request headers first, which also keeps GET handlers dynamic (with Cache Components, a GET that never reads the request would be prerendered at build time);
+  - returns 426 to app versions below `APP_MIN_VERSION_ADMIN` / `APP_MIN_VERSION_PATIENT`;
+  - checks the Bearer token and the permission (`{ auth: 'staff', permission }`);
+  - applies the `Idempotency-Key` header for writes marked `idempotent`;
+  - turns a thrown `ApiError` into `{ error: { code, message, fields?, request_id } }`.
+- **Success bodies are `{ data }`.** Validate input with `parse(schema, body)` against the contract in `src/lib/api/v1/contract/`.
+  - Contract files import only zod and each other (lint enforces it), because the apps will use them as they are.
+  - Contract changes must be additive: published app versions keep calling the API for months.
+- **Bearer tokens only, never the session cookie.** So there is no CSRF check and no CORS.
+  - Access tokens last 15 minutes and are signed with a key derived from `SESSION_SECRET`, so they can't be used as the cookie or the other way round.
+  - Refresh tokens rotate on every use and are stored only as hashes in `app_sessions` (`src/lib/auth/app-sessions.ts`). An old refresh token presented after the 60-second retry window revokes the session.
+  - Staff sessions follow the admin panel's rules through `loadStaff()` in `src/lib/auth/staff-core.ts`: the login must be active, there must be no password change since sign-in, and two-factor is required where the panel requires it. Deactivation and password changes also revoke them. The owner sees and signs out phones on Settings → Staff.
+- **Never use `cookies()`, `redirect()`, `forbidden()`, `requireRole()` or `updateTag()` in a v1 handler.** Throw `ApiError` instead, and invalidate cache tags with `revalidateTag(tag, 'max')`. Shared logic belongs in `src/lib`, called by both the server action and the handler.
+- **Tests** call handlers directly: `POST(new Request(url, { method, headers, body }))`. `tests/support/app-db.ts` migrates and seeds the app's database for the test file.
+- **The App Review number** (`APP_REVIEW_PHONE`) is a real patient account on live, but nothing about it reaches anyone: `isAppReviewPhone()` (`src/lib/patients/review.ts`) stops patient messages, staff alerts and calendar events for it, and the hourly `app-maintenance` cron cancels its bookings after an hour. New patient or staff notifications must go through `sendPatientNotice` / `sendStaffAlert` to keep it that way.
+
 ## Notifications
 
 - **WhatsApp:** `notifyWhatsApp(to, template, params, links, { buttonUrlSuffix })` in `src/lib/notify/index.ts`. Template names and their variables are listed in `src/lib/notify/whatsapp.ts`.

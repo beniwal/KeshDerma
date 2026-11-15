@@ -2,9 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Phone } from 'lucide-react'
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm'
-import { requireRole, doctorScope } from '@/lib/auth/staff'
-import { db, appointments, notification_log, payments } from '@/lib/db'
+import { requireRole } from '@/lib/auth/staff'
 import { PageHeader, Card, DetailList, StatusChip, Chip, Textarea, Checkbox, Input, Field, EmptyState } from '@/components/admin/ui'
 import { Dialog, SubmitButton, CopyButton } from '@/components/admin/client'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
@@ -13,11 +11,8 @@ import { formatDate, formatINR, formatPhone } from '@/lib/format'
 import { tx } from '@/lib/i18n-text'
 import { telLink, waLink } from '@/lib/phone'
 import { istToday, isISODate } from '@/lib/time'
-import { getBookingSettingsFresh } from '@/lib/settings'
-import { loadAppointment, paidPaiseFor, absoluteManageUrl, msgLocale } from '@/lib/booking/notices'
-import { loadAvailability } from '@/lib/booking/data'
-import { signedManageToken } from '@/lib/booking/tokens'
-import { isHoldExpired, isLive, refundAmount, refundPercentFor } from '@/lib/booking/policy'
+import { getAppointmentDetail, staffAvailabilityForReschedule } from '@/lib/booking/staff-ops'
+import { isHoldExpired, refundAmount } from '@/lib/booking/policy'
 import { SOURCE_LABELS, STATUS_LABELS } from '@/lib/booking/admin'
 import { ActionForm } from '@/components/booking/admin/forms'
 import { DateStrip } from '@/components/booking/DateStrip'
@@ -35,62 +30,13 @@ const NOTICES: Record<string, string> = {
 export default async function AppointmentDetailPage({ params, searchParams }: PageProps<'/admin/appointments/[id]'>) {
   const user = await requireRole('appointments')
   const [{ id }, sp] = await Promise.all([params, searchParams])
-  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
-  const ctx = await loadAppointment(id)
-  if (!ctx) notFound()
-  // A doctor only finds their own appointments.
-  const scope = doctorScope(user)
-  if (scope && ctx.appt.doctor_id !== scope.doctorId) notFound()
-  const a = ctx.appt
   const now = new Date()
-
-  // Visit history: doctors see only the visits they took.
-  const history = db.query.appointments.findMany({
-    columns: { id: true, ref: true, start_at: true, status: true },
-    with: { service: { columns: { name: true } } },
-    where: and(eq(appointments.patient_id, a.patient_id), ne(appointments.id, a.id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined),
-    orderBy: [desc(appointments.start_at)],
-    limit: 12,
-  }).sync()
-  const paymentRows = db
-    .select({
-      id: payments.id,
-      amount_paise: payments.amount_paise,
-      refunded_paise: payments.refunded_paise,
-      status: payments.status,
-      method: payments.method,
-      provider: payments.provider,
-      paid_at: payments.paid_at,
-      created_at: payments.created_at,
-    })
-    .from(payments)
-    .where(eq(payments.appointment_id, a.id))
-    .orderBy(asc(payments.created_at))
-    .all()
-  const messages = db
-    .select({
-      id: notification_log.id,
-      channel: notification_log.channel,
-      template: notification_log.template,
-      status: notification_log.status,
-      error: notification_log.error,
-      created_at: notification_log.created_at,
-      recipient: notification_log.recipient,
-    })
-    .from(notification_log)
-    .where(inArray(notification_log.appointment_id, [a.id, ...(a.rescheduled_from ? [a.rescheduled_from] : [])]))
-    .orderBy(desc(notification_log.created_at))
-    .limit(40)
-    .all()
-  const child = db.select({ id: appointments.id, ref: appointments.ref }).from(appointments).where(eq(appointments.rescheduled_from, a.id)).get()
-  const [money, settings] = await Promise.all([paidPaiseFor(a.id), getBookingSettingsFresh()])
-
-  const live = isLive(a, now)
-  const started = Date.parse(a.start_at) <= now.getTime()
-  const netPaid = Math.max(0, money.paid - money.refunded)
-  const policyPercent = refundPercentFor(a.start_at, now, settings)
-  const locale = msgLocale(a.locale)
-  const patientLink = absoluteManageUrl(locale, signedManageToken(a.id, a.start_at))
+  const ctx = await getAppointmentDetail(user, id, now)
+  if (!ctx) notFound()
+  const a = ctx.appt
+  const { history, payments: paymentRows, messages, movedTo: child, live, started, patientLink } = ctx
+  const netPaid = ctx.netPaidPaise
+  const policyPercent = ctx.policyRefundPercent
   const notice = typeof sp.notice === 'string' ? NOTICES[sp.notice] : undefined
   const base = `/admin/appointments/${a.id}`
   const t = dictionaryFor('en').booking
@@ -99,7 +45,7 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
   let picker: React.ReactNode = null
   if (live && sp.reschedule === '1') {
     const today = istToday(now)
-    const days = await loadAvailability(ctx.doctor, ctx.service, today, 60, { staff: true, excludeAppointmentId: a.id, now })
+    const days = await staffAvailabilityForReschedule(ctx, today, 60)
     const dateParam = typeof sp.date === 'string' && isISODate(sp.date) ? sp.date : null
     const selected = dateParam && days.some((d) => d.date === dateParam) ? dateParam : firstOpenDate(days)
     const day = days.find((d) => d.date === selected)

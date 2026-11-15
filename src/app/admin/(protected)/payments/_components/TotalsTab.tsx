@@ -1,18 +1,19 @@
 import { Stat, Table, TD, TH, THead, TR } from '@/components/admin/ui'
 import { formatINR, formatISODate } from '@/lib/format'
 import { dailyTotals, defaultRange, METHODS } from '@/lib/payments/admin'
+import type { StaffUser } from '@/lib/auth/staff'
 import { addDays, isISODate } from '@/lib/time'
 import { FilterBar, METHOD_LABELS, MiniField, miniControl, one } from './shared'
 
 const MAX_DAYS = 93
 
-export async function TotalsTab({ sp }: { sp: Record<string, string | string[] | undefined> }) {
+export async function TotalsTab({ user, sp }: { user: StaffUser; sp: Record<string, string | string[] | undefined> }) {
   const def = defaultRange(14)
   let from = isISODate(one(sp.from)) ? one(sp.from) : def.from
   const to = isISODate(one(sp.to)) ? one(sp.to) : def.to
   if (from > to) from = to
   if (addDays(from, MAX_DAYS) < to) from = addDays(to, -MAX_DAYS)
-  const days = await dailyTotals(from, to)
+  const days = await dailyTotals(user, from, to)
   const sum = days.reduce(
     (a, d) => {
       a.count += d.count

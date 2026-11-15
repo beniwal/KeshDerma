@@ -17,6 +17,11 @@ const JOBS: Job[] = [
   { path: '/api/cron/publish-scheduled', due: (m) => m % 15 === 0 },
   // Refresh Google reviews at 00:15, 06:15, 12:15 and 18:15 UTC.
   { path: '/api/cron/reviews', due: (m, h) => m === 15 && h % 6 === 0 },
+  // Delivery receipts for app push notifications.
+  { path: '/api/cron/push-receipts', due: (m) => m % 15 === 5 },
+  // Clean up old app sign-in codes, idempotency records and ended sessions, and cancel App Review
+  // test bookings once they are an hour old.
+  { path: '/api/cron/app-maintenance', due: (m) => m === 40 },
 ]
 
 const globalForScheduler = globalThis as unknown as { keshdermaScheduler?: boolean }
@@ -26,7 +31,7 @@ export function startScheduler(): void {
   const secret = process.env.CRON_SECRET?.trim()
   if (process.env.DISABLE_SCHEDULER === '1') return
   if (!secret) {
-    console.warn('[scheduler] CRON_SECRET is not set, so scheduled jobs (reminders, hold expiry, scheduled posts, reviews) will not run.')
+    console.warn('[scheduler] CRON_SECRET is not set, so scheduled jobs (reminders, hold expiry, scheduled posts, reviews, push receipts, app clean-up) will not run.')
     return
   }
   globalForScheduler.keshdermaScheduler = true

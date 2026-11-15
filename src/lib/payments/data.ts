@@ -37,7 +37,7 @@ export class PaymentError extends Error {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID_RE.test(v)
 
-const PATIENT_COLUMNS = { id: true, name: true, phone: true, email: true, locale: true } as const
+const PATIENT_COLUMNS = { id: true, name: true, phone: true, email: true, locale: true, deleted_at: true } as const
 
 export async function loadAppointment(where: { id: string } | { ref: string }) {
   const appt = await db.query.appointments.findFirst({

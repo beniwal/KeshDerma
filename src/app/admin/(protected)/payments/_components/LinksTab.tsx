@@ -3,6 +3,7 @@ import { EmptyState, Pagination, Table, TD, TH, THead, TR } from '@/components/a
 import { CopyButton, SubmitButton } from '@/components/admin/client'
 import { formatDate, formatPhone } from '@/lib/format'
 import { listPayments, type PaymentFilters } from '@/lib/payments/admin'
+import type { StaffUser } from '@/lib/auth/staff'
 import { isMockId } from '@/lib/razorpay/config'
 import { isPast } from '@/lib/payments/math'
 import { cancelLinkAction, resendLinkAction } from '../actions'
@@ -10,8 +11,8 @@ import { DevChip, Money, PaymentStatus } from './shared'
 
 const PAGE_SIZE = 30
 
-export async function LinksTab({ filters, page, canEdit }: { filters: PaymentFilters; page: number; canEdit: boolean }) {
-  const { rows, count } = await listPayments({ ...filters, links: true }, page, PAGE_SIZE)
+export async function LinksTab({ user, filters, page, canEdit }: { user: StaffUser; filters: PaymentFilters; page: number; canEdit: boolean }) {
+  const { rows, count } = await listPayments(user, { ...filters, links: true }, page, PAGE_SIZE)
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

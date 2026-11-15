@@ -56,8 +56,11 @@ export const PAYMENT_STATUSES = ['created', 'authorized', 'captured', 'failed', 
 export const PAGE_TYPES = ['condition', 'treatment', 'service'] as const
 export const CONTENT_STATUSES = ['draft', 'scheduled', 'published', 'archived'] as const
 export const ENQUIRY_STATUSES = ['new', 'contacted', 'booked', 'closed'] as const
-export const NOTIFICATION_CHANNELS = ['whatsapp', 'email'] as const
+export const NOTIFICATION_CHANNELS = ['whatsapp', 'email', 'push', 'sms'] as const
 export const NOTIFICATION_STATUSES = ['queued', 'sent', 'delivered', 'read', 'failed', 'skipped'] as const
+export const APP_SUBJECTS = ['staff', 'patient'] as const
+export const APP_NAMES = ['admin', 'patient'] as const
+export const APP_PLATFORMS = ['ios', 'android', 'other'] as const
 const LOCALES = ['en', 'hi'] as const
 
 // ---------------------------------------------------------------------------
@@ -213,6 +216,10 @@ export const patients = sqliteTable(
     email: text('email'),
     notes: text('notes'),
     locale: text('locale', { enum: LOCALES }).notNull().default('en'),
+    // Set when the patient deleted their app account: name and email are cleared and the phone is
+    // replaced by a "+999…" placeholder, while visits, payments and invoices stay (records the
+    // clinic must keep). The real number can then sign up again as a new patient.
+    deleted_at: ts('deleted_at'),
     created_at: createdAt(),
     updated_at: updatedAt(),
   },
@@ -667,6 +674,91 @@ export const rate_limits = sqliteTable('rate_limits', {
 })
 
 // ---------------------------------------------------------------------------
+// Mobile apps (/api/v1): signed-in devices and idempotent requests
+// ---------------------------------------------------------------------------
+
+/**
+ * One row per signed-in app install: a staff member in the admin app or a patient in the patient
+ * app. Only a SHA-256 hash of the refresh token is stored; it rotates on every refresh, and the
+ * previous hash is kept so a replayed old token can be recognised (src/lib/auth/app-sessions.ts).
+ */
+export const app_sessions = sqliteTable(
+  'app_sessions',
+  {
+    id: id(),
+    subject_type: text('subject_type', { enum: APP_SUBJECTS }).notNull(),
+    user_id: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    patient_id: uuid('patient_id').references(() => patients.id, { onDelete: 'cascade' }),
+    // Whether this session passed two-factor (staff only; patients are always aal1).
+    aal: text('aal', { enum: ['aal1', 'aal2'] }).notNull().default('aal1'),
+    refresh_hash: text('refresh_hash').notNull().unique(),
+    prev_refresh_hash: text('prev_refresh_hash'),
+    refreshed_at: ts('refreshed_at').notNull().default(NOW_SQL),
+    app: text('app', { enum: APP_NAMES }).notNull(),
+    install_id: text('install_id').notNull(),
+    device_name: text('device_name'),
+    platform: text('platform', { enum: APP_PLATFORMS }).notNull(),
+    app_version: text('app_version'),
+    push_token: text('push_token'),
+    push_enabled: bool('push_enabled').notNull().default(true),
+    push_prefs: json<Record<string, boolean>>('push_prefs').notNull().default(sql`'{}'`),
+    created_at: createdAt(),
+    last_used_at: ts('last_used_at').notNull().default(NOW_SQL),
+    expires_at: ts('expires_at').notNull(),
+    revoked_at: ts('revoked_at'),
+    revoked_reason: text('revoked_reason'),
+  },
+  (t) => [
+    check(
+      'app_sessions_subject',
+      sql`(${t.subject_type} = 'staff' and ${t.user_id} is not null and ${t.patient_id} is null) or (${t.subject_type} = 'patient' and ${t.patient_id} is not null and ${t.user_id} is null)`,
+    ),
+    index('app_sessions_user_idx').on(t.user_id),
+    index('app_sessions_patient_idx').on(t.patient_id),
+    index('app_sessions_prev_refresh_idx').on(t.prev_refresh_hash),
+    // One live session per app install, and a push token belongs to one live session.
+    uniqueIndex('app_sessions_install_live').on(t.app, t.install_id).where(sql`${t.revoked_at} is null`),
+    uniqueIndex('app_sessions_push_token_live').on(t.push_token).where(sql`${t.revoked_at} is null`),
+  ],
+)
+
+/**
+ * Sign-in codes sent by SMS to patients (the patient app). Only an HMAC of the code is stored; a
+ * code works once, for 10 minutes, with at most 5 tries (src/lib/patients/otp.ts).
+ */
+export const otp_challenges = sqliteTable(
+  'otp_challenges',
+  {
+    id: id(),
+    phone: text('phone').notNull(),
+    code_hash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    expires_at: ts('expires_at').notNull(),
+    consumed_at: ts('consumed_at'),
+    install_id: text('install_id'),
+    created_at: createdAt(),
+  },
+  (t) => [index('otp_challenges_phone_idx').on(t.phone, t.created_at)],
+)
+
+/**
+ * Responses to app requests sent with an Idempotency-Key, so a retried booking or payment is not
+ * applied twice. A row with no status is still in progress. Purged after a day.
+ */
+export const api_idempotency = sqliteTable(
+  'api_idempotency',
+  {
+    subject: text('subject').notNull(),
+    key: text('key').notNull(),
+    request_hash: text('request_hash').notNull(),
+    status: integer('status'),
+    response: text('response'),
+    created_at: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.subject, t.key] }), index('api_idempotency_created_idx').on(t.created_at)],
+)
+
+// ---------------------------------------------------------------------------
 // Relations (for db.query.<table>.findMany({ with: … }))
 // ---------------------------------------------------------------------------
 export const usersRelations = relations(users, ({ one }) => ({
@@ -744,6 +836,11 @@ export const testimonialsRelations = relations(testimonials, ({ one }) => ({
 export const enquiriesRelations = relations(enquiries, ({ one }) => ({
   assigned: one(staff, { fields: [enquiries.assigned_to], references: [staff.user_id] }),
   appointment: one(appointments, { fields: [enquiries.appointment_id], references: [appointments.id] }),
+}))
+
+export const appSessionsRelations = relations(app_sessions, ({ one }) => ({
+  user: one(users, { fields: [app_sessions.user_id], references: [users.id] }),
+  patient: one(patients, { fields: [app_sessions.patient_id], references: [patients.id] }),
 }))
 
 export const notificationLogRelations = relations(notification_log, ({ one }) => ({

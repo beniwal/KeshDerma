@@ -10,7 +10,8 @@ import { findSlot } from './slots'
 import { loadAvailability, type AppointmentRow, type DoctorRow, type ServiceRow } from './data'
 import { allowedPaymentModes, type PaymentChoice } from './policy'
 import { newManageToken } from './tokens'
-import { bookedNoticeKind, loadAppointment, runAfter, sendPatientNotice, sendStaffAlert, syncCalendar } from './notices'
+import { bookedNoticeKind, loadAppointment, sendPatientNotice, sendStaffAlert, syncCalendar } from './notices'
+import { runAfter } from '@/lib/after'
 
 export type BookSlotInput = {
   service: ServiceRow

@@ -29,3 +29,5 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # The mobile apps use a copy of the /api/v1 contract; it must match src/.
+      - run: pnpm contract:check

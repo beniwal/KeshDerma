@@ -21,6 +21,11 @@ export const env = {
   cronSecret: opt('CRON_SECRET'),
   tokenSecret: opt('APP_TOKEN_SECRET') ?? 'dev-only-token-secret-change-me',
   requireOwnerMfa: (opt('ADMIN_REQUIRE_OWNER_MFA') ?? 'true') !== 'false',
+  // Mobile apps older than these get "please update" from /api/v1 (e.g. "1.2.0"). Unset: no minimum.
+  appMinVersion: {
+    admin: opt('APP_MIN_VERSION_ADMIN'),
+    patient: opt('APP_MIN_VERSION_PATIENT'),
+  },
 
   razorpay: {
     keyId: opt('NEXT_PUBLIC_RAZORPAY_KEY_ID'),
@@ -54,6 +59,22 @@ export const env = {
     secretKey: opt('TURNSTILE_SECRET_KEY'),
   },
   receptionWhatsapp: opt('RECEPTION_WHATSAPP'),
+  // Expo push for the mobile apps. Works without a token; with "enhanced push security" on in the
+  // Expo project, sends need this access token.
+  expoAccessToken: opt('EXPO_ACCESS_TOKEN'),
+  // SMS sign-in codes for the patient app (MSG91, with a DLT-approved template). Without keys,
+  // development prints the code in the server log and production says sign-in is unavailable.
+  sms: {
+    msg91AuthKey: opt('MSG91_AUTH_KEY'),
+    msg91TemplateId: opt('MSG91_OTP_TEMPLATE_ID'),
+    // Most codes sent in a day before sending stops (protects against SMS-pumping fraud).
+    dailyCap: Number(opt('SMS_DAILY_CAP')) || 300,
+  },
+  // App Review sign-in: this phone accepts this fixed code and no SMS is sent. Leave empty in normal use.
+  appReview: {
+    phone: opt('APP_REVIEW_PHONE'),
+    otp: opt('APP_REVIEW_OTP'),
+  },
 }
 
 export const integrations = {
@@ -74,5 +95,8 @@ export const integrations = {
   },
   get turnstile() {
     return Boolean(env.turnstile.secretKey)
+  },
+  get sms() {
+    return Boolean(env.sms.msg91AuthKey && env.sms.msg91TemplateId)
   },
 }
