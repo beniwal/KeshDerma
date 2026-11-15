@@ -109,6 +109,8 @@ export function createApiClient(opts: ApiClientOptions) {
     const json = (await res.json().catch(() => null)) as (ApiErrorBody & { data?: T; meta?: M }) | null
     if (!res.ok) {
       const e = json?.error
+      // A web page rather than an API answer: this server has no app API (not deployed yet, or the wrong address).
+      if (!e && res.status === 404) throw new ApiRequestError(404, 'no_app_api', 'The clinic’s server isn’t ready for the app yet. Please try again later.')
       throw new ApiRequestError(res.status, e?.code ?? `http_${res.status}`, e?.message ?? `Something went wrong (${res.status}).`, e?.fields, e?.request_id)
     }
     return { data: json?.data as T, meta: json?.meta as M }

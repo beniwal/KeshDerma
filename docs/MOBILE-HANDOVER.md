@@ -341,6 +341,7 @@ The runbook for the rest, with store text, privacy answers and review notes, is 
     (cd _pb-admin && CI=1 npx expo prebuild --no-install --platform all) && rm -rf _pb-admin   # look before removing
     ```
 16. **The local `data/keshderma.db` has migrations up to `0002` only;** the next `pnpm dev` or `pnpm build` applies `0003`. Copies for test servers need `DATA_DIR=<copy> pnpm db:setup` (item 8).
+17. **expo-router's `Stack.Protected` fallback ignores the order of your screens.** When a guarded screen is closed off, it goes to the anchor (`index`), or else to the available route with the *shortest name*. So the first admin APK opened on `mfa` instead of `sign-in`. Always give `Stack.Protected` a `redirectTo`, and guard step screens (like `mfa`) by their own state.
 
 ## Useful commands
 

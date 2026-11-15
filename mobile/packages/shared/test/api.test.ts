@@ -19,6 +19,8 @@ function setup(handler: Handler, initial: StoredTokens | null = null) {
       const url = new URL(input)
       calls.push({ url, init })
       const { status, body } = await handler(url, init)
+      // A string body stands for a web page (HTML), as a server without the API answers.
+      if (typeof body === 'string') return new Response(body, { status, headers: { 'content-type': 'text/html' } })
       return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
     }) as typeof fetch,
   })
@@ -35,6 +37,13 @@ const pair = (access: string, refresh: string) => ({ token_type: 'Bearer', acces
 const authOf = (init: RequestInit) => (init.headers as Record<string, string>).Authorization
 
 describe('createApiClient', () => {
+  it('says the server is not ready when it answers with a web page instead of the API', async () => {
+    const { client } = setup(() => ({ status: 404, body: '<!DOCTYPE html><html>Not found</html>' }))
+    const err = await client.open('POST', '/api/v1/staff/auth/login', { body: {} }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiRequestError)
+    expect(err).toMatchObject({ status: 404, code: 'no_app_api' })
+  })
+
   it('sends the app headers, the token and the query, and returns data and meta', async () => {
     const { client, calls } = setup(() => ({ status: 200, body: { data: [1, 2], meta: { page: 2 } } }), tokens('a1', 'r1'))
     const res = await client.get<number[], { page: number }>('/api/v1/staff/patients', { q: 'asha', page: 2, empty: '' })

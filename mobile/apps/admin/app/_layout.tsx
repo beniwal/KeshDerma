@@ -88,7 +88,9 @@ function Routes() {
   return (
     <BiometricLock onSignOut={signOut}>
       <Stack screenOptions={headerOptions}>
-        <Stack.Protected guard={signedIn}>
+        {/* Signed-out phones go to sign-in. Without redirectTo, expo-router falls back to the
+            shortest available route name, which opened the app on the code screen. */}
+        <Stack.Protected guard={signedIn} redirectTo="/sign-in">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="appointment/[id]" options={{ title: 'Appointment' }} />
           <Stack.Screen name="appointment/reschedule" options={{ title: 'Move appointment', presentation: 'modal' }} />
@@ -108,7 +110,10 @@ function Routes() {
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-          <Stack.Screen name="mfa" options={{ title: 'Two-factor sign-in' }} />
+          {/* Only while a sign-in is waiting for the authenticator code. */}
+          <Stack.Protected guard={state.status === 'mfa'} redirectTo="/sign-in">
+            <Stack.Screen name="mfa" options={{ title: 'Two-factor sign-in' }} />
+          </Stack.Protected>
         </Stack.Protected>
       </Stack>
     </BiometricLock>
