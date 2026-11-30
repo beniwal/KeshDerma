@@ -3,6 +3,8 @@ import { z } from 'zod'
 export const i18nText = z.object({ en: z.string(), hi: z.string().optional() })
 export type I18nText = z.infer<typeof i18nText>
 
+/** A web link shown on public pages. z.url() alone also accepts javascript: and data: URLs. */
+const webUrl = z.url({ protocol: /^https?$/ })
 const timeHHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 
 export const clinicSettingsSchema = z.object({
@@ -23,9 +25,9 @@ export const clinicSettingsSchema = z.object({
     country: z.string().default('IN'),
   }),
   geo: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
-  mapUrl: z.url(),
+  mapUrl: webUrl,
   googlePlaceId: z.string().default(''),
-  googleReviewUrl: z.union([z.url(), z.literal('')]).default(''),
+  googleReviewUrl: z.union([webUrl, z.literal('')]).default(''),
   gstin: z
     .string()
     .regex(/^(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])?$/, 'Invalid GSTIN')
@@ -40,9 +42,9 @@ export const clinicSettingsSchema = z.object({
     )
     .min(1),
   social: z.object({
-    instagram: z.union([z.url(), z.literal('')]).default(''),
-    facebook: z.union([z.url(), z.literal('')]).default(''),
-    youtube: z.union([z.url(), z.literal('')]).default(''),
+    instagram: z.union([webUrl, z.literal('')]).default(''),
+    facebook: z.union([webUrl, z.literal('')]).default(''),
+    youtube: z.union([webUrl, z.literal('')]).default(''),
   }),
   stats: z.object({
     years: z.number().int().min(0),

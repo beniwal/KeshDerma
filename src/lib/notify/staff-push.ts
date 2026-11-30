@@ -2,7 +2,7 @@ import 'server-only'
 import { and, eq, gt, isNotNull, isNull } from 'drizzle-orm'
 import { db, app_sessions, appointments } from '@/lib/db'
 import { iso } from '@/lib/db/time'
-import { can, type Permission } from '@/lib/auth/staff-core'
+import { can, needsMfa, type Permission } from '@/lib/auth/staff-core'
 import { sessionEndReason, staffForSession } from '@/lib/auth/app-sessions'
 import { STAFF_PUSH_KINDS } from '@/lib/api/v1/contract/auth'
 import { sendPush } from './push'
@@ -57,9 +57,16 @@ export async function pushToStaff(event: StaffPushEvent): Promise<void> {
     if (event.paymentId) data.payment_id = event.paymentId
     if (event.enquiryId) data.enquiry_id = event.enquiryId
 
-    const messages = sessions.flatMap((s) => {
+    // A phone that signed in before two-factor was required (or reset) gets "mfa_required" from
+    // every API call; it must not keep receiving patient names and times on its lock screen either.
+    const recipients = await Promise.all(
+      sessions.map(async (s) => {
+        const user = staffForSession(s)
+        return { s, user: user && !(await needsMfa(user)) ? user : null }
+      }),
+    )
+    const messages = recipients.flatMap(({ s, user }) => {
       if (sessionEndReason(s) || s.push_prefs?.[event.kind] === false) return []
-      const user = staffForSession(s)
       if (!user || !can(user, PERMISSION[event.kind])) return []
       // Doctors hear only about their own appointments.
       if (user.role === 'doctor' && (!doctorId || doctorId !== user.doctorId)) return []

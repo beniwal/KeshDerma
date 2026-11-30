@@ -187,14 +187,28 @@ export async function cancelConflicts(timeOffId: string, _prev: ActionState, fd:
   await requireRole('appointments')
   const ids = fd.getAll('appointment').map(String).filter((v) => UUID.test(v))
   if (!ids.length) return failure('Select at least one booking.')
-  const off = db.select({ reason: time_off.reason, doctor_id: time_off.doctor_id }).from(time_off).where(eq(time_off.id, timeOffId)).get()
+  if (!UUID.test(timeOffId)) forbidden()
+  const off = db
+    .select({ reason: time_off.reason, doctor_id: time_off.doctor_id, starts_at: time_off.starts_at, ends_at: time_off.ends_at })
+    .from(time_off)
+    .where(eq(time_off.id, timeOffId))
+    .get()
   if (!off) return failure('That holiday no longer exists.')
+  if (user.role === 'doctor' && off.doctor_id != null && off.doctor_id !== user.doctorId) forbidden()
   const reason = `Clinic unavailable${off.reason ? `: ${off.reason}` : ''}`
   let done = 0
   let refunded = 0
   for (const id of ids) {
-    const a = db.select({ doctor_id: appointments.doctor_id }).from(appointments).where(eq(appointments.id, id)).get()
+    const a = db
+      .select({ doctor_id: appointments.doctor_id, start_at: appointments.start_at, end_at: appointments.end_at })
+      .from(appointments)
+      .where(eq(appointments.id, id))
+      .get()
     if (!a || (user.role === 'doctor' && a.doctor_id !== user.doctorId)) continue
+    // The full refund below overrides the cancellation policy, so it applies only to bookings this
+    // leave really clashes with: the same doctor (or a clinic-wide closure) and overlapping times.
+    if (off.doctor_id != null && a.doctor_id !== off.doctor_id) continue
+    if (!(Date.parse(a.start_at) < Date.parse(off.ends_at) && Date.parse(a.end_at) > Date.parse(off.starts_at))) continue
     const res = await cancelAppointment(id, 'staff', reason, { id: user.id, email: user.email }, { refundPercent: 100, notify: true })
     if (res.ok) {
       done++

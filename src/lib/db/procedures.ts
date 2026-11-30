@@ -54,6 +54,13 @@ export type BookInput = {
   createdBy?: string | null
   rescheduledFrom?: string | null
   locale?: 'en' | 'hi'
+  /**
+   * Whether this booking may change an existing patient's name, email and language. Only staff
+   * bookings should: the public form never verifies the phone number, so anyone could otherwise
+   * type a patient's number with their own email and receive that patient's confirmations,
+   * receipts and manage links from then on. Defaults to true.
+   */
+  updateContact?: boolean
 }
 
 type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]
@@ -86,12 +93,16 @@ function bookIn(tx: Tx, p: BookInput): Appointment {
     .values({ phone: p.phone, name: p.patientName, email: p.email || null, locale })
     .onConflictDoUpdate({
       target: patients.phone,
-      set: {
-        name: sql`excluded.name`,
-        email: sql`coalesce(excluded.email, ${patients.email})`,
-        locale: sql`excluded.locale`,
-        updated_at: now,
-      },
+      // A no-op update when contact details must stay as they are: it still returns the id.
+      set:
+        p.updateContact === false
+          ? { phone: sql`excluded.phone` }
+          : {
+              name: sql`excluded.name`,
+              email: sql`coalesce(excluded.email, ${patients.email})`,
+              locale: sql`excluded.locale`,
+              updated_at: now,
+            },
     })
     .returning({ id: patients.id })
     .get()

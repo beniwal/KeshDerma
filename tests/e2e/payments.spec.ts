@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect } from '@playwright/test'
@@ -21,8 +21,10 @@ function uniquePhone(): string {
   return phone
 }
 
-async function heldAppointment(name: string): Promise<{ id: string; ref: string; phone: string }> {
+/** A held online booking, with the raw manage token the booking browser keeps in its cookie. */
+async function heldAppointment(name: string): Promise<{ id: string; ref: string; phone: string; token: string }> {
   const phone = uniquePhone()
+  const token = randomBytes(32).toString('base64url')
   for (let attempt = 0; attempt < 8; attempt++) {
     // A far-future slot on a random half hour, so parallel runs and other suites do not collide.
     const start = new Date(Date.UTC(2027, 5, 1, 4, 30) + Math.floor(Math.random() * 4000) * 30 * 60_000)
@@ -35,10 +37,10 @@ async function heldAppointment(name: string): Promise<{ id: string; ref: string;
         paymentMode: 'online',
         source: 'online',
         holdMinutes: 10,
-        tokenHash: `e2e-pay-${run}-${created.appointments.length}-${attempt}`,
+        tokenHash: createHash('sha256').update(token).digest('hex'),
       })
       created.appointments.push(row.id)
-      return { ...row, phone }
+      return { ...row, phone, token }
     } catch (err) {
       if (!String(err).includes('appointments_no_overlap')) throw err
     }
@@ -150,7 +152,13 @@ test.describe('patient payment page (mock Razorpay)', () => {
     const receipts = await sql<{ channel: string }>("select channel from notification_log where payment_id = ? and template = 'payment_received'", [pays[0].id])
     expect(receipts.map((r) => r.channel).sort()).toEqual(['email', 'whatsapp'])
 
-    // The signed download link on the page serves the PDF.
+    // With only the ref (another browser), the page lists no invoice links.
+    await page.reload()
+    await expect(page.getByTestId('pay-paid')).toBeVisible()
+    await expect(page.getByTestId('pay-documents')).toHaveCount(0)
+
+    // The browser that booked keeps the manage token in a cookie; it sees the signed download link.
+    await page.context().addCookies([{ name: 'kd_bk', value: `${appt.ref}.${appt.token}`, url: page.url() }])
     await page.reload()
     const link = page.getByTestId('pay-documents').getByRole('link', { name: 'Download PDF' })
     await expect(link).toBeVisible()

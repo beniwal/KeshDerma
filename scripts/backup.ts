@@ -17,6 +17,8 @@ const backupDir = path.resolve(process.env.BACKUP_DIR ?? path.join(process.cwd()
 const keep = Math.max(1, Number(process.env.BACKUP_KEEP) || 14)
 
 async function main() {
+  // Archives hold every patient record: readable by the owner of the process only.
+  process.umask(0o077)
   if (!fs.existsSync(DB_FILE)) throw new Error(`No database at ${DB_FILE}`)
   fs.mkdirSync(backupDir, { recursive: true })
 

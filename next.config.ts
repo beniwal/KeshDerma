@@ -6,9 +6,15 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+  // The parts of a Content-Security-Policy that cannot break a page: no framing by other sites, no
+  // plugins, and no <base> tag pointing relative URLs elsewhere. Script and style sources are not
+  // restricted yet (that needs nonces for Next's inline scripts plus Razorpay, Turnstile, analytics
+  // and Maps allow-listed, and testing against each).
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
 ]
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

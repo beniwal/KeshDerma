@@ -9,11 +9,20 @@ export async function clientIp(): Promise<string> {
   return clientIpFrom(await headers())
 }
 
-/** The same, from a request's headers (route handlers that are given the request). */
+/**
+ * The same, from a request's headers (route handlers that are given the request).
+ *
+ * The app listens on 127.0.0.1 behind nginx, which sets `X-Real-IP` to the connecting address and
+ * *appends* that address to any `X-Forwarded-For` the client sent. So the first forwarded entry is
+ * whatever the client chose, and trusting it would let anyone dodge every per-IP rate limit by
+ * sending a fresh value each time. Use `X-Real-IP`, or else the last forwarded hop (the one our
+ * proxy added).
+ */
 export function clientIpFrom(h: Headers): string {
-  const fwd = h.get('x-forwarded-for')
-  if (fwd) return fwd.split(',')[0].trim()
-  return h.get('x-real-ip') ?? 'unknown'
+  const real = h.get('x-real-ip')?.trim()
+  if (real) return real
+  const hops = h.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean)
+  return hops?.at(-1) ?? 'unknown'
 }
 
 /**

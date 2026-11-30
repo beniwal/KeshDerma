@@ -177,6 +177,40 @@ describe('bookAppointment', () => {
   })
 })
 
+describe('patient details on booking', () => {
+  const base = { doctorId: DOCTOR, serviceId: HAIR, mode: 'in_clinic' as const, paymentMode: 'at_clinic' as const, source: 'online' as const, holdMinutes: 10, tokenHash: null, locale: 'en' as const }
+  const patientFor = (p: string) => db.select().from(patients).where(eq(patients.phone, p)).get()!
+
+  it('lets staff update an existing patient\'s name and email', () => {
+    const p = phone()
+    bookAppointment({ ...base, startAt: freshSlot(), patientName: 'Asha Verma', phone: p, email: 'asha@example.com' }, db)
+    bookAppointment({ ...base, startAt: freshSlot(), patientName: 'Asha V. Verma', phone: p, email: 'asha.new@example.com', updateContact: true }, db)
+    expect(patientFor(p)).toMatchObject({ name: 'Asha V. Verma', email: 'asha.new@example.com' })
+  })
+
+  it('never lets an unverified booking take over a patient\'s contact details', () => {
+    const p = phone()
+    const first = bookAppointment({ ...base, startAt: freshSlot(), patientName: 'Asha Verma', phone: p, email: 'asha@example.com', locale: 'hi' }, db)
+    // Someone types Asha's number into the public form with their own name and email.
+    const second = bookAppointment({ ...base, startAt: freshSlot(), patientName: 'Attacker', phone: p, email: 'attacker@evil.example', locale: 'en', updateContact: false }, db)
+    expect(second.patient_id).toBe(first.patient_id)
+    expect(patientFor(p)).toMatchObject({ name: 'Asha Verma', email: 'asha@example.com', locale: 'hi' })
+  })
+
+  it('does not attach an email to a patient who has none', () => {
+    const p = phone()
+    bookAppointment({ ...base, startAt: freshSlot(), patientName: 'Ravi Kumar', phone: p, email: null }, db)
+    bookAppointment({ ...base, startAt: freshSlot(), patientName: 'Ravi Kumar', phone: p, email: 'attacker@evil.example', updateContact: false }, db)
+    expect(patientFor(p).email).toBeNull()
+  })
+
+  it('still creates a new patient from an unverified booking', () => {
+    const p = phone()
+    bookAppointment({ ...base, startAt: freshSlot(), patientName: 'New Patient', phone: p, email: 'new@example.com', updateContact: false }, db)
+    expect(patientFor(p)).toMatchObject({ name: 'New Patient', email: 'new@example.com' })
+  })
+})
+
 describe('rescheduleAppointment', () => {
   it('moves the token hash, keeps confirmed status and fee, moves payments and invoices; the old row is cancelled', () => {
     const start = freshSlot()

@@ -42,7 +42,7 @@ export async function POST(request: Request, ctx: RouteContext<'/admin/results/[
   }
   const kind = form.get('kind') as Kind
   const file = form.get('file')
-  if (!(kind in KINDS)) return json(400, { error: 'Unknown upload type.' })
+  if (typeof kind !== 'string' || !Object.hasOwn(KINDS, kind)) return json(400, { error: 'Unknown upload type.' })
   if (!(file instanceof File) || file.size === 0) return json(400, { error: 'Choose a file to upload.' })
 
   const row = db

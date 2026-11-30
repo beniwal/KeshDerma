@@ -6,6 +6,8 @@
 #
 # The folder sits next to backups/, not inside it: the deploy prunes backups/ file by file.
 set -euo pipefail
+# Archives hold every patient record: readable by this user only.
+umask 077
 
 deploy_path=${1:?Usage: nightly-backup.sh <deploy_path>}
 deploy_path=${deploy_path%/}

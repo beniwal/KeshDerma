@@ -55,7 +55,8 @@ export function isSafeHref(href: unknown): href is string {
   const h = href.trim()
   if (!h || /\s/.test(h)) return false
   if (h.startsWith('#')) return h.length > 1
-  if (h.startsWith('/')) return !h.startsWith('//')
+  // Browsers read "/\host" like "//host": another site, not a page on this one.
+  if (h.startsWith('/')) return !/^\/[/\\]/.test(h)
   return /^(https?:\/\/[^/]|mailto:|tel:)/i.test(h)
 }
 
@@ -63,7 +64,7 @@ export function isSafeImageSrc(src: unknown): src is string {
   if (typeof src !== 'string') return false
   const s = src.trim()
   if (!s || /\s/.test(s)) return false
-  if (s.startsWith('/')) return !s.startsWith('//')
+  if (s.startsWith('/')) return !/^\/[/\\]/.test(s)
   return /^https?:\/\/[^/]/i.test(s)
 }
 

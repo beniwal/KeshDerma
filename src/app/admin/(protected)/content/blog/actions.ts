@@ -4,6 +4,7 @@ import { updateTag } from 'next/cache'
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
+import { can } from '@/lib/auth/staff-core'
 import { db, blog_categories, blog_post_categories, blog_posts } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
 import { iso } from '@/lib/db/time'
@@ -97,6 +98,8 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
           published_at: blog_posts.published_at,
           translation_group: blog_posts.translation_group,
           cover_image: blog_posts.cover_image,
+          reviewed_by: blog_posts.reviewed_by,
+          reviewed_at: blog_posts.reviewed_at,
         })
         .from(blog_posts)
         .where(eq(blog_posts.id, v.id))
@@ -160,8 +163,11 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     faqs: (faqs ?? []) as unknown as NonNullable<Json>,
     reading_minutes: rendered.readingMinutes,
     author_id: v.author_id || null,
-    reviewed_by: v.reviewed_by || null,
-    reviewed_at: v.reviewed_at || null,
+    // "Medically reviewed by Dr X" is shown publicly and in structured data: only someone who may
+    // sign off medical content can set or change it. Others keep what the post already says.
+    ...(can(user, 'contentReview')
+      ? { reviewed_by: v.reviewed_by || null, reviewed_at: v.reviewed_at || null }
+      : { reviewed_by: existing?.reviewed_by ?? null, reviewed_at: existing?.reviewed_at ?? null }),
     status: publish.status,
     // The editor's IST wall-clock input is converted to UTC above; store it in the canonical form.
     published_at: publish.publishedAt ? iso(publish.publishedAt) : null,

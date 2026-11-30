@@ -15,10 +15,8 @@ import { getStaff } from '@/lib/auth/staff'
 import { verifyStaffPassword } from '@/lib/auth/sign-in'
 import { beginMfaEnrollment, checkMfaCode } from '@/lib/auth/mfa'
 import { revokeStaffAppSessions } from '@/lib/auth/app-sessions'
-
-function safeNext(next: string): string {
-  return next.startsWith('/admin') && !next.startsWith('//') ? next : '/admin'
-}
+import { safeNext } from '@/lib/auth/next-path'
+import { runAfter } from '@/lib/after'
 
 export async function signIn(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const email = str(fd, 'email').toLowerCase()
@@ -43,13 +41,17 @@ export async function requestPasswordReset(_prev: ActionState, fd: FormData): Pr
   if (!z.email().safeParse(email).success) return failure('Enter a valid email address.')
   const ip = await clientIp()
   if (!(await rateLimit('admin-reset', ip, 5, 3600))) return failure('Too many requests. Try again later.')
+  // Per address too, so nobody can flood a staff inbox (each email also cancels the last link).
+  if (!(await rateLimit('admin-reset-account', email, 3, 3600))) return failure('Too many requests. Try again later.')
   const member = db
     .select({ id: users.id, active: staff.active })
     .from(users)
     .innerJoin(staff, eq(staff.user_id, users.id))
     .where(eq(users.email, email))
     .get()
-  if (member?.active) await sendPasswordLink(member.id, email, 'reset')
+  // Sent after the response: waiting for the mail server only for real accounts would let the
+  // response time reveal which addresses are staff logins.
+  if (member?.active) runAfter('password reset email', () => sendPasswordLink(member.id, email, 'reset'))
   // Same response whether or not the address exists, to avoid account enumeration.
   return success('If that email belongs to a staff account, a reset link is on its way.')
 }

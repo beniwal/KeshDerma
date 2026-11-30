@@ -76,6 +76,9 @@ export async function bookSlot(input: BookSlotInput): Promise<BookSlotResult> {
       tokenHash: hash,
       locale: input.locale,
       createdBy: input.actor?.id ?? null,
+      // Self-service bookings (the website, the patient app) never change an existing patient's
+      // details: the website does not verify the phone number. Staff can.
+      updateContact: staff,
     })
   } catch (e) {
     if (isSlotTaken(e)) return { ok: false, error: 'slot_taken' }

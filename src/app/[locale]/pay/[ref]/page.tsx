@@ -10,6 +10,7 @@ import { tx } from '@/lib/i18n-text'
 import { formatDate, formatINR } from '@/lib/format'
 import { waLink } from '@/lib/phone'
 import { clientIp, rateLimit } from '@/lib/security/guard'
+import { bookingFromCookie } from '@/lib/booking/cookie'
 import { desc, eq } from 'drizzle-orm'
 import { db, payments } from '@/lib/db'
 import { createOrderForAppointment, listAppointmentDocuments, PaymentError, type CheckoutInit } from '@/lib/payments'
@@ -167,7 +168,11 @@ async function PayContent({
   const captured = pays.find((p) => ['captured', 'partially_refunded'].includes(p.status))
   const refunded = pays.find((p) => p.status === 'refunded')
   const authorized = pays.find((p) => p.status === 'authorized')
-  const docs = await listAppointmentDocuments(appt.id)
+  // The ref is short and appears in messages, so on its own it shows only what is needed to pay.
+  // Contact details and invoice PDFs need the browser that made the booking (its signed cookie);
+  // patients get their invoices with receipts and on the manage page.
+  const ownBooking = Boolean(await bookingFromCookie(appt.ref))
+  const docs = ownBooking ? await listAppointmentDocuments(appt.id) : []
 
   const holdActive = appt.status === 'held' && !!appt.hold_expires_at && !isPast(appt.hold_expires_at)
   const serviceName = appt.service ? tx(appt.service.name, locale) : ''
@@ -238,7 +243,7 @@ async function PayContent({
     main = (
       <>
         <StateCard icon={<CircleCheck className="size-6 text-green-700" />} tone="green" title={t.paidTitle} body={t.paidBody} testId="pay-paid" />
-        <Documents t={t} docs={docs} locale={locale} />
+        {ownBooking && <Documents t={t} docs={docs} locale={locale} />}
       </>
     )
   } else if ((captured || refunded) && ['expired', 'cancelled'].includes(appt.status) && pays.some((p) => p.refunded_paise > 0)) {
@@ -285,7 +290,7 @@ async function PayContent({
           locale={locale}
           appointmentRef={appt.ref}
           init={init}
-          patient={{ name: patient?.name ?? '', phone: patient?.phone ?? '', email: patient?.email ?? null }}
+          patient={ownBooking && patient ? { name: patient.name, phone: patient.phone, email: patient.email ?? null } : { name: '', phone: '', email: null }}
           holdExpiresAt={appt.hold_expires_at}
           successUrl={href(locale, `/pay/${appt.ref}?paid=1`)}
           serviceName={serviceName}

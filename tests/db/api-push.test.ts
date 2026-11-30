@@ -4,7 +4,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { app_sessions, appointments, doctors, notification_log, patients } from '@/lib/db'
+import { app_sessions, appointments, doctors, notification_log, patients, users } from '@/lib/db'
 import { iso, isoIn } from '@/lib/db/time'
 import { pushToStaff } from '@/lib/notify/staff-push'
 import { checkPushReceipts } from '@/lib/notify/push'
@@ -105,6 +105,18 @@ describe('who gets which alert', () => {
     stubExpo()
     await pushToStaff({ kind: 'feedback', title: 'Low rating', body: '1/5 from Ravi' })
     expect(recipientsOf()).toEqual(['editor'])
+  })
+
+  it('stops alerting a phone that must now pass two-factor, until it does', async () => {
+    stubExpo()
+    // Reception's phone signed in without two-factor; the account then gets a factor.
+    db.update(users).set({ totp_secret: 'JBSWY3DPEHPK3PXP', totp_confirmed_at: iso() }).where(eq(users.email, 'reception@push.test')).run()
+    try {
+      await pushToStaff({ kind: 'booking', body: 'New online booking AB12CD34: Asha', appointmentId: ownAppointment })
+      expect(recipientsOf()).toEqual(['doctor'])
+    } finally {
+      db.update(users).set({ totp_secret: null, totp_confirmed_at: null }).where(eq(users.email, 'reception@push.test')).run()
+    }
   })
 
   it('logs each push, and forgets a phone that uninstalled the app', async () => {

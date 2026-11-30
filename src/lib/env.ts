@@ -19,7 +19,17 @@ function mailFrom(value: string | undefined): string {
 export const env = {
   siteUrl: (opt('NEXT_PUBLIC_SITE_URL') ?? 'http://localhost:3000').replace(/\/$/, ''),
   cronSecret: opt('CRON_SECRET'),
-  tokenSecret: opt('APP_TOKEN_SECRET') ?? 'dev-only-token-secret-change-me',
+  /**
+   * Signs patient links (manage, invoice and private-file links). Read lazily so a missing secret
+   * fails the request that needs it in production instead of signing with a value anyone can read
+   * in this repository.
+   */
+  get tokenSecret(): string {
+    const secret = opt('APP_TOKEN_SECRET')
+    if (secret) return secret
+    if (process.env.NODE_ENV === 'production') throw new Error('APP_TOKEN_SECRET is not set')
+    return 'dev-only-token-secret-change-me'
+  },
   requireOwnerMfa: (opt('ADMIN_REQUIRE_OWNER_MFA') ?? 'true') !== 'false',
   // Mobile apps older than these get "please update" from /api/v1 (e.g. "1.2.0"). Unset: no minimum.
   appMinVersion: {

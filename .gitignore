@@ -50,5 +50,7 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 
-# SQLite database, uploads and private documents (see deploy/README.md)
+# SQLite database, uploads and private documents (see deploy/README.md), and backups of them
 /data/
+/nightly-backups/
+/backups/
