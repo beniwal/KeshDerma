@@ -67,11 +67,17 @@ async function signIn(phone: string, name = 'Asha Verma') {
   return signedUp.data.tokens as { access_token: string; refresh_token: string }
 }
 
-/** The first free in-clinic slot for a service, under the public rules. */
+/**
+ * Whether a slot is far enough ahead to stay outside the cancel and reschedule cutoffs (a few
+ * hours by default), so tests that change a booking pass at any time of day.
+ */
+const pastCutoffs = (start: string) => Date.parse(start) >= Date.now() + 24 * 3_600_000
+
+/** The first free in-clinic slot for a service, under the public rules, a day or more ahead. */
 async function freeSlot(slug = 'hair-consultation', skip = 0): Promise<string> {
   const res = await call(serviceSlots, 'GET', `/api/v1/public/services/${slug}/availability?days=30`, { params: { slug } })
   expect(res.status).toBe(200)
-  return res.data.days.flatMap((d: { slots: { start: string; available: boolean }[] }) => d.slots.filter((s) => s.available).map((s) => s.start))[skip]
+  return res.data.days.flatMap((d: { slots: { start: string; available: boolean }[] }) => d.slots.filter((s) => s.available && pastCutoffs(s.start)).map((s) => s.start))[skip]
 }
 
 let bookingSeq = 0
@@ -250,7 +256,7 @@ describe('booking and managing appointments', () => {
 
     const options = await call(moveOptions, 'GET', '', { token: tokens.access_token, params: { id: booked.appointment_id } })
     const current = db.select({ start_at: appointments.start_at }).from(appointments).where(eq(appointments.id, booked.appointment_id)).get()!.start_at
-    const target = options.data.days.flatMap((d: { slots: { start: string; available: boolean }[] }) => d.slots).find((s: { start: string; available: boolean }) => s.available && s.start !== current)
+    const target = options.data.days.flatMap((d: { slots: { start: string; available: boolean }[] }) => d.slots).find((s: { start: string; available: boolean }) => s.available && s.start !== current && pastCutoffs(s.start))
     const moved = await call(reschedule, 'POST', '', { token: tokens.access_token, params: { id: booked.appointment_id }, body: { start: target.start } })
     expect(moved.status, JSON.stringify(moved.error)).toBe(200)
     const cancelled = await call(cancel, 'POST', '', { token: tokens.access_token, params: { id: moved.data.appointment_id }, body: { reason: 'Travelling' } })
