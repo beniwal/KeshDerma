@@ -1,0 +1,1915 @@
+{
+ "id": "2026-12-online-practice",
+ "description": "Online-only practice: doctor profile and photo, video-only services, new Kshudra Roga condition pages (EN/HI) and additions to existing ones.",
+ "doctor": {
+  "name": {
+   "en": "Dr. Devendra Singh",
+   "hi": "डॉ. देवेंद्र सिंह"
+  },
+  "title": {
+   "en": "Ayurvedic Physician · Skin, Hair & Allergy Specialist",
+   "hi": "आयुर्वेदिक चिकित्सक · त्वचा, बाल एवं एलर्जी विशेषज्ञ"
+  },
+  "qualifications": [
+   "B.A.M.S.",
+   "M.D. (Roga Nidana)",
+   "P.G.D.Y.N.",
+   "Ph.D. (Roga Nidana)"
+  ],
+  "photo_url": "/images/doctor/dr-devendra-singh.webp",
+  "years_experience": 12,
+  "bio": {
+   "en": "Dr. Devendra Singh is an Ayurvedic physician, academician and researcher with over 12 years of clinical experience and 7 years of teaching experience. He is an Associate Professor of Roga Nidana evam Vikriti Vigyan (Ayurvedic diagnostics and pathology) and specialises in skin, hair and allergy conditions.\n\nHe completed his B.A.M.S. and M.D. in Roga Nidana at the National Institute of Ayurveda (NIA), Jaipur, under the guidance of Prof. Sisir Kumar Mandal, and earned his Ph.D. in Roga Nidana and a P.G.D.Y.N. at the Institute of Teaching and Research in Ayurveda (ITRA), Jamnagar, an Institute of National Importance under the Ministry of AYUSH, under the guidance of Prof. Darshana Pandya.\n\nHis work brings together the principles of classical Ayurveda, careful clinical evaluation and research-based approaches to patient care.",
+   "hi": "डॉ. देवेंद्र सिंह आयुर्वेदिक चिकित्सक, शिक्षाविद और शोधकर्ता हैं, जिनके पास 12 वर्ष से अधिक का नैदानिक अनुभव और 7 वर्ष का शिक्षण अनुभव है। वे रोग निदान एवं विकृति विज्ञान में एसोसिएट प्रोफ़ेसर हैं और त्वचा, बाल एवं एलर्जी रोगों के विशेषज्ञ हैं।\n\nउन्होंने राष्ट्रीय आयुर्वेद संस्थान (NIA), जयपुर से प्रो. शिशिर कुमार मंडल के मार्गदर्शन में बी.ए.एम.एस. और रोग निदान में एम.डी. किया, और आयुष मंत्रालय के अंतर्गत राष्ट्रीय महत्व के संस्थान, इंस्टीट्यूट ऑफ़ टीचिंग एंड रिसर्च इन आयुर्वेद (ITRA), जामनगर से प्रो. दर्शना पंड्या के मार्गदर्शन में रोग निदान में पीएच.डी. और पी.जी.डी.वाई.एन. प्राप्त किया।\n\nउनका कार्य शास्त्रीय आयुर्वेद के सिद्धांतों, सावधानीपूर्ण नैदानिक मूल्यांकन और शोध-आधारित दृष्टिकोण को रोगी की देखभाल में एक साथ लाता है।"
+  }
+ },
+ "services": {
+  "hair-consultation": {
+   "modes": [
+    "video"
+   ],
+   "name": {
+    "en": "Hair & Scalp Consultation (Online)",
+    "hi": "बाल व स्कैल्प परामर्श (ऑनलाइन)"
+   },
+   "description": {
+    "en": "Video consultation with a detailed history, a review of your scalp photos and a personalised Ayurvedic plan for hair fall, dandruff, scalp conditions, thinning or greying.",
+    "hi": "वीडियो परामर्श: विस्तृत इतिहास, आपकी स्कैल्प की तस्वीरों की समीक्षा और बाल झड़ना, रूसी, स्कैल्प रोग, पतले या सफ़ेद होते बालों के लिए व्यक्तिगत आयुर्वेदिक योजना।"
+   }
+  },
+  "skin-consultation": {
+   "modes": [
+    "video"
+   ],
+   "name": {
+    "en": "Skin & Allergy Consultation (Online)",
+    "hi": "त्वचा व एलर्जी परामर्श (ऑनलाइन)"
+   },
+   "description": {
+    "en": "Video assessment of acne, pigmentation, eczema, psoriasis, urticaria and other skin or allergy concerns, with diet and lifestyle guidance.",
+    "hi": "मुँहासे, पिगमेंटेशन, एक्ज़िमा, सोरायसिस, शीतपित्त (पित्ती) और अन्य त्वचा या एलर्जी समस्याओं का वीडियो आकलन, आहार व जीवनशैली मार्गदर्शन के साथ।"
+   }
+  },
+  "prakriti-analysis": {
+   "modes": [
+    "video"
+   ],
+   "name": {
+    "en": "Prakriti Analysis (Online)",
+    "hi": "प्रकृति परीक्षण (ऑनलाइन)"
+   }
+  },
+  "video-consultation": {
+   "modes": [
+    "video"
+   ],
+   "payment_options": "both",
+   "name": {
+    "en": "General Ayurvedic Consultation (Online)",
+    "hi": "सामान्य आयुर्वेदिक परामर्श (ऑनलाइन)"
+   },
+   "description": {
+    "en": "Consult the doctor from home about any other concern, including metabolic and lifestyle-related conditions. The video link is shared on WhatsApp before your slot.",
+    "hi": "किसी भी अन्य समस्या, जिसमें मेटाबॉलिक और जीवनशैली से जुड़े रोग भी शामिल हैं, के लिए घर बैठे डॉक्टर से परामर्श लें। आपके समय से पहले व्हाट्सऐप पर वीडियो लिंक भेजा जाएगा।"
+   }
+  },
+  "follow-up": {
+   "modes": [
+    "video"
+   ],
+   "payment_options": "both",
+   "name": {
+    "en": "Follow-up Consultation (Online)",
+    "hi": "फ़ॉलो-अप परामर्श (ऑनलाइन)"
+   },
+   "description": {
+    "en": "Progress review by video and plan adjustment for existing patients. Please share updated photos before the call.",
+    "hi": "मौजूदा मरीज़ों के लिए वीडियो पर प्रगति की समीक्षा और योजना में बदलाव। कॉल से पहले नई तस्वीरें भेज दें।"
+   }
+  },
+  "hair-analysis": {
+   "show_online": false
+  }
+ },
+ "newPages": [
+  {
+   "slug": "urticaria",
+   "brand": "derma",
+   "icon": "zap",
+   "sort": 85,
+   "related_slugs": [
+    "virechana",
+    "eczema",
+    "pigmentation-melasma"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0001",
+   "en": {
+    "title": "Urticaria (Hives)",
+    "headline": "Urticaria (hives) treatment in {city}",
+    "summary": "Sudden itchy, raised red rashes that come and go. Learn what Ayurveda calls Shita-Pitta, the common triggers, and how a doctor-led plan helps you find and manage yours.",
+    "seo_title": "Urticaria (Hives) Treatment in {city} – Ayurvedic Care for Shita-Pitta",
+    "seo_description": "Recurrent hives, itching and skin rashes? Doctor-led Ayurvedic assessment of Shita-Pitta (urticaria): triggers, diet, lifestyle and an individual plan.",
+    "body": {
+     "alternateName": "Shita-Pitta",
+     "overview": [
+      "Urticaria, also called hives, is an allergic-type skin reaction. Raised, red or skin-coloured patches (wheals) appear suddenly, itch intensely and often fade within hours, only to appear again somewhere else. Some people have a single episode; others have hives that keep returning for weeks or months.",
+      "Hives are uncomfortable and can disturb sleep and work, but most episodes are not dangerous. What matters is finding what sets them off for you and calming the tendency to react, rather than only suppressing each outbreak."
+     ],
+     "symptoms": [
+      "Red or skin-coloured raised patches (hives) that appear suddenly",
+      "Intense itching over the body",
+      "Swelling of the affected skin",
+      "A burning or prickling sensation",
+      "Rashes that appear and disappear, often moving from place to place",
+      "Sometimes nausea or fever with the rash"
+     ],
+     "causes": [
+      "Exposure to cold air or sudden changes in temperature",
+      "Certain foods or food allergies",
+      "Environmental allergens such as dust, pollen or animal dander",
+      "Insect bites",
+      "Certain medicines",
+      "Physical or emotional stress"
+     ],
+     "ayurvedaView": [
+      "In Ayurveda, urticaria is described as Shita-Pitta: exposure to cold wind (Shita) disturbs Kapha and Vata, which combine with Pitta and spread through the skin and blood (Rakta), producing raised, itchy, burning patches like the sting of a wasp. Udarda and Kotha are closely related presentations.",
+      "All three doshas are involved, so the proportion of each must be assessed for every person. Care aims to identify the triggering factors, correct digestion and diet, and use individualised internal medicines and, where suitable, purification (Shodhana) under a qualified Ayurvedic physician."
+     ],
+     "approach": [
+      {
+       "title": "Detailed history",
+       "text": "When the rashes started, what seems to trigger them, your diet, medicines, stress, sleep and any other allergies. Photos of the rash taken during an outbreak are very helpful."
+      },
+      {
+       "title": "Finding your triggers",
+       "text": "We help you link outbreaks to foods, weather, products or habits, so that you can avoid what affects you rather than following a long list of restrictions."
+      },
+      {
+       "title": "Individualised medicines",
+       "text": "Doctor-prescribed Ayurvedic formulations chosen for the doshas involved, with diet and routine changes. Purification therapies such as Virechana are considered only in selected, recurrent cases."
+      },
+      {
+       "title": "Review and adjustment",
+       "text": "Regular online follow-ups to track outbreaks and adjust the plan. Do not stop any anti-allergy medicine on your own; we plan any change with you."
+      }
+     ],
+     "lifestyle": [
+      "Keep a simple diary of outbreaks and what you ate or did beforehand",
+      "Protect yourself from cold wind and sudden temperature changes",
+      "Avoid foods you have noticed make you worse; Ayurveda also advises avoiding incompatible food combinations (Viruddha Ahara)",
+      "Prefer light, freshly cooked meals and avoid eating late at night",
+      "Wear loose cotton clothing and avoid scratching",
+      "Make time for sleep and stress relief"
+     ],
+     "redFlags": [
+      "Swelling of the lips, tongue or throat",
+      "Difficulty breathing, wheezing or a tight chest",
+      "Dizziness or fainting with the rash",
+      "Hives with high fever, joint pain or bruising"
+     ],
+     "duration": "A single episode often settles within days. Recurrent (chronic) urticaria usually needs a few months of consistent care before outbreaks become less frequent, and the response varies from person to person.",
+     "faqs": [
+      {
+       "q": "Is urticaria contagious?",
+       "a": "No. Hives are a reaction of your own skin and immune system, and they cannot spread to other people."
+      },
+      {
+       "q": "Can Ayurveda help long-standing hives?",
+       "a": "Many people with recurrent hives find that understanding their triggers, correcting diet and digestion and taking individualised medicines reduces how often outbreaks happen. No one can promise a permanent cure, and results vary."
+      },
+      {
+       "q": "When is urticaria an emergency?",
+       "a": "Sudden swelling of the lips, tongue or throat, difficulty breathing or dizziness may be a severe allergic reaction (anaphylaxis). Go to the nearest emergency department immediately; do not wait for an online consultation."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "शीतपित्त (अर्टिकेरिया / पित्ती)",
+    "headline": "{city} में शीतपित्त (पित्ती) का उपचार",
+    "summary": "अचानक उभरने वाले, खुजलीदार लाल चकत्ते जो आते-जाते रहते हैं। जानें आयुर्वेद में शीतपित्त क्या है, इसके आम कारण क्या हैं और डॉक्टर के मार्गदर्शन में योजना कैसे मदद करती है।",
+    "seo_title": "{city} में शीतपित्त (अर्टिकेरिया) का उपचार – आयुर्वेदिक देखभाल",
+    "seo_description": "बार-बार पित्ती, खुजली और त्वचा पर चकत्ते? शीतपित्त (अर्टिकेरिया) का डॉक्टर द्वारा आयुर्वेदिक आकलन: कारण, आहार, जीवनशैली और व्यक्तिगत योजना।",
+    "body": {
+     "alternateName": "शीतपित्त",
+     "overview": [
+      "अर्टिकेरिया, जिसे पित्ती भी कहते हैं, एलर्जी जैसी त्वचा की प्रतिक्रिया है। त्वचा पर अचानक उभरे हुए लाल या त्वचा के रंग के चकत्ते (ददोरे) निकलते हैं, बहुत खुजली होती है और अक्सर कुछ घंटों में मिट जाते हैं, फिर किसी और जगह निकल आते हैं। कुछ लोगों को एक बार ही होता है, जबकि कुछ में यह हफ़्तों या महीनों तक बार-बार लौटता है।",
+      "पित्ती असहज होती है और नींद व काम में बाधा डाल सकती है, लेकिन ज़्यादातर बार यह ख़तरनाक नहीं होती। ज़रूरी यह है कि आपके लिए इसका कारण पहचाना जाए और बार-बार प्रतिक्रिया होने की प्रवृत्ति को शांत किया जाए, न कि केवल हर बार के चकत्तों को दबाया जाए।"
+     ],
+     "symptoms": [
+      "अचानक निकलने वाले लाल या त्वचा के रंग के उभरे चकत्ते (पित्ती)",
+      "पूरे शरीर में तेज़ खुजली",
+      "प्रभावित त्वचा में सूजन",
+      "जलन या चुभन जैसा अहसास",
+      "चकत्ते जो निकलते और मिटते रहते हैं, अक्सर एक जगह से दूसरी जगह",
+      "कभी-कभी चकत्तों के साथ जी मिचलाना या बुख़ार"
+     ],
+     "causes": [
+      "ठंडी हवा या तापमान में अचानक बदलाव",
+      "कुछ खाद्य पदार्थ या फ़ूड एलर्जी",
+      "धूल, पराग या जानवरों के रोएँ जैसे पर्यावरणीय एलर्जेन",
+      "कीड़े का काटना",
+      "कुछ दवाइयाँ",
+      "शारीरिक या मानसिक तनाव"
+     ],
+     "ayurvedaView": [
+      "आयुर्वेद में अर्टिकेरिया को शीतपित्त कहा गया है: ठंडी हवा (शीत) के संपर्क से कफ और वात कुपित होकर पित्त के साथ मिलते हैं और त्वचा व रक्त में फैलकर ततैया के डंक जैसे उभरे, खुजलीदार और जलन वाले चकत्ते बनाते हैं। उदर्द और कोठ इससे मिलती-जुलती अवस्थाएँ हैं।",
+      "इसमें तीनों दोष शामिल होते हैं, इसलिए हर व्यक्ति में किस दोष की कितनी भूमिका है, इसका आकलन ज़रूरी है। उपचार का उद्देश्य कारणों को पहचानना, पाचन और आहार को ठीक करना, और योग्य आयुर्वेदिक चिकित्सक की देखरेख में व्यक्तिगत औषधियाँ तथा आवश्यकता होने पर शोधन चिकित्सा देना है।"
+     ],
+     "approach": [
+      {
+       "title": "विस्तृत इतिहास",
+       "text": "चकत्ते कब शुरू हुए, किससे बढ़ते हैं, आपका आहार, दवाइयाँ, तनाव, नींद और अन्य एलर्जी। चकत्ते निकलने के समय ली गई तस्वीरें बहुत मददगार होती हैं।"
+      },
+      {
+       "title": "अपने कारण पहचानना",
+       "text": "हम आपको चकत्तों का संबंध भोजन, मौसम, उत्पादों या आदतों से जोड़ने में मदद करते हैं, ताकि आप लंबी परहेज़-सूची के बजाय वही चीज़ें छोड़ें जो आपको प्रभावित करती हैं।"
+      },
+      {
+       "title": "व्यक्तिगत औषधियाँ",
+       "text": "शामिल दोषों के अनुसार डॉक्टर द्वारा चुनी गई आयुर्वेदिक औषधियाँ, आहार और दिनचर्या में बदलाव के साथ। विरेचन जैसी शोधन चिकित्सा केवल चुने हुए, बार-बार होने वाले मामलों में।"
+      },
+      {
+       "title": "समीक्षा और बदलाव",
+       "text": "चकत्तों पर नज़र रखने और योजना बदलने के लिए नियमित ऑनलाइन फ़ॉलो-अप। एलर्जी की कोई भी दवा अपने आप बंद न करें; हर बदलाव हम आपके साथ तय करते हैं।"
+      }
+     ],
+     "lifestyle": [
+      "चकत्ते कब निकले और उससे पहले क्या खाया या किया, इसकी छोटी डायरी रखें",
+      "ठंडी हवा और तापमान के अचानक बदलाव से बचें",
+      "जिन चीज़ों से आपको परेशानी बढ़ती दिखे उन्हें न खाएँ; आयुर्वेद विरुद्ध आहार से बचने की भी सलाह देता है",
+      "हल्का, ताज़ा पका भोजन लें और देर रात खाने से बचें",
+      "ढीले सूती कपड़े पहनें और खुजलाने से बचें",
+      "पूरी नींद लें और तनाव कम करने के लिए समय निकालें"
+     ],
+     "redFlags": [
+      "होंठ, जीभ या गले में सूजन",
+      "साँस लेने में कठिनाई, घरघराहट या सीने में जकड़न",
+      "चकत्तों के साथ चक्कर आना या बेहोशी",
+      "तेज़ बुख़ार, जोड़ों में दर्द या नील पड़ने के साथ पित्ती"
+     ],
+     "duration": "एक बार की पित्ती अक्सर कुछ दिनों में ठीक हो जाती है। बार-बार होने वाली (क्रॉनिक) पित्ती में चकत्ते कम होने में आमतौर पर कुछ महीनों की नियमित देखभाल लगती है, और हर व्यक्ति में परिणाम अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या पित्ती छूत की बीमारी है?",
+       "a": "नहीं। पित्ती आपकी अपनी त्वचा और प्रतिरक्षा तंत्र की प्रतिक्रिया है, यह दूसरों में नहीं फैलती।"
+      },
+      {
+       "q": "क्या आयुर्वेद पुरानी पित्ती में मदद कर सकता है?",
+       "a": "बार-बार पित्ती वाले कई लोगों में अपने कारणों को समझने, आहार व पाचन सुधारने और व्यक्तिगत औषधियों से चकत्ते कम बार निकलते हैं। स्थायी इलाज का वादा कोई नहीं कर सकता, और परिणाम अलग-अलग होते हैं।"
+      },
+      {
+       "q": "पित्ती कब आपातकालीन स्थिति होती है?",
+       "a": "होंठ, जीभ या गले में अचानक सूजन, साँस लेने में कठिनाई या चक्कर आना गंभीर एलर्जी (एनाफ़िलैक्सिस) का संकेत हो सकता है। तुरंत नज़दीकी इमरजेंसी में जाएँ; ऑनलाइन परामर्श की प्रतीक्षा न करें।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "scalp-boils",
+   "brand": "kesh",
+   "icon": "circle-dot",
+   "sort": 35,
+   "related_slugs": [
+    "dandruff",
+    "hair-fall",
+    "jalaukavacharana",
+    "shiro-abhyanga-lepa"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0002",
+   "en": {
+    "title": "Scalp Boils & Seborrhoeic Dermatitis",
+    "headline": "Scalp boils and seborrhoeic dermatitis treatment in {city}",
+    "summary": "Painful bumps, oozing sores or greasy, scaly patches on the scalp. Learn what Ayurveda calls Arunshika and how a doctor-led plan calms the scalp.",
+    "seo_title": "Scalp Boils & Seborrhoeic Dermatitis Treatment in {city} – Ayurvedic Care for Arunshika",
+    "seo_description": "Recurring scalp boils, oozing or greasy scaly patches? Doctor-led Ayurvedic care for Arunshika: scalp assessment, herbal washes and pastes, diet and review.",
+    "body": {
+     "alternateName": "Arunshika",
+     "overview": [
+      "Some scalp problems go beyond dandruff: small boils or pus-filled bumps, sores that ooze and crust, or red, greasy, scaly patches that keep coming back. These can be painful, itchy and embarrassing, and scratching makes them worse.",
+      "Common causes include infection of the hair follicles (folliculitis and boils), seborrhoeic dermatitis and, in children, fungal infection of the scalp. Because these look alike but are treated differently, a careful look at the scalp comes first."
+     ],
+     "symptoms": [
+      "Several small boils or bumps on the scalp, sometimes with many openings",
+      "Oozing, pus or sticky discharge that dries into crusts",
+      "Red, greasy patches with yellowish scales",
+      "Itching, soreness or burning",
+      "Hair loss over the affected patches"
+     ],
+     "causes": [
+      "Infection of hair follicles, often after scratching or tight headwear",
+      "Seborrhoeic dermatitis: oily scalp and a yeast that normally lives on the skin",
+      "Poor scalp hygiene or heavy oils left on for long",
+      "Sweat, heat and humid weather",
+      "Fungal infection of the scalp, especially in children",
+      "Low immunity or poorly controlled diabetes in some people"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Arunshika as a Kshudra Roga of the scalp with multiple openings (Bahuvaktra) and much discharge (Bahukledi). Aggravated Kapha vitiates Rakta (blood), and Krimi (micro-organisms, especially the blood-borne Raktaja Krimi) are also held responsible; heavy suppuration points to Kapha.",
+      "Sushruta advises first clearing the vitiated blood (Raktamokshana), then washing the scalp with Neem decoction (Parisheka) and applying herbal pastes of Neem, turmeric (Haridra), Patola leaves, liquorice (Yashtimadhu), blue lotus and Bhringaraja, followed by medicated oils. Procedures and mineral-based preparations are used only by a trained doctor."
+     ],
+     "approach": [
+      {
+       "title": "Scalp assessment",
+       "text": "Clear, close-up photos of the scalp and a detailed history help us tell boils, seborrhoeic dermatitis and fungal infection apart. If tests are needed, we will tell you which."
+      },
+      {
+       "title": "Cleansing and herbal care",
+       "text": "Medicated herbal washes and pastes chosen to reduce discharge, itching and scaling, with guidance on oiling and washing."
+      },
+      {
+       "title": "Internal medicines",
+       "text": "Blood-purifying (Rakta Shodhaka) and Kapha-balancing formulations, with diet changes to reduce oily, heavy and sweet foods."
+      },
+      {
+       "title": "Follow-up",
+       "text": "Regular online reviews. Leech therapy or other procedures, if ever needed, are done in person at our partner centre."
+      }
+     ],
+     "lifestyle": [
+      "Do not pick or squeeze scalp boils",
+      "Wash combs, towels and pillow covers often, and do not share them",
+      "Avoid leaving heavy oil on the scalp for long periods",
+      "Dry the scalp well after bathing and after sweating",
+      "Cut down on fried, very sweet and heavy foods"
+     ],
+     "redFlags": [
+      "A spreading, painful, hot swelling or a fever",
+      "Boils that keep coming back, especially if you have diabetes",
+      "Patches of broken hair or scaling in a child",
+      "Large bald areas or scarring"
+     ],
+     "duration": "Mild flares often settle in two to four weeks. Seborrhoeic dermatitis tends to return, so a maintenance routine helps. Results vary from person to person.",
+     "faqs": [
+      {
+       "q": "Is it the same as dandruff?",
+       "a": "Not quite. Dandruff is flaking without much redness. Arunshika involves boils, oozing or inflamed patches and needs a different approach."
+      },
+      {
+       "q": "Is it contagious?",
+       "a": "Seborrhoeic dermatitis is not. Bacterial and fungal infections can spread, so do not share combs, caps or towels until the scalp has been assessed."
+      },
+      {
+       "q": "Will my hair grow back?",
+       "a": "Hair usually regrows once the inflammation settles, unless the scalp has scarred. Early care lowers the risk of scarring."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "अरुंषिका (सिर की फुंसियाँ और सेबोरिक डर्मेटाइटिस)",
+    "headline": "{city} में सिर की फुंसियों और सेबोरिक डर्मेटाइटिस का उपचार",
+    "summary": "सिर में दर्द वाली फुंसियाँ, रिसते घाव या चिकने, पपड़ीदार चकत्ते। जानें आयुर्वेद में अरुंषिका क्या है और डॉक्टर के मार्गदर्शन में स्कैल्प को कैसे शांत किया जाता है।",
+    "seo_title": "{city} में सिर की फुंसियों और सेबोरिक डर्मेटाइटिस का उपचार – अरुंषिका",
+    "seo_description": "सिर में बार-बार फुंसियाँ, रिसाव या चिकने पपड़ीदार चकत्ते? अरुंषिका की डॉक्टर द्वारा आयुर्वेदिक देखभाल: स्कैल्प जाँच, हर्बल वॉश और लेप, आहार और समीक्षा।",
+    "body": {
+     "alternateName": "अरुंषिका",
+     "overview": [
+      "कुछ स्कैल्प समस्याएँ रूसी से आगे होती हैं: छोटी फुंसियाँ या मवाद वाले दाने, रिसने और पपड़ी जमने वाले घाव, या लाल, चिकने, पपड़ीदार चकत्ते जो बार-बार लौटते हैं। ये दर्द, खुजली और शर्मिंदगी का कारण बन सकते हैं, और खुजलाने से बढ़ते हैं।",
+      "इसके आम कारणों में बालों की जड़ों का संक्रमण (फ़ॉलिकुलाइटिस और फोड़े), सेबोरिक डर्मेटाइटिस और बच्चों में सिर का फ़ंगल संक्रमण शामिल हैं। ये एक जैसे दिखते हैं पर इनका उपचार अलग होता है, इसलिए पहले स्कैल्प की सावधानी से जाँच ज़रूरी है।"
+     ],
+     "symptoms": [
+      "सिर पर कई छोटी फुंसियाँ या दाने, कभी-कभी कई मुँह वाले",
+      "रिसाव, मवाद या चिपचिपा स्राव जो सूखकर पपड़ी बनाता है",
+      "पीली पपड़ी वाले लाल, चिकने चकत्ते",
+      "खुजली, दर्द या जलन",
+      "प्रभावित जगह पर बाल झड़ना"
+     ],
+     "causes": [
+      "बालों की जड़ों का संक्रमण, अक्सर खुजलाने या कसी टोपी के बाद",
+      "सेबोरिक डर्मेटाइटिस: तैलीय स्कैल्प और त्वचा पर रहने वाला एक यीस्ट",
+      "स्कैल्प की ठीक से सफ़ाई न होना या भारी तेल देर तक लगा रहना",
+      "पसीना, गर्मी और उमस भरा मौसम",
+      "सिर का फ़ंगल संक्रमण, ख़ासकर बच्चों में",
+      "कुछ लोगों में कम रोग-प्रतिरोधक क्षमता या अनियंत्रित डायबिटीज़"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में अरुंषिका को सिर का क्षुद्र रोग बताया गया है, जिसमें कई मुँह (बहुवक्त्र) और अधिक स्राव (बहुक्लेदी) होता है। कुपित कफ रक्त को दूषित करता है, और कृमि (विशेषकर रक्तज कृमि) को भी इसका कारण माना गया है; अधिक मवाद कफ की ओर संकेत करता है।",
+      "सुश्रुत पहले दूषित रक्त निकालने (रक्तमोक्षण), फिर नीम क्वाथ से सिर धोने (परिषेक) और नीम, हरिद्रा, पटोल पत्र, यष्टिमधु, नीलोत्पल और भृंगराज के लेप तथा बाद में औषधीय तेल लगाने की सलाह देते हैं। प्रक्रियाएँ और खनिज-आधारित योग केवल प्रशिक्षित डॉक्टर द्वारा ही प्रयोग किए जाते हैं।"
+     ],
+     "approach": [
+      {
+       "title": "स्कैल्प की जाँच",
+       "text": "स्कैल्प की साफ़, नज़दीक से ली गई तस्वीरें और विस्तृत इतिहास से हमें फोड़े, सेबोरिक डर्मेटाइटिस और फ़ंगल संक्रमण में अंतर करने में मदद मिलती है। अगर जाँच ज़रूरी हो तो हम बताएँगे।"
+      },
+      {
+       "title": "सफ़ाई और हर्बल देखभाल",
+       "text": "स्राव, खुजली और पपड़ी कम करने के लिए चुने गए औषधीय हर्बल वॉश और लेप, तेल लगाने और धोने के सही तरीक़े के साथ।"
+      },
+      {
+       "title": "आंतरिक औषधियाँ",
+       "text": "रक्तशोधक और कफ-संतुलक औषधियाँ, तैलीय, भारी और मीठे भोजन को कम करने वाले आहार बदलावों के साथ।"
+      },
+      {
+       "title": "फ़ॉलो-अप",
+       "text": "नियमित ऑनलाइन समीक्षा। जोंक चिकित्सा या अन्य प्रक्रिया की ज़रूरत हो तो वह हमारे सहयोगी केंद्र पर प्रत्यक्ष रूप से की जाती है।"
+      }
+     ],
+     "lifestyle": [
+      "सिर की फुंसियों को न नोचें, न दबाएँ",
+      "कंघी, तौलिया और तकिये का कवर अक्सर धोएँ और किसी से साझा न करें",
+      "भारी तेल को लंबे समय तक सिर पर न छोड़ें",
+      "नहाने और पसीने के बाद स्कैल्प को अच्छी तरह सुखाएँ",
+      "तला हुआ, बहुत मीठा और भारी भोजन कम करें"
+     ],
+     "redFlags": [
+      "फैलती, दर्दभरी, गर्म सूजन या बुख़ार",
+      "बार-बार लौटने वाली फुंसियाँ, ख़ासकर डायबिटीज़ में",
+      "बच्चे के सिर पर टूटे बालों या पपड़ी के चकत्ते",
+      "बड़े गंजे हिस्से या निशान पड़ना"
+     ],
+     "duration": "हल्की तकलीफ़ अक्सर दो से चार हफ़्तों में शांत हो जाती है। सेबोरिक डर्मेटाइटिस लौट सकता है, इसलिए नियमित देखभाल मदद करती है। हर व्यक्ति में परिणाम अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या यह रूसी जैसा ही है?",
+       "a": "पूरी तरह नहीं। रूसी में बिना ज़्यादा लालिमा के पपड़ी झड़ती है। अरुंषिका में फुंसियाँ, रिसाव या सूजे हुए चकत्ते होते हैं और इसका उपचार अलग होता है।"
+      },
+      {
+       "q": "क्या यह फैलता है?",
+       "a": "सेबोरिक डर्मेटाइटिस नहीं फैलता। बैक्टीरियल और फ़ंगल संक्रमण फैल सकते हैं, इसलिए जाँच होने तक कंघी, टोपी या तौलिया साझा न करें।"
+      },
+      {
+       "q": "क्या मेरे बाल वापस आएँगे?",
+       "a": "सूजन शांत होने पर आमतौर पर बाल फिर से उग आते हैं, जब तक स्कैल्प पर निशान न पड़ा हो। जल्दी उपचार से निशान का ख़तरा कम होता है।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "nail-infections",
+   "brand": "derma",
+   "icon": "hand",
+   "sort": 150,
+   "related_slugs": [
+    "cracked-heels",
+    "toe-web-infection"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0003",
+   "en": {
+    "title": "Nail Infections & Nail Discolouration",
+    "headline": "Nail infection and nail discolouration treatment in {city}",
+    "summary": "A painful, swollen nail fold or rough, dark, damaged nails. Learn what Ayurveda calls Chippa and Kunakha and how they are cared for.",
+    "seo_title": "Paronychia & Nail Discolouration Treatment in {city} – Ayurvedic Care for Chippa and Kunakha",
+    "seo_description": "Swollen, painful skin around the nail or rough, dark, damaged nails? Doctor-led Ayurvedic care for Chippa (paronychia) and Kunakha, with clear red flags.",
+    "body": {
+     "alternateName": "Chippa & Kunakha",
+     "overview": [
+      "Healthy nails are pink, smooth and lustrous, and they often reflect general health. Two common problems are infection of the skin around the nail (paronychia), which makes the nail fold red, swollen and painful, and changes in the nail itself: roughness, dryness, darkening or damage after an injury.",
+      "Paronychia often starts after a small cut, nail biting, manicures or frequent wet work, and it can become long-standing in people whose hands are often in water. Nail changes have many causes, including fungal infection, injury and some skin and general medical conditions."
+     ],
+     "symptoms": [
+      "Redness, swelling and tenderness of the skin around a nail",
+      "Burning pain, sometimes with pus under the skin",
+      "Rough, dry, brittle or ridged nails",
+      "Black, brown, yellow or white discolouration of the nail",
+      "A nail that is lifting, thickened or damaged after a blow"
+     ],
+     "causes": [
+      "Small injuries, hangnails, nail biting or cutting the cuticle",
+      "Frequent wet work: washing, cleaning, cooking",
+      "Bacterial or fungal (candida) infection",
+      "Injury to the nail",
+      "Diabetes, poor circulation or some skin diseases such as psoriasis"
+     ],
+     "ayurvedaView": [
+      "In Chippa, aggravated Vata and Pitta vitiate the flesh (Mamsa) between the skin and the nail bed, producing burning (Daha) and suppuration (Paka); this closely matches paronychia. When the involvement is milder and the nail becomes rough, dry, black and damaged, often after a blow, it is called Kunakha.",
+      "Classical care for Chippa includes washing with warm water, draining pus where needed, applying medicated oil and dusting with resin (Sarja) powder under a bandage, and pastes or oils of Rasanjana, Agaru and turmeric for healing. Any drainage or cautery (Agni karma) is a procedure for a trained doctor, never for home."
+     ],
+     "approach": [
+      {
+       "title": "Look at the nail",
+       "text": "Clear photos of the affected nails, taken in daylight, and your history help us judge whether there is infection, fungal involvement or injury."
+      },
+      {
+       "title": "Local care",
+       "text": "Medicated soaks, oils and pastes to calm swelling and protect the nail fold, with advice on keeping the area dry."
+      },
+      {
+       "title": "Internal care",
+       "text": "Where suitable, formulations to support healing and balance Pitta and Vata, especially in long-standing or repeated infections."
+      },
+      {
+       "title": "When to be seen in person",
+       "text": "An abscess that needs draining, or any procedure, is done in person; we will tell you when that is needed and where."
+      }
+     ],
+     "lifestyle": [
+      "Keep hands dry; wear cotton-lined gloves for wet work",
+      "Do not bite nails or cut or push back the cuticles",
+      "Keep nails short and clean; use clean tools",
+      "Moisturise the nail fold with a little oil or ghee after washing",
+      "If you have diabetes, keep your sugar well controlled"
+     ],
+     "redFlags": [
+      "Redness spreading up the finger or a fever",
+      "Severe throbbing pain or a collection of pus",
+      "A new dark streak along a nail, especially in one nail only",
+      "Nail problems with diabetes or poor circulation"
+     ],
+     "duration": "Acute paronychia often settles within one to two weeks with care. Nail colour and shape change slowly, because a fingernail takes about six months to grow out (toenails longer). Results vary.",
+     "faqs": [
+      {
+       "q": "Is it fungal?",
+       "a": "Sometimes. Nail discolouration can be fungal, but also due to injury, psoriasis or other causes. Photos and a history help; sometimes a test is needed."
+      },
+      {
+       "q": "Can I drain it at home?",
+       "a": "No. Squeezing or cutting can spread infection. Warm soaks are fine, but drainage should be done by a doctor."
+      },
+      {
+       "q": "Why does it keep coming back?",
+       "a": "Repeated wet work and damage to the cuticle allow infection to return. Protecting and drying the hands is as important as medicines."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "चिप्प और कुनख (नाख़ून का संक्रमण व रंग बदलना)",
+    "headline": "{city} में नाख़ून के संक्रमण और रंग बदलने का उपचार",
+    "summary": "नाख़ून के किनारे पर दर्दभरी सूजन या खुरदुरे, काले, क्षतिग्रस्त नाख़ून। जानें आयुर्वेद में चिप्प और कुनख क्या हैं और उनकी देखभाल कैसे होती है।",
+    "seo_title": "{city} में पैरोनिकिया और नाख़ून के रंग बदलने का उपचार – चिप्प और कुनख",
+    "seo_description": "नाख़ून के आसपास सूजन और दर्द या खुरदुरे, काले, क्षतिग्रस्त नाख़ून? चिप्प (पैरोनिकिया) और कुनख की डॉक्टर द्वारा आयुर्वेदिक देखभाल, ज़रूरी चेतावनी संकेतों के साथ।",
+    "body": {
+     "alternateName": "चिप्प और कुनख",
+     "overview": [
+      "स्वस्थ नाख़ून गुलाबी, चिकने और चमकदार होते हैं और अक्सर सामान्य स्वास्थ्य को दर्शाते हैं। दो आम समस्याएँ हैं: नाख़ून के आसपास की त्वचा का संक्रमण (पैरोनिकिया), जिसमें किनारा लाल, सूजा और दर्दभरा हो जाता है; और नाख़ून में बदलाव, जैसे खुरदुरापन, सूखापन, कालापन या चोट के बाद क्षति।",
+      "पैरोनिकिया अक्सर छोटे कट, नाख़ून चबाने, मैनीक्योर या बार-बार पानी में काम करने के बाद शुरू होता है, और जिनके हाथ अक्सर पानी में रहते हैं उनमें लंबा चल सकता है। नाख़ून के बदलावों के कई कारण हैं, जैसे फ़ंगल संक्रमण, चोट और कुछ त्वचा या सामान्य रोग।"
+     ],
+     "symptoms": [
+      "नाख़ून के आसपास की त्वचा में लालिमा, सूजन और छूने पर दर्द",
+      "जलन वाला दर्द, कभी-कभी त्वचा के नीचे मवाद",
+      "खुरदुरे, सूखे, भुरभुरे या धारियों वाले नाख़ून",
+      "नाख़ून का काला, भूरा, पीला या सफ़ेद पड़ना",
+      "चोट के बाद उखड़ता, मोटा या क्षतिग्रस्त नाख़ून"
+     ],
+     "causes": [
+      "छोटी चोटें, नाख़ून के पास की खाल उखड़ना, नाख़ून चबाना या क्यूटिकल काटना",
+      "बार-बार पानी का काम: बर्तन, सफ़ाई, खाना बनाना",
+      "बैक्टीरियल या फ़ंगल (कैंडिडा) संक्रमण",
+      "नाख़ून पर चोट",
+      "डायबिटीज़, कमज़ोर रक्त संचार या सोरायसिस जैसे त्वचा रोग"
+     ],
+     "ayurvedaView": [
+      "चिप्प में कुपित वात और पित्त त्वचा और नाख़ून के बीच के मांस को दूषित करते हैं, जिससे दाह (जलन) और पाक (मवाद) होता है; यह पैरोनिकिया से मेल खाता है। जब दोषों का प्रभाव हल्का हो और नाख़ून खुरदुरा, सूखा, काला और अक्सर चोट से क्षतिग्रस्त हो जाए, तो उसे कुनख कहते हैं।",
+      "चिप्प की शास्त्रीय चिकित्सा में गुनगुने पानी से धोना, ज़रूरत हो तो मवाद निकालना, औषधीय तेल लगाकर सर्ज (राल) चूर्ण छिड़ककर पट्टी बाँधना, और भरने के लिए रसांजन, अगरु व हरिद्रा के लेप या तेल शामिल हैं। मवाद निकालना या अग्निकर्म प्रशिक्षित डॉक्टर की प्रक्रिया है, घर पर कभी नहीं।"
+     ],
+     "approach": [
+      {
+       "title": "नाख़ून की जाँच",
+       "text": "दिन की रोशनी में ली गई प्रभावित नाख़ूनों की साफ़ तस्वीरें और आपका इतिहास हमें संक्रमण, फ़ंगल प्रभाव या चोट का अनुमान लगाने में मदद करते हैं।"
+      },
+      {
+       "title": "स्थानीय देखभाल",
+       "text": "सूजन शांत करने और किनारे की रक्षा के लिए औषधीय सेक, तेल और लेप, जगह को सूखा रखने की सलाह के साथ।"
+      },
+      {
+       "title": "आंतरिक देखभाल",
+       "text": "जहाँ उचित हो, पुराने या बार-बार होने वाले संक्रमण में भरने में मदद और पित्त-वात संतुलन के लिए औषधियाँ।"
+      },
+      {
+       "title": "प्रत्यक्ष जाँच कब",
+       "text": "मवाद निकालने या किसी भी प्रक्रिया के लिए प्रत्यक्ष रूप से दिखाना होता है; ज़रूरत होने पर हम बताएँगे कि कब और कहाँ।"
+      }
+     ],
+     "lifestyle": [
+      "हाथ सूखे रखें; पानी के काम में सूती अस्तर वाले दस्ताने पहनें",
+      "नाख़ून न चबाएँ, क्यूटिकल न काटें न पीछे धकेलें",
+      "नाख़ून छोटे और साफ़ रखें; साफ़ औज़ार इस्तेमाल करें",
+      "धोने के बाद किनारों पर थोड़ा तेल या घी लगाएँ",
+      "डायबिटीज़ हो तो शुगर अच्छी तरह नियंत्रित रखें"
+     ],
+     "redFlags": [
+      "उँगली पर ऊपर की ओर फैलती लालिमा या बुख़ार",
+      "तेज़ धड़कता दर्द या मवाद का जमाव",
+      "नाख़ून पर नई काली धारी, ख़ासकर केवल एक नाख़ून में",
+      "डायबिटीज़ या कमज़ोर रक्त संचार के साथ नाख़ून की समस्या"
+     ],
+     "duration": "तीव्र पैरोनिकिया अक्सर देखभाल से एक-दो हफ़्ते में शांत हो जाता है। नाख़ून का रंग और आकार धीरे बदलता है, क्योंकि उँगली का नाख़ून पूरा बढ़ने में लगभग छह महीने लेता है (पैर के नाख़ून इससे ज़्यादा)। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या यह फ़ंगल है?",
+       "a": "कभी-कभी। नाख़ून का रंग बदलना फ़ंगल हो सकता है, पर चोट, सोरायसिस या अन्य कारणों से भी होता है। तस्वीरें और इतिहास मदद करते हैं; कभी-कभी जाँच ज़रूरी होती है।"
+      },
+      {
+       "q": "क्या मैं घर पर मवाद निकाल सकता/सकती हूँ?",
+       "a": "नहीं। दबाने या काटने से संक्रमण फैल सकता है। गुनगुना सेक ठीक है, पर मवाद डॉक्टर द्वारा ही निकाला जाना चाहिए।"
+      },
+      {
+       "q": "यह बार-बार क्यों लौटता है?",
+       "a": "बार-बार पानी का काम और क्यूटिकल को नुकसान संक्रमण को लौटने देते हैं। हाथों को बचाना और सूखा रखना दवाओं जितना ही ज़रूरी है।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "birthmarks",
+   "brand": "derma",
+   "icon": "scan-face",
+   "sort": 160,
+   "related_slugs": [
+    "nyaccha",
+    "pigmentation-melasma",
+    "warts"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0004",
+   "en": {
+    "title": "Birthmarks",
+    "headline": "Birthmark assessment and care in {city}",
+    "summary": "A reddish, glossy, painless mark present from birth. Learn what Ayurveda calls Jatumani, which marks need attention, and the options for care.",
+    "seo_title": "Birthmark Treatment in {city} – Ayurvedic View of Jatumani",
+    "seo_description": "Concerned about a birthmark on the face or body? Doctor-led assessment of Jatumani: which marks are harmless, which need a specialist, and Ayurvedic options.",
+    "body": {
+     "alternateName": "Jatumani",
+     "overview": [
+      "Birthmarks are marks on the skin that are present at birth or appear soon after. Some are red or purple and made of small blood vessels; others are brown or black patches of pigment. Most are harmless, but a mark on the face or arms can cause embarrassment and stress, especially for young people.",
+      "Some birthmarks fade on their own, some stay the same and a few need a specialist's attention. A careful assessment helps you understand which kind you have and what, if anything, needs to be done."
+     ],
+     "symptoms": [
+      "A reddish, glossy, smooth mark present from birth",
+      "Round or irregular shape, usually flat and not raised",
+      "No pain or itching",
+      "Usually on the face, neck, arms or trunk"
+     ],
+     "causes": [
+      "Present from birth (congenital); the exact cause is usually unknown",
+      "Extra small blood vessels in the skin (vascular marks)",
+      "Extra pigment cells in the skin (pigmented marks)"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Jatumani as a congenital, reddish, glossy, circular, painless and non-elevated mark on the body, caused by vitiated Kapha and Rakta.",
+      "Sushruta describes careful scraping followed by gradual, judicious application of Kshara karma (an alkaline preparation) or Agni karma (therapeutic heat). These are specialised procedures performed only in person by a trained doctor after assessment; they are not suitable for every mark or every location, and many marks are best left alone."
+     ],
+     "approach": [
+      {
+       "title": "Assessment from photos and history",
+       "text": "Clear photos in good light, with a ruler or coin for size, and how the mark has changed over time."
+      },
+      {
+       "title": "Honest advice",
+       "text": "Many birthmarks need no treatment. Where modern options such as laser by a dermatologist are better suited, we will tell you."
+      },
+      {
+       "title": "Procedure-based care, if suitable",
+       "text": "For selected small marks, classical procedures are planned in person at our partner centre, with the expected result and any risk of scarring explained beforehand."
+      }
+     ],
+     "lifestyle": [
+      "Protect the mark from strong sun with clothing or sunscreen",
+      "Do not apply acids, bleaches or home remedies that burn the skin",
+      "Photograph the mark every few months to notice any change",
+      "Speak to us if the mark is affecting your confidence; that matters too"
+     ],
+     "redFlags": [
+      "A mark that grows quickly, bleeds, itches or changes colour",
+      "A large mark on the face, especially near the eye",
+      "A rapidly growing red lump in a baby",
+      "Many brown patches on the body in a child"
+     ],
+     "duration": "Depends entirely on the type of mark. Procedure-based care, where suitable, usually takes several sittings, and complete clearing cannot be promised.",
+     "faqs": [
+      {
+       "q": "Will my birthmark go away on its own?",
+       "a": "Some do, especially some red marks in babies. Others stay for life. A doctor can tell you which kind it is likely to be."
+      },
+      {
+       "q": "Can it be treated online?",
+       "a": "The assessment and advice can be done online from good photos. Any procedure is done in person after a proper examination."
+      },
+      {
+       "q": "Is a birthmark dangerous?",
+       "a": "Most are not. A mark that changes in size, shape or colour, or bleeds, should be checked promptly."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "जतुमणि (जन्म-चिह्न)",
+    "headline": "{city} में जन्म-चिह्न का आकलन और देखभाल",
+    "summary": "जन्म से मौजूद लाल, चमकीला, दर्द-रहित निशान। जानें आयुर्वेद में जतुमणि क्या है, किन निशानों पर ध्यान देना ज़रूरी है और देखभाल के क्या विकल्प हैं।",
+    "seo_title": "{city} में जन्म-चिह्न का उपचार – जतुमणि का आयुर्वेदिक दृष्टिकोण",
+    "seo_description": "चेहरे या शरीर पर जन्म-चिह्न को लेकर चिंतित हैं? जतुमणि का डॉक्टर द्वारा आकलन: कौन-से निशान हानिरहित हैं, किन्हें विशेषज्ञ की ज़रूरत है और आयुर्वेदिक विकल्प।",
+    "body": {
+     "alternateName": "जतुमणि",
+     "overview": [
+      "जन्म-चिह्न त्वचा पर वे निशान हैं जो जन्म से होते हैं या जन्म के कुछ समय बाद दिखते हैं। कुछ लाल या बैंगनी होते हैं और छोटी रक्त-नलिकाओं से बने होते हैं; कुछ भूरे या काले रंगद्रव्य के धब्बे होते हैं। ज़्यादातर हानिरहित होते हैं, पर चेहरे या बाँहों पर निशान, ख़ासकर युवाओं में, शर्मिंदगी और तनाव का कारण बन सकता है।",
+      "कुछ जन्म-चिह्न अपने आप हल्के हो जाते हैं, कुछ वैसे ही रहते हैं और कुछ को विशेषज्ञ की ज़रूरत होती है। सावधानीपूर्वक आकलन से यह समझने में मदद मिलती है कि आपका निशान किस प्रकार का है और क्या कुछ करने की ज़रूरत है।"
+     ],
+     "symptoms": [
+      "जन्म से मौजूद लाल, चमकीला, चिकना निशान",
+      "गोल या अनियमित आकार, आमतौर पर सपाट, उभरा नहीं",
+      "दर्द या खुजली नहीं",
+      "आमतौर पर चेहरे, गर्दन, बाँहों या धड़ पर"
+     ],
+     "causes": [
+      "जन्मजात; सटीक कारण आमतौर पर ज्ञात नहीं",
+      "त्वचा में अतिरिक्त छोटी रक्त-नलिकाएँ (वैस्कुलर निशान)",
+      "त्वचा में अतिरिक्त रंगद्रव्य कोशिकाएँ (पिगमेंटेड निशान)"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में जतुमणि को शरीर पर जन्मजात, लाल, चमकीला, गोल, दर्द-रहित और न उभरा हुआ निशान बताया गया है, जो दूषित कफ और रक्त से होता है।",
+      "सुश्रुत इसमें सावधानी से खुरचकर धीरे-धीरे और विवेकपूर्वक क्षारकर्म या अग्निकर्म का वर्णन करते हैं। ये विशेष प्रक्रियाएँ हैं जो आकलन के बाद केवल प्रशिक्षित डॉक्टर द्वारा प्रत्यक्ष रूप से की जाती हैं; ये हर निशान या हर जगह के लिए उपयुक्त नहीं हैं, और कई निशानों को छेड़ना ही बेहतर नहीं होता।"
+     ],
+     "approach": [
+      {
+       "title": "तस्वीरों और इतिहास से आकलन",
+       "text": "अच्छी रोशनी में साफ़ तस्वीरें, आकार के लिए पास में स्केल या सिक्का, और समय के साथ निशान में क्या बदलाव हुआ।"
+      },
+      {
+       "title": "ईमानदार सलाह",
+       "text": "कई जन्म-चिह्नों को उपचार की ज़रूरत नहीं होती। जहाँ त्वचा विशेषज्ञ द्वारा लेज़र जैसे आधुनिक विकल्प ज़्यादा उपयुक्त हों, हम आपको बताएँगे।"
+      },
+      {
+       "title": "ज़रूरत हो तो प्रक्रिया-आधारित देखभाल",
+       "text": "चुने हुए छोटे निशानों के लिए शास्त्रीय प्रक्रियाएँ हमारे सहयोगी केंद्र पर प्रत्यक्ष रूप से की जाती हैं, अपेक्षित परिणाम और निशान पड़ने के जोखिम को पहले समझाकर।"
+      }
+     ],
+     "lifestyle": [
+      "तेज़ धूप से निशान को कपड़े या सनस्क्रीन से बचाएँ",
+      "त्वचा को जलाने वाले एसिड, ब्लीच या घरेलू नुस्ख़े न लगाएँ",
+      "हर कुछ महीनों में निशान की तस्वीर लें ताकि कोई बदलाव दिखे",
+      "अगर निशान आपके आत्मविश्वास को प्रभावित कर रहा है तो हमसे बात करें; यह भी मायने रखता है"
+     ],
+     "redFlags": [
+      "तेज़ी से बढ़ता, ख़ून आता, खुजलाता या रंग बदलता निशान",
+      "चेहरे पर बड़ा निशान, ख़ासकर आँख के पास",
+      "शिशु में तेज़ी से बढ़ती लाल गाँठ",
+      "बच्चे के शरीर पर कई भूरे धब्बे"
+     ],
+     "duration": "यह पूरी तरह निशान के प्रकार पर निर्भर करता है। जहाँ उपयुक्त हो, प्रक्रिया-आधारित देखभाल में आमतौर पर कई बैठकें लगती हैं, और पूरी तरह मिटने का वादा नहीं किया जा सकता।",
+     "faqs": [
+      {
+       "q": "क्या मेरा जन्म-चिह्न अपने आप चला जाएगा?",
+       "a": "कुछ चले जाते हैं, ख़ासकर शिशुओं के कुछ लाल निशान। कुछ जीवन भर रहते हैं। डॉक्टर बता सकते हैं कि आपका निशान किस प्रकार का होने की संभावना है।"
+      },
+      {
+       "q": "क्या इसका उपचार ऑनलाइन हो सकता है?",
+       "a": "अच्छी तस्वीरों से आकलन और सलाह ऑनलाइन हो सकती है। कोई भी प्रक्रिया उचित जाँच के बाद प्रत्यक्ष रूप से ही होती है।"
+      },
+      {
+       "q": "क्या जन्म-चिह्न ख़तरनाक होता है?",
+       "a": "ज़्यादातर नहीं। आकार, बनावट या रंग में बदलने वाले या ख़ून आने वाले निशान की तुरंत जाँच करानी चाहिए।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "cracked-heels",
+   "brand": "derma",
+   "icon": "footprints",
+   "sort": 170,
+   "related_slugs": [
+    "corns",
+    "toe-web-infection",
+    "eczema",
+    "psoriasis"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0005",
+   "en": {
+    "title": "Cracked Heels",
+    "headline": "Cracked heels treatment in {city}",
+    "summary": "Dry, hard skin on the heels that splits into painful cracks. Learn what Ayurveda calls Padadari, when cracks are something more, and how to care for your feet.",
+    "seo_title": "Cracked Heels Treatment in {city} – Ayurvedic Care for Padadari",
+    "seo_description": "Painful, dry, cracked heels? Doctor-led Ayurvedic care for Padadari: foot soaks, oiling, herbal balms, and when cracks point to eczema, psoriasis or Vipadika.",
+    "body": {
+     "alternateName": "Padadari",
+     "overview": [
+      "Cracked heels start as dry, thickened skin around the rim of the heel. When the skin can no longer stretch, it splits. Shallow cracks are a cosmetic nuisance, but deep fissures can hurt when you stand or walk, bleed and become infected.",
+      "Long hours on your feet, walking barefoot or in open footwear, dry weather and too little moisturising are common reasons. Sometimes the cracks are part of a skin condition such as eczema, psoriasis or a fungal infection, which needs its own treatment."
+     ],
+     "symptoms": [
+      "Dry, rough, thickened skin on the heels",
+      "Yellow or dark hard skin around the rim of the heel",
+      "Cracks that deepen and hurt while walking",
+      "Bleeding from deep fissures",
+      "Itching or peeling"
+     ],
+     "causes": [
+      "Long hours of walking or standing, especially barefoot or in open footwear",
+      "Dry, cold weather and too little moisturising",
+      "Hot water and harsh soaps that strip natural oils",
+      "Being overweight, which increases pressure on the heels",
+      "Diabetes, thyroid problems, eczema, psoriasis or fungal infection"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Padadari: excessive walking aggravates the dry (Ruksha) quality of Vata in the feet, and the skin of the soles cracks. When the cracks come with itching, pain and patches on the palms and soles, Ayurveda calls it Vipadika, a form of Kushtha (chronic skin disease), which is treated differently.",
+      "Sushruta advises bloodletting (Siravedha) in selected cases, then fomentation (Svedana) and oil massage (Abhyanga), followed by balms of beeswax (Madhucchishta), animal fat and marrow, Sarja resin and ghee with Yavakshara and Gairika. In everyday practice, regular soaking, oiling and a beeswax-based balm form the core of care."
+     ],
+     "approach": [
+      {
+       "title": "Check the cause",
+       "text": "Photos of both heels and soles, and of any patches on the palms, help us tell simple dry heels from eczema, psoriasis, Vipadika or fungal infection."
+      },
+      {
+       "title": "Soak, oil and seal",
+       "text": "A simple routine of warm soaks, gentle removal of hard skin, Vata-pacifying oils and a medicated balm at night."
+      },
+      {
+       "title": "Internal care where needed",
+       "text": "When cracks are part of a skin disease or keep returning, internal medicines are added to address the underlying cause."
+      }
+     ],
+     "lifestyle": [
+      "Soak the feet in warm water for 10 minutes, then gently rub hard skin with a pumice stone",
+      "Apply warm sesame oil or ghee to the heels at night and wear cotton socks",
+      "Wear closed, cushioned footwear; avoid walking barefoot on hard floors",
+      "Do not cut hard skin or cracks with a blade",
+      "Drink enough water and include healthy fats such as ghee in your diet"
+     ],
+     "redFlags": [
+      "Cracks that are red, hot, swollen or oozing pus",
+      "Deep fissures in a person with diabetes",
+      "Itchy, scaly patches on the palms or soles as well",
+      "Cracks that do not improve after four weeks of regular care"
+     ],
+     "duration": "Simple dry heels usually improve within two to four weeks of daily care. Cracks from eczema, psoriasis or Vipadika take longer and need treatment of the skin condition. Results vary.",
+     "faqs": [
+      {
+       "q": "Is it just dry skin?",
+       "a": "Often, yes. But itchy, scaly or thickened patches on the soles and palms can be eczema, psoriasis or Vipadika, which need a doctor's assessment."
+      },
+      {
+       "q": "Which oil is best for cracked heels?",
+       "a": "Warm sesame oil and ghee are traditional choices for Vata-related dryness. A beeswax-based balm seals in moisture. Your doctor may suggest a medicated oil for you."
+      },
+      {
+       "q": "Can I treat cracked heels if I have diabetes?",
+       "a": "Yes, but gently, and never cut the skin yourself. Check your feet daily and seek care early for any wound."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "पाददारी (फटी एड़ियाँ)",
+    "headline": "{city} में फटी एड़ियों का उपचार",
+    "summary": "एड़ियों की सूखी, सख़्त त्वचा जो दर्दभरी दरारों में फट जाती है। जानें आयुर्वेद में पाददारी क्या है, दरारें कब किसी और रोग का संकेत होती हैं और पैरों की देखभाल कैसे करें।",
+    "seo_title": "{city} में फटी एड़ियों का उपचार – पाददारी की आयुर्वेदिक देखभाल",
+    "seo_description": "दर्दभरी, सूखी, फटी एड़ियाँ? पाददारी की डॉक्टर द्वारा आयुर्वेदिक देखभाल: पैरों का सेक, तेल, हर्बल बाम, और कब दरारें एक्ज़िमा, सोरायसिस या विपादिका का संकेत होती हैं।",
+    "body": {
+     "alternateName": "पाददारी",
+     "overview": [
+      "फटी एड़ियाँ एड़ी के किनारे की सूखी, मोटी त्वचा से शुरू होती हैं। जब त्वचा और खिंच नहीं पाती, तो फट जाती है। हल्की दरारें केवल दिखने की समस्या हैं, पर गहरी दरारें खड़े होने या चलने पर दर्द करती हैं, उनसे ख़ून आ सकता है और संक्रमण हो सकता है।",
+      "देर तक खड़े रहना, नंगे पैर या खुली चप्पल में चलना, सूखा मौसम और कम मॉइस्चराइज़ करना इसके आम कारण हैं। कभी-कभी दरारें एक्ज़िमा, सोरायसिस या फ़ंगल संक्रमण जैसे त्वचा रोग का हिस्सा होती हैं, जिनका अलग उपचार ज़रूरी है।"
+     ],
+     "symptoms": [
+      "एड़ियों पर सूखी, खुरदुरी, मोटी त्वचा",
+      "एड़ी के किनारे पीली या गहरी सख़्त त्वचा",
+      "दरारें जो गहरी होती जाती हैं और चलते समय दर्द करती हैं",
+      "गहरी दरारों से ख़ून आना",
+      "खुजली या त्वचा उतरना"
+     ],
+     "causes": [
+      "देर तक चलना या खड़े रहना, ख़ासकर नंगे पैर या खुली चप्पल में",
+      "सूखा, ठंडा मौसम और कम मॉइस्चराइज़ करना",
+      "गर्म पानी और तेज़ साबुन जो त्वचा का प्राकृतिक तेल हटा देते हैं",
+      "अधिक वज़न, जिससे एड़ियों पर दबाव बढ़ता है",
+      "डायबिटीज़, थायरॉइड, एक्ज़िमा, सोरायसिस या फ़ंगल संक्रमण"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में पाददारी का वर्णन है: अधिक चलने से पैरों में वात का रूक्ष (सूखा) गुण बढ़ता है और तलवों की त्वचा फट जाती है। जब दरारों के साथ खुजली, दर्द और हथेलियों व तलवों पर चकत्ते हों, तो आयुर्वेद इसे विपादिका कहता है, जो कुष्ठ (पुराना त्वचा रोग) का एक प्रकार है और जिसका उपचार अलग होता है।",
+      "सुश्रुत चुने हुए मामलों में सिरावेध, फिर स्वेदन और अभ्यंग, और उसके बाद मधूच्छिष्ट (मोम), वसा, मज्जा, सर्ज राल और यवक्षार व गैरिक युक्त घी से बने लेप की सलाह देते हैं। रोज़मर्रा के अभ्यास में नियमित सेक, तेल और मोम-आधारित बाम ही देखभाल का मूल हैं।"
+     ],
+     "approach": [
+      {
+       "title": "कारण की जाँच",
+       "text": "दोनों एड़ियों और तलवों, और हथेलियों पर कोई चकत्ता हो तो उसकी तस्वीरें, हमें सामान्य सूखी एड़ियों और एक्ज़िमा, सोरायसिस, विपादिका या फ़ंगल संक्रमण में अंतर करने में मदद करती हैं।"
+      },
+      {
+       "title": "सेक, तेल और बाम",
+       "text": "गुनगुने पानी का सेक, सख़्त त्वचा को धीरे से हटाना, वात-शामक तेल और रात में औषधीय बाम की आसान दिनचर्या।"
+      },
+      {
+       "title": "ज़रूरत हो तो आंतरिक उपचार",
+       "text": "जब दरारें किसी त्वचा रोग का हिस्सा हों या बार-बार लौटें, तो मूल कारण के लिए आंतरिक औषधियाँ जोड़ी जाती हैं।"
+      }
+     ],
+     "lifestyle": [
+      "पैरों को 10 मिनट गुनगुने पानी में भिगोएँ, फिर झाँवे से सख़्त त्वचा को धीरे से रगड़ें",
+      "रात में एड़ियों पर गुनगुना तिल का तेल या घी लगाएँ और सूती मोज़े पहनें",
+      "बंद, गद्देदार जूते पहनें; सख़्त फ़र्श पर नंगे पैर चलने से बचें",
+      "सख़्त त्वचा या दरारों को ब्लेड से न काटें",
+      "पर्याप्त पानी पिएँ और आहार में घी जैसी स्वस्थ वसा शामिल करें"
+     ],
+     "redFlags": [
+      "लाल, गर्म, सूजी या मवाद वाली दरारें",
+      "डायबिटीज़ वाले व्यक्ति में गहरी दरारें",
+      "हथेलियों या तलवों पर भी खुजलीदार, पपड़ीदार चकत्ते",
+      "चार हफ़्ते की नियमित देखभाल के बाद भी सुधार न होना"
+     ],
+     "duration": "सामान्य सूखी एड़ियाँ आमतौर पर रोज़ की देखभाल से दो से चार हफ़्तों में सुधरती हैं। एक्ज़िमा, सोरायसिस या विपादिका की दरारों में ज़्यादा समय लगता है और त्वचा रोग का उपचार ज़रूरी होता है। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या यह केवल सूखी त्वचा है?",
+       "a": "अक्सर हाँ। लेकिन तलवों और हथेलियों पर खुजलीदार, पपड़ीदार या मोटे चकत्ते एक्ज़िमा, सोरायसिस या विपादिका हो सकते हैं, जिनके लिए डॉक्टर का आकलन ज़रूरी है।"
+      },
+      {
+       "q": "फटी एड़ियों के लिए कौन-सा तेल अच्छा है?",
+       "a": "वात से जुड़े सूखेपन के लिए गुनगुना तिल का तेल और घी पारंपरिक विकल्प हैं। मोम-आधारित बाम नमी को बनाए रखता है। डॉक्टर आपके लिए औषधीय तेल सुझा सकते हैं।"
+      },
+      {
+       "q": "क्या डायबिटीज़ में फटी एड़ियों का उपचार कर सकते हैं?",
+       "a": "हाँ, पर धीरे से, और कभी भी त्वचा ख़ुद न काटें। रोज़ पैरों की जाँच करें और किसी भी घाव पर जल्दी उपचार लें।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "corns",
+   "brand": "derma",
+   "icon": "footprints",
+   "sort": 180,
+   "related_slugs": [
+    "cracked-heels",
+    "warts",
+    "toe-web-infection"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0006",
+   "en": {
+    "title": "Corns",
+    "headline": "Corn treatment in {city}",
+    "summary": "A hard, raised, painful spot on the sole or toes, like a seed pressed into the skin. Learn what Ayurveda calls Kadara and how corns are treated safely.",
+    "seo_title": "Corn Treatment in {city} – Ayurvedic Care for Kadara",
+    "seo_description": "Painful corn on the foot or hand? Doctor-led Ayurvedic care for Kadara: removing the cause of pressure, safe removal in person, and when it might be a wart.",
+    "body": {
+     "alternateName": "Kadara",
+     "overview": [
+      "A corn is a small, hard, thickened area of skin with a dense central core. It forms where the skin is pressed or rubbed again and again, most often on the sole, the tops and sides of the toes, and sometimes on the hands. Walking on it can feel like stepping on a small stone.",
+      "Corns are the skin's way of protecting itself, so they tend to return unless the pressure that caused them is reduced. They are easily confused with plantar warts, which need different care."
+     ],
+     "symptoms": [
+      "A hard, raised, round spot, like a seed in the skin",
+      "Sharp pain when pressing on it or walking",
+      "A whitish or yellowish thick centre",
+      "Usually on the sole or toes; sometimes on the fingers or palms"
+     ],
+     "causes": [
+      "Walking on rough or hard surfaces, or barefoot",
+      "Tight, ill-fitting or high-heeled footwear",
+      "Toe deformities or a change in the way you walk",
+      "Repeated pressure on the hands from tools or work"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Kadara: walking on rough surfaces aggravates the doshas in the sole, producing a hard, raised lesion like a jujube seed (Kola), made of a nail-like, whitish, fleshy substance. It resembles a peg (Keela) and causes severe pain. It may also occur on the hands.",
+      "Sushruta's treatment is Utkritya dagdha snehena: the hard core is excised (Kartana) and the base is then treated with hot medicated oil. This is a minor surgical procedure done only in person by a trained doctor, never at home with a blade."
+     ],
+     "approach": [
+      {
+       "title": "Confirm it is a corn",
+       "text": "Close-up photos help us distinguish a corn from a plantar wart or a callus. Warts are infectious and are treated differently."
+      },
+      {
+       "title": "Remove the pressure",
+       "text": "Advice on footwear, padding and the way you walk, so that the corn does not keep coming back."
+      },
+      {
+       "title": "Removal in person if needed",
+       "text": "For a painful, persistent corn, the classical procedure is planned at our partner centre after examination."
+      }
+     ],
+     "lifestyle": [
+      "Wear soft, well-fitting, closed footwear with room for the toes",
+      "Use a soft pad or ring around the corn to reduce pressure",
+      "Soak the feet and gently file thickened skin; do not dig or cut",
+      "Do not use strong acid corn plasters without advice, especially with diabetes",
+      "Moisturise the feet daily"
+     ],
+     "redFlags": [
+      "Any foot wound or corn in a person with diabetes or poor circulation",
+      "Redness, swelling, warmth or discharge around the corn",
+      "Many corn-like lesions that are spreading (they may be warts)",
+      "Pain that stops you from walking normally"
+     ],
+     "duration": "Pain eases quickly once pressure is removed. After removal, a corn may return within weeks or months if the cause of pressure is not corrected.",
+     "faqs": [
+      {
+       "q": "Is a corn the same as a wart?",
+       "a": "No. A corn is thick skin from pressure; a wart is a viral growth that can spread. Warts often show tiny black dots and hurt when squeezed from the sides."
+      },
+      {
+       "q": "Can I cut the corn myself?",
+       "a": "Please do not. Cutting at home can cause bleeding and infection, which is especially dangerous with diabetes."
+      },
+      {
+       "q": "Will it come back?",
+       "a": "It can, if the pressure that caused it continues. Better footwear and padding are the main protection."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "कदर (पैर की गोखरू / कॉर्न)",
+    "headline": "{city} में कॉर्न (गोखरू) का उपचार",
+    "summary": "तलवे या उँगलियों पर सख़्त, उभरा, दर्दभरा हिस्सा, जैसे त्वचा में कोई बीज दबा हो। जानें आयुर्वेद में कदर क्या है और कॉर्न का सुरक्षित उपचार कैसे होता है।",
+    "seo_title": "{city} में कॉर्न (गोखरू) का उपचार – कदर की आयुर्वेदिक देखभाल",
+    "seo_description": "पैर या हाथ में दर्दभरा कॉर्न? कदर की डॉक्टर द्वारा आयुर्वेदिक देखभाल: दबाव का कारण हटाना, प्रत्यक्ष रूप से सुरक्षित निकालना, और कब यह मस्सा हो सकता है।",
+    "body": {
+     "alternateName": "कदर",
+     "overview": [
+      "कॉर्न (गोखरू) त्वचा का छोटा, सख़्त, मोटा हिस्सा है जिसके बीच में घना कील जैसा भाग होता है। यह उस जगह बनता है जहाँ त्वचा पर बार-बार दबाव या रगड़ पड़ती है, ज़्यादातर तलवे पर, उँगलियों के ऊपर व किनारों पर, और कभी-कभी हाथों पर। इस पर चलना ऐसा लगता है जैसे छोटे पत्थर पर पैर रखा हो।",
+      "कॉर्न त्वचा की अपनी सुरक्षा का तरीक़ा है, इसलिए जब तक दबाव का कारण कम न हो, यह लौट आता है। इसे अक्सर तलवे के मस्से (प्लांटर वार्ट) से भ्रमित किया जाता है, जिसका उपचार अलग है।"
+     ],
+     "symptoms": [
+      "त्वचा में बीज जैसा सख़्त, उभरा, गोल हिस्सा",
+      "दबाने या चलने पर तेज़ दर्द",
+      "बीच में सफ़ेद या पीला मोटा भाग",
+      "आमतौर पर तलवे या उँगलियों पर; कभी-कभी हाथ की उँगलियों या हथेली पर"
+     ],
+     "causes": [
+      "खुरदुरी या सख़्त सतह पर, या नंगे पैर चलना",
+      "तंग, ग़लत नाप के या ऊँची एड़ी के जूते",
+      "पैर की उँगलियों की बनावट में बदलाव या चलने का ढंग बदलना",
+      "काम या औज़ारों से हाथों पर बार-बार दबाव"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में कदर का वर्णन है: खुरदुरी सतह पर चलने से तलवे में दोष कुपित होकर बेर की गुठली (कोल) जैसी सख़्त, उभरी गाँठ बनाते हैं, जो नाख़ून जैसे, सफ़ेद, मांसल पदार्थ से बनी होती है। यह कील जैसी होती है और बहुत दर्द करती है। यह हाथों पर भी हो सकती है।",
+      "सुश्रुत की चिकित्सा है उत्कृत्य दग्ध स्नेहेन: सख़्त भाग को काटकर (कर्तन) निकाला जाता है और फिर गर्म औषधीय तेल से उपचार किया जाता है। यह छोटी शल्य प्रक्रिया है जो केवल प्रशिक्षित डॉक्टर द्वारा प्रत्यक्ष रूप से होती है, घर पर ब्लेड से कभी नहीं।"
+     ],
+     "approach": [
+      {
+       "title": "पुष्टि कि यह कॉर्न है",
+       "text": "नज़दीक से ली गई तस्वीरें हमें कॉर्न, तलवे के मस्से और कॉलस में अंतर करने में मदद करती हैं। मस्से संक्रामक होते हैं और उनका उपचार अलग होता है।"
+      },
+      {
+       "title": "दबाव हटाना",
+       "text": "जूतों, पैडिंग और चलने के ढंग पर सलाह, ताकि कॉर्न बार-बार न लौटे।"
+      },
+      {
+       "title": "ज़रूरत हो तो प्रत्यक्ष रूप से निकालना",
+       "text": "दर्दभरे, लगातार बने रहने वाले कॉर्न के लिए जाँच के बाद हमारे सहयोगी केंद्र पर शास्त्रीय प्रक्रिया की योजना बनाई जाती है।"
+      }
+     ],
+     "lifestyle": [
+      "मुलायम, सही नाप के, बंद जूते पहनें जिनमें उँगलियों को जगह मिले",
+      "दबाव कम करने के लिए कॉर्न के चारों ओर मुलायम पैड या रिंग लगाएँ",
+      "पैर भिगोकर मोटी त्वचा को धीरे से घिसें; खोदें या काटें नहीं",
+      "सलाह के बिना तेज़ एसिड वाले कॉर्न प्लास्टर न लगाएँ, ख़ासकर डायबिटीज़ में",
+      "रोज़ पैरों को मॉइस्चराइज़ करें"
+     ],
+     "redFlags": [
+      "डायबिटीज़ या कमज़ोर रक्त संचार वाले व्यक्ति में पैर का कोई घाव या कॉर्न",
+      "कॉर्न के आसपास लालिमा, सूजन, गर्माहट या स्राव",
+      "कई कॉर्न जैसे दाने जो फैल रहे हों (ये मस्से हो सकते हैं)",
+      "ऐसा दर्द जिससे आप सामान्य रूप से न चल पाएँ"
+     ],
+     "duration": "दबाव हटते ही दर्द जल्दी कम होता है। निकालने के बाद भी, अगर दबाव का कारण ठीक न हो, तो कॉर्न हफ़्तों या महीनों में लौट सकता है।",
+     "faqs": [
+      {
+       "q": "क्या कॉर्न और मस्सा एक ही हैं?",
+       "a": "नहीं। कॉर्न दबाव से बनी मोटी त्वचा है; मस्सा वायरस से होने वाली वृद्धि है जो फैल सकती है। मस्सों में अक्सर छोटे काले बिंदु दिखते हैं और किनारों से दबाने पर दर्द होता है।"
+      },
+      {
+       "q": "क्या मैं कॉर्न ख़ुद काट सकता/सकती हूँ?",
+       "a": "कृपया नहीं। घर पर काटने से ख़ून और संक्रमण हो सकता है, जो डायबिटीज़ में विशेष रूप से ख़तरनाक है।"
+      },
+      {
+       "q": "क्या यह लौट आएगा?",
+       "a": "लौट सकता है, अगर दबाव का कारण बना रहे। बेहतर जूते और पैडिंग ही मुख्य बचाव हैं।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "toe-web-infection",
+   "brand": "derma",
+   "icon": "footprints",
+   "sort": 190,
+   "related_slugs": [
+    "cracked-heels",
+    "corns",
+    "nail-infections",
+    "eczema"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0007",
+   "en": {
+    "title": "Itchy, Sore Skin Between the Toes",
+    "headline": "Treatment for itchy, sore skin between the toes in {city}",
+    "summary": "Itching, burning and sore, raw skin between the toes, often in the rainy season. Learn what Ayurveda calls Alasa and how to clear it and keep it away.",
+    "seo_title": "Itchy, Sore Toe Webs Treatment in {city} – Ayurvedic Care for Alasa",
+    "seo_description": "Itching, burning or raw, cracked skin between the toes after rain, mud or wet shoes? Doctor-led Ayurvedic care for Alasa, often compared with athlete's foot.",
+    "body": {
+     "alternateName": "Alasa",
+     "overview": [
+      "Skin between the toes that stays wet becomes soft, white and easily broken. It can then itch, burn, crack and become raw and painful. This is very common in the rainy season, in people who walk through puddles or mud, and in those who wear closed, damp shoes for long hours.",
+      "In modern terms this is often a fungal infection of the toe webs (athlete's foot), sometimes with a bacterial infection on top. Keeping the area clean and dry is as important as any medicine."
+     ],
+     "symptoms": [
+      "Itching between the toes",
+      "Burning or stinging, especially after walking",
+      "Soft, white, soggy skin that peels",
+      "Cracks or raw, ulcer-like sores in the toe webs",
+      "An unpleasant smell"
+     ],
+     "causes": [
+      "Walking in rainwater, dirty water or mud",
+      "Wet socks or shoes worn for long hours",
+      "Not drying between the toes after bathing",
+      "Hot, humid weather and sweaty feet",
+      "Sharing footwear, towels or using common bathrooms"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Alasa: in the rainy season, contact with polluted water and mud aggravates Kapha, which vitiates Rakta (blood) and produces ulcer-like lesions between the toes with itching (Kandu), burning (Daha) and pain (Ruja).",
+      "Sushruta advises washing the feet with Aranala (a fermented sour wash), then applying pastes of Neem, sesame, Kasisa and rock salt, lac (Laksha) or Haritaki, and dusting with drying powders (Pratisarana). In stubborn cases, bloodletting followed by mustard oil cooked with Kantakari is described. Mineral preparations are used only under a doctor's supervision."
+     ],
+     "approach": [
+      {
+       "title": "Look between the toes",
+       "text": "Close-up photos of the toe webs and nails help us judge the extent and whether the nails are also involved."
+      },
+      {
+       "title": "Clean, dry and treat",
+       "text": "A simple foot-care routine with herbal washes and drying, antimicrobial applications chosen for you."
+      },
+      {
+       "title": "Prevent return",
+       "text": "Advice on footwear, socks and drying, and internal medicines when the problem keeps coming back or is widespread."
+      }
+     ],
+     "lifestyle": [
+      "Wash and dry the feet carefully, especially between the toes, after every exposure to water",
+      "Change socks daily, or more often if they get wet; prefer cotton",
+      "Let shoes dry fully; alternate between two pairs if you can",
+      "Wear open footwear at home and avoid walking barefoot in shared bathrooms",
+      "Do not share towels or footwear"
+     ],
+     "redFlags": [
+      "Redness or swelling spreading up the foot, or a fever",
+      "Pus or a deep, painful sore",
+      "Any foot sore in a person with diabetes",
+      "Thick, discoloured toenails as well"
+     ],
+     "duration": "Mild cases often settle in two to three weeks of regular care. It can return in the rainy season, so prevention matters. Results vary.",
+     "faqs": [
+      {
+       "q": "Is it athlete's foot?",
+       "a": "Often, yes. Alasa is commonly compared with a fungal infection of the toe webs, sometimes with bacteria too. Your doctor will judge from photos and history."
+      },
+      {
+       "q": "Is it contagious?",
+       "a": "It can spread through shared towels, footwear and wet floors. Keep your own towel and footwear separate."
+      },
+      {
+       "q": "Why does it come back every monsoon?",
+       "a": "Wet feet and shoes are the main trigger. Drying the feet and shoes well is the most important step to prevent it."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "अलस (पैर की उँगलियों के बीच खुजली और घाव)",
+    "headline": "{city} में पैर की उँगलियों के बीच खुजली और घाव का उपचार",
+    "summary": "पैर की उँगलियों के बीच खुजली, जलन और कच्ची, दर्दभरी त्वचा, अक्सर बरसात में। जानें आयुर्वेद में अलस क्या है और इसे कैसे ठीक करें व दोबारा होने से रोकें।",
+    "seo_title": "{city} में पैर की उँगलियों के बीच खुजली का उपचार – अलस की आयुर्वेदिक देखभाल",
+    "seo_description": "बारिश, कीचड़ या गीले जूतों के बाद उँगलियों के बीच खुजली, जलन या फटी त्वचा? अलस की डॉक्टर द्वारा आयुर्वेदिक देखभाल, जिसकी तुलना अक्सर एथलीट्स फ़ुट से की जाती है।",
+    "body": {
+     "alternateName": "अलस",
+     "overview": [
+      "उँगलियों के बीच की जो त्वचा गीली रहती है, वह मुलायम, सफ़ेद और आसानी से फटने वाली हो जाती है। फिर उसमें खुजली, जलन और दरारें होती हैं और वह कच्ची व दर्दभरी हो जाती है। यह बरसात में, पानी या कीचड़ में चलने वालों में, और देर तक बंद, गीले जूते पहनने वालों में बहुत आम है।",
+      "आधुनिक दृष्टि से यह अक्सर उँगलियों के बीच का फ़ंगल संक्रमण (एथलीट्स फ़ुट) होता है, कभी-कभी ऊपर से बैक्टीरियल संक्रमण भी। जगह को साफ़ और सूखा रखना किसी भी दवा जितना ही ज़रूरी है।"
+     ],
+     "symptoms": [
+      "पैर की उँगलियों के बीच खुजली",
+      "जलन या चुभन, ख़ासकर चलने के बाद",
+      "मुलायम, सफ़ेद, गीली त्वचा जो उतरती है",
+      "उँगलियों के बीच दरारें या कच्चे, घाव जैसे हिस्से",
+      "अप्रिय गंध"
+     ],
+     "causes": [
+      "बारिश के पानी, गंदे पानी या कीचड़ में चलना",
+      "देर तक गीले मोज़े या जूते पहनना",
+      "नहाने के बाद उँगलियों के बीच न सुखाना",
+      "गर्म, उमस भरा मौसम और पसीने वाले पैर",
+      "जूते, तौलिया साझा करना या सामूहिक स्नानघर का उपयोग"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में अलस का वर्णन है: वर्षा ऋतु में दूषित पानी और कीचड़ के संपर्क से कफ कुपित होकर रक्त को दूषित करता है और उँगलियों के बीच घाव जैसे क्षत बनाता है, जिनमें कण्डू (खुजली), दाह (जलन) और रुजा (दर्द) होते हैं।",
+      "सुश्रुत आरनाल (किण्वित खट्टा द्रव) से पैर धोने, फिर नीम, तिल, कासीस और सैंधव लवण, लाक्षा या हरीतकी के लेप लगाने, और सुखाने वाले चूर्णों से प्रतिसारण की सलाह देते हैं। हठी मामलों में रक्तमोक्षण के बाद कण्टकारी सिद्ध सरसों तेल का वर्णन है। खनिज योग केवल डॉक्टर की देखरेख में प्रयोग होते हैं।"
+     ],
+     "approach": [
+      {
+       "title": "उँगलियों के बीच की जाँच",
+       "text": "उँगलियों के बीच और नाख़ूनों की नज़दीकी तस्वीरें हमें फैलाव और नाख़ूनों पर असर का अनुमान लगाने में मदद करती हैं।"
+      },
+      {
+       "title": "साफ़, सूखा और उपचार",
+       "text": "हर्बल वॉश और आपके लिए चुने गए सुखाने वाले, रोगाणुरोधी लेपों के साथ पैरों की आसान देखभाल।"
+      },
+      {
+       "title": "दोबारा होने से रोकना",
+       "text": "जूतों, मोज़ों और सुखाने पर सलाह, और समस्या बार-बार लौटने या फैलने पर आंतरिक औषधियाँ।"
+      }
+     ],
+     "lifestyle": [
+      "पानी के हर संपर्क के बाद पैर, ख़ासकर उँगलियों के बीच, अच्छी तरह धोकर सुखाएँ",
+      "रोज़ मोज़े बदलें, गीले होने पर और जल्दी; सूती मोज़े बेहतर हैं",
+      "जूतों को पूरी तरह सूखने दें; हो सके तो दो जोड़ी बदल-बदलकर पहनें",
+      "घर में खुली चप्पल पहनें और सामूहिक स्नानघर में नंगे पैर न चलें",
+      "तौलिया या जूते साझा न करें"
+     ],
+     "redFlags": [
+      "पैर पर ऊपर की ओर फैलती लालिमा या सूजन, या बुख़ार",
+      "मवाद या गहरा, दर्दभरा घाव",
+      "डायबिटीज़ वाले व्यक्ति में पैर का कोई भी घाव",
+      "साथ में मोटे, बदरंग नाख़ून"
+     ],
+     "duration": "हल्के मामले अक्सर नियमित देखभाल से दो-तीन हफ़्तों में शांत हो जाते हैं। बरसात में यह लौट सकता है, इसलिए बचाव ज़रूरी है। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या यह एथलीट्स फ़ुट है?",
+       "a": "अक्सर हाँ। अलस की तुलना आमतौर पर उँगलियों के बीच के फ़ंगल संक्रमण से की जाती है, कभी-कभी बैक्टीरिया भी होते हैं। डॉक्टर तस्वीरों और इतिहास से आकलन करेंगे।"
+      },
+      {
+       "q": "क्या यह फैलता है?",
+       "a": "साझा तौलिए, जूते और गीले फ़र्श से फैल सकता है। अपना तौलिया और जूते अलग रखें।"
+      },
+      {
+       "q": "यह हर बरसात में क्यों लौटता है?",
+       "a": "गीले पैर और जूते मुख्य कारण हैं। पैरों और जूतों को अच्छी तरह सुखाना बचाव का सबसे ज़रूरी कदम है।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "padminikantaka",
+   "brand": "derma",
+   "icon": "leaf",
+   "sort": 200,
+   "related_slugs": [
+    "acne",
+    "eczema",
+    "psoriasis"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0008",
+   "en": {
+    "title": "Padminikantaka (Rough, Bumpy Skin)",
+    "headline": "Padminikantaka (rough, bumpy skin) treatment in {city}",
+    "summary": "Small, round, pale, itchy bumps that make the skin feel rough, like the thorny stalk of a lotus. Learn what Ayurveda calls Padminikantaka and how it is managed.",
+    "seo_title": "Padminikantaka Treatment in {city} – Ayurvedic Care for Rough, Bumpy Skin",
+    "seo_description": "Small, rough, itchy bumps on the arms, thighs or body? Doctor-led Ayurvedic care for Padminikantaka: assessment, Kapha-Vata balancing medicines, Neem-based care and skin routine.",
+    "body": {
+     "alternateName": "Padminikantaka",
+     "overview": [
+      "Some people have many tiny, rough bumps on the skin, often on the upper arms, thighs or back, that make the skin feel like sandpaper. The bumps may be pale or skin-coloured, sometimes slightly red, and can itch, particularly in dry weather.",
+      "In Ayurveda this pattern is described as Padminikantaka, after the thorns on the stalk of a lotus (Padmini). It is often compared with keratosis pilaris, a harmless condition in which skin protein (keratin) plugs the hair follicles, though other conditions can look similar."
+     ],
+     "symptoms": [
+      "Many small, round, raised bumps",
+      "Rough, sandpaper-like feel",
+      "Pale or whitish colour, sometimes with slight redness",
+      "Itching",
+      "Often on the upper arms, thighs, back or buttocks"
+     ],
+     "causes": [
+      "A tendency to plugged hair follicles, often running in families",
+      "Dry skin and dry, cold weather",
+      "Hot showers and harsh soaps",
+      "Associated with dry skin conditions and allergies in some people"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Padminikantaka as arising from aggravated Vata and Kapha, with round (Vritta), circular (Mandala), pale or whitish (Pandu) eruptions that itch (Kandu), resembling the thorns of a lotus stalk.",
+      "Sushruta recommends therapeutic emesis (Vamana) with Neem decoction in suitable cases, ghee processed with Neem and taken with honey, and a paste of Neem and Aragvadha (Cassia fistula) applied to the skin. Vamana is a supervised Panchakarma procedure and is chosen only after assessment."
+     ],
+     "approach": [
+      {
+       "title": "Confirm the diagnosis",
+       "text": "Close-up photos and your history help us distinguish Padminikantaka from acne, folliculitis, eczema or other bumpy rashes."
+      },
+      {
+       "title": "Skin routine",
+       "text": "Gentle cleansing, regular oiling and moisturising, and avoiding scrubbing, which only irritates the skin."
+      },
+      {
+       "title": "Internal and local Ayurvedic care",
+       "text": "Kapha-Vata balancing medicines and Neem-based applications, with Panchakarma considered only in selected cases, at our partner centre."
+      }
+     ],
+     "lifestyle": [
+      "Bathe with lukewarm, not hot, water and a mild soap",
+      "Massage the skin with warm oil before bathing (Abhyanga)",
+      "Moisturise soon after bathing",
+      "Do not scrub or pick at the bumps",
+      "Prefer warm, light, freshly cooked food and avoid excess heavy, cold and sweet foods"
+     ],
+     "redFlags": [
+      "Bumps that become painful, pus-filled or spread quickly",
+      "Severe itching that disturbs sleep",
+      "Bumps with fever or feeling unwell"
+     ],
+     "duration": "This is usually a long-standing tendency. Regular care can make the skin smoother and less itchy within six to eight weeks, but it may return, especially in winter. Results vary.",
+     "faqs": [
+      {
+       "q": "Is it contagious?",
+       "a": "No. Padminikantaka is not an infection and does not spread to others."
+      },
+      {
+       "q": "Will scrubbing make it smoother?",
+       "a": "Harsh scrubbing usually irritates the skin and makes it redder. Gentle oiling and moisturising work better."
+      },
+      {
+       "q": "Will it go away?",
+       "a": "Many people find it improves with age and regular skin care. Ayurvedic care aims to make the skin smoother and less itchy; no one can promise a permanent cure."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "पद्मिनीकण्टक (खुरदुरी, दानेदार त्वचा)",
+    "headline": "{city} में पद्मिनीकण्टक (खुरदुरी, दानेदार त्वचा) का उपचार",
+    "summary": "छोटे, गोल, हल्के रंग के, खुजलीदार दाने जो त्वचा को कमल की डंडी के काँटों जैसा खुरदुरा बना देते हैं। जानें आयुर्वेद में पद्मिनीकण्टक क्या है और इसकी देखभाल कैसे होती है।",
+    "seo_title": "{city} में पद्मिनीकण्टक का उपचार – खुरदुरी, दानेदार त्वचा की आयुर्वेदिक देखभाल",
+    "seo_description": "बाँहों, जाँघों या शरीर पर छोटे, खुरदुरे, खुजलीदार दाने? पद्मिनीकण्टक की डॉक्टर द्वारा आयुर्वेदिक देखभाल: आकलन, कफ-वात संतुलक औषधियाँ, नीम-आधारित देखभाल और त्वचा की दिनचर्या।",
+    "body": {
+     "alternateName": "पद्मिनीकण्टक",
+     "overview": [
+      "कुछ लोगों की त्वचा पर, अक्सर ऊपरी बाँहों, जाँघों या पीठ पर, बहुत से छोटे, खुरदुरे दाने होते हैं, जिनसे त्वचा रेगमाल जैसी लगती है। ये दाने हल्के या त्वचा के रंग के, कभी थोड़े लाल होते हैं और ख़ासकर सूखे मौसम में खुजला सकते हैं।",
+      "आयुर्वेद में इसे पद्मिनीकण्टक कहा गया है, कमल (पद्मिनी) की डंडी के काँटों के नाम पर। इसकी तुलना अक्सर केराटोसिस पिलैरिस से की जाती है, एक हानिरहित अवस्था जिसमें त्वचा का प्रोटीन (केराटिन) बालों के छिद्रों को बंद कर देता है, हालाँकि कुछ अन्य रोग भी ऐसे दिख सकते हैं।"
+     ],
+     "symptoms": [
+      "बहुत से छोटे, गोल, उभरे दाने",
+      "रेगमाल जैसा खुरदुरापन",
+      "हल्का या सफ़ेद रंग, कभी हल्की लालिमा के साथ",
+      "खुजली",
+      "अक्सर ऊपरी बाँहों, जाँघों, पीठ या नितंबों पर"
+     ],
+     "causes": [
+      "बालों के छिद्र बंद होने की प्रवृत्ति, अक्सर परिवार में",
+      "सूखी त्वचा और सूखा, ठंडा मौसम",
+      "गर्म पानी से नहाना और तेज़ साबुन",
+      "कुछ लोगों में सूखी त्वचा की बीमारियों और एलर्जी के साथ"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में पद्मिनीकण्टक को कुपित वात और कफ से उत्पन्न बताया गया है, जिसमें वृत्त (गोल), मण्डल (घेरेदार), पाण्डु (हल्के या सफ़ेद) और कण्डूयुक्त (खुजलीदार) दाने होते हैं, जो कमल की डंडी के काँटों जैसे लगते हैं।",
+      "सुश्रुत उपयुक्त मामलों में नीम क्वाथ से वमन, नीम से सिद्ध घी मधु के साथ, और त्वचा पर नीम व आरग्वध (अमलतास) का लेप बताते हैं। वमन देखरेख में होने वाली पंचकर्म प्रक्रिया है और आकलन के बाद ही चुनी जाती है।"
+     ],
+     "approach": [
+      {
+       "title": "निदान की पुष्टि",
+       "text": "नज़दीकी तस्वीरें और आपका इतिहास हमें पद्मिनीकण्टक को मुँहासों, फ़ॉलिकुलाइटिस, एक्ज़िमा या अन्य दानेदार चकत्तों से अलग करने में मदद करते हैं।"
+      },
+      {
+       "title": "त्वचा की दिनचर्या",
+       "text": "हल्की सफ़ाई, नियमित तेल और मॉइस्चराइज़र, और रगड़ने से बचना, जो त्वचा को और परेशान करता है।"
+      },
+      {
+       "title": "आंतरिक और स्थानीय आयुर्वेदिक देखभाल",
+       "text": "कफ-वात संतुलक औषधियाँ और नीम-आधारित लेप; पंचकर्म केवल चुने हुए मामलों में, हमारे सहयोगी केंद्र पर।"
+      }
+     ],
+     "lifestyle": [
+      "गर्म नहीं, गुनगुने पानी और हल्के साबुन से नहाएँ",
+      "नहाने से पहले गुनगुने तेल से त्वचा की मालिश (अभ्यंग) करें",
+      "नहाने के तुरंत बाद मॉइस्चराइज़ करें",
+      "दानों को रगड़ें या नोचें नहीं",
+      "गर्म, हल्का, ताज़ा पका भोजन लें और अधिक भारी, ठंडे व मीठे भोजन से बचें"
+     ],
+     "redFlags": [
+      "दाने जो दर्दभरे, मवाद वाले हो जाएँ या तेज़ी से फैलें",
+      "नींद में बाधा डालने वाली तेज़ खुजली",
+      "बुख़ार या अस्वस्थता के साथ दाने"
+     ],
+     "duration": "यह आमतौर पर लंबे समय की प्रवृत्ति होती है। नियमित देखभाल से छह से आठ हफ़्तों में त्वचा चिकनी और कम खुजलीदार हो सकती है, पर यह लौट सकता है, ख़ासकर सर्दियों में। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या यह फैलता है?",
+       "a": "नहीं। पद्मिनीकण्टक संक्रमण नहीं है और दूसरों में नहीं फैलता।"
+      },
+      {
+       "q": "क्या रगड़ने से त्वचा चिकनी होगी?",
+       "a": "तेज़ रगड़ने से आमतौर पर त्वचा और परेशान व लाल होती है। हल्का तेल और मॉइस्चराइज़र बेहतर काम करते हैं।"
+      },
+      {
+       "q": "क्या यह चला जाएगा?",
+       "a": "कई लोगों में उम्र और नियमित देखभाल के साथ सुधार होता है। आयुर्वेदिक देखभाल का उद्देश्य त्वचा को चिकना और कम खुजलीदार बनाना है; स्थायी इलाज का वादा कोई नहीं कर सकता।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "warts",
+   "brand": "derma",
+   "icon": "circle-dot",
+   "sort": 210,
+   "related_slugs": [
+    "corns",
+    "birthmarks",
+    "nyaccha"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0009",
+   "en": {
+    "title": "Warts",
+    "headline": "Wart treatment in {city}",
+    "summary": "Small, firm, raised growths on the skin that can spread. Learn what Ayurveda calls Mashaka, how warts are treated and which growths need a doctor.",
+    "seo_title": "Wart Treatment in {city} – Ayurvedic Care for Mashaka",
+    "seo_description": "Warts on the face, hands or feet? Doctor-led Ayurvedic assessment of Mashaka, procedure-based removal in person where suitable, and which skin growths need checking.",
+    "body": {
+     "alternateName": "Mashaka",
+     "overview": [
+      "Warts are small, firm, raised growths caused by a common virus (human papillomavirus) that infects the top layer of the skin. They can appear anywhere, most often on the hands, fingers, feet and face, and they can spread to other parts of the body or to other people through close contact.",
+      "Many warts go away on their own over months or years, but they can be unsightly, painful on the soles, or spread in numbers. Not every bump is a wart: moles, skin tags and some other growths look similar, so an assessment comes first."
+     ],
+     "symptoms": [
+      "Small, firm, raised bumps on the skin",
+      "Rough, grainy surface, flesh-coloured or darker, sometimes black",
+      "Usually painless, but painful on the soles",
+      "Tiny dark dots in some warts",
+      "Several warts in a group or in a line where the skin was scratched"
+     ],
+     "causes": [
+      "Infection with human papillomavirus (HPV)",
+      "Spread through cuts and scratches, shaving or picking",
+      "Close contact, shared towels or walking barefoot in shared areas",
+      "Lower immunity in some people"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Mashaka: aggravated Vata produces a black (Krishna) lesion like a black gram (Masha) that is painless (Avedana), firm (Sthira) and raised (Utsanna), and may occur on any part of the body. Some Acharyas add that Vata vitiates Kapha and Meda in the skin, producing glossy, soft, skin-coloured, granular raised growths.",
+      "Sushruta's treatment is Kshara karma (application of a medicated alkali) and Agni karma (therapeutic heat). These are precise procedures performed only in person by a trained doctor, so that the wart is removed with as little scarring as possible."
+     ],
+     "approach": [
+      {
+       "title": "Is it a wart?",
+       "text": "Clear, close-up photos help us distinguish warts from moles, skin tags, corns and other growths. Anything unusual is referred for an in-person check."
+      },
+      {
+       "title": "Supporting the skin",
+       "text": "Where many warts are present or keep returning, internal medicines to support immunity and balance Vata and Kapha."
+      },
+      {
+       "title": "Removal in person",
+       "text": "Suitable warts can be removed with Kshara or Agni karma at our partner centre, after examination and with aftercare explained."
+      }
+     ],
+     "lifestyle": [
+      "Do not pick, cut or shave over warts; this spreads them",
+      "Keep your own towel, razor and nail clippers",
+      "Wear footwear in shared bathrooms and pools",
+      "Cover warts on the hands when working closely with others",
+      "Keep the skin healthy and moisturised; cracked skin lets the virus in"
+     ],
+     "redFlags": [
+      "A growth that bleeds, changes colour or grows quickly",
+      "Warts in the genital area (please consult a doctor in person)",
+      "Many warts on the face or in a person with low immunity",
+      "A dark spot with irregular edges or several colours (it may not be a wart)"
+     ],
+     "duration": "Single warts often clear in one or two sittings of a procedure; many warts can take longer and may return. Some go away on their own over months. Results vary.",
+     "faqs": [
+      {
+       "q": "Are warts contagious?",
+       "a": "Yes, mildly. They can spread through close contact and shared items, and to other parts of your own body through scratching or shaving."
+      },
+      {
+       "q": "Can warts be treated online?",
+       "a": "We can assess them and advise you online from good photos. Removal with Kshara or Agni karma is done in person."
+      },
+      {
+       "q": "Will they come back?",
+       "a": "They can, because the virus may stay in the skin. Avoiding picking and shaving over them reduces spread."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "माषक (मस्से)",
+    "headline": "{city} में मस्सों का उपचार",
+    "summary": "त्वचा पर छोटे, सख़्त, उभरे हुए दाने जो फैल सकते हैं। जानें आयुर्वेद में माषक क्या है, मस्सों का उपचार कैसे होता है और किन दानों की डॉक्टर से जाँच ज़रूरी है।",
+    "seo_title": "{city} में मस्सों का उपचार – माषक की आयुर्वेदिक देखभाल",
+    "seo_description": "चेहरे, हाथों या पैरों पर मस्से? माषक का डॉक्टर द्वारा आयुर्वेदिक आकलन, उपयुक्त होने पर प्रत्यक्ष रूप से प्रक्रिया द्वारा निकालना, और किन दानों की जाँच ज़रूरी है।",
+    "body": {
+     "alternateName": "माषक",
+     "overview": [
+      "मस्से छोटे, सख़्त, उभरे दाने हैं जो एक आम वायरस (ह्यूमन पैपिलोमावायरस) से होते हैं, जो त्वचा की ऊपरी परत को संक्रमित करता है। ये कहीं भी हो सकते हैं, सबसे ज़्यादा हाथों, उँगलियों, पैरों और चेहरे पर, और नज़दीकी संपर्क से शरीर के दूसरे हिस्सों या दूसरे लोगों में फैल सकते हैं।",
+      "कई मस्से महीनों या सालों में अपने आप चले जाते हैं, पर ये भद्दे दिख सकते हैं, तलवों पर दर्द कर सकते हैं या संख्या में बढ़ सकते हैं। हर दाना मस्सा नहीं होता: तिल, स्किन टैग और कुछ अन्य वृद्धियाँ भी ऐसी दिखती हैं, इसलिए पहले आकलन ज़रूरी है।"
+     ],
+     "symptoms": [
+      "त्वचा पर छोटे, सख़्त, उभरे दाने",
+      "खुरदुरी, दानेदार सतह, त्वचा के रंग की या गहरी, कभी काली",
+      "आमतौर पर दर्द-रहित, पर तलवों पर दर्दभरे",
+      "कुछ मस्सों में छोटे काले बिंदु",
+      "खरोंच वाली जगह पर समूह या कतार में कई मस्से"
+     ],
+     "causes": [
+      "ह्यूमन पैपिलोमावायरस (HPV) का संक्रमण",
+      "कट, खरोंच, शेविंग या नोचने से फैलना",
+      "नज़दीकी संपर्क, साझा तौलिए या सामूहिक जगहों पर नंगे पैर चलना",
+      "कुछ लोगों में कम रोग-प्रतिरोधक क्षमता"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में माषक का वर्णन है: कुपित वात उड़द (माष) जैसा काला (कृष्ण) दाना बनाता है जो दर्द-रहित (अवेदन), स्थिर और उभरा (उत्सन्न) होता है और शरीर में कहीं भी हो सकता है। कुछ आचार्य बताते हैं कि वात त्वचा में कफ और मेद को दूषित कर चमकीले, मुलायम, त्वचा के रंग के दानेदार उभार बनाता है।",
+      "सुश्रुत की चिकित्सा क्षारकर्म (औषधीय क्षार लगाना) और अग्निकर्म है। ये सटीक प्रक्रियाएँ केवल प्रशिक्षित डॉक्टर द्वारा प्रत्यक्ष रूप से की जाती हैं, ताकि मस्सा कम से कम निशान के साथ हटे।"
+     ],
+     "approach": [
+      {
+       "title": "क्या यह मस्सा है?",
+       "text": "साफ़, नज़दीकी तस्वीरें हमें मस्सों को तिल, स्किन टैग, कॉर्न और अन्य वृद्धियों से अलग करने में मदद करती हैं। कुछ भी असामान्य हो तो प्रत्यक्ष जाँच के लिए भेजा जाता है।"
+      },
+      {
+       "title": "त्वचा को सहारा",
+       "text": "जहाँ कई मस्से हों या बार-बार लौटें, वहाँ रोग-प्रतिरोधक क्षमता बढ़ाने और वात-कफ संतुलन के लिए आंतरिक औषधियाँ।"
+      },
+      {
+       "title": "प्रत्यक्ष रूप से निकालना",
+       "text": "उपयुक्त मस्से जाँच के बाद हमारे सहयोगी केंद्र पर क्षार या अग्निकर्म से निकाले जा सकते हैं, बाद की देखभाल समझाकर।"
+      }
+     ],
+     "lifestyle": [
+      "मस्सों को न नोचें, न काटें, न उन पर शेव करें; इससे वे फैलते हैं",
+      "अपना तौलिया, रेज़र और नेल कटर अलग रखें",
+      "सामूहिक स्नानघर और स्विमिंग पूल में चप्पल पहनें",
+      "दूसरों के साथ नज़दीकी काम करते समय हाथ के मस्से ढकें",
+      "त्वचा को स्वस्थ और मॉइस्चराइज़ रखें; फटी त्वचा से वायरस अंदर जाता है"
+     ],
+     "redFlags": [
+      "ख़ून आने, रंग बदलने या तेज़ी से बढ़ने वाली वृद्धि",
+      "जननांग क्षेत्र में मस्से (कृपया डॉक्टर से प्रत्यक्ष परामर्श लें)",
+      "चेहरे पर कई मस्से या कम रोग-प्रतिरोधक क्षमता वाले व्यक्ति में मस्से",
+      "अनियमित किनारों या कई रंगों वाला गहरा धब्बा (यह मस्सा न भी हो)"
+     ],
+     "duration": "अकेला मस्सा अक्सर एक-दो बैठकों में हट जाता है; कई मस्सों में ज़्यादा समय लग सकता है और वे लौट सकते हैं। कुछ महीनों में अपने आप चले जाते हैं। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या मस्से फैलते हैं?",
+       "a": "हाँ, थोड़ा। ये नज़दीकी संपर्क और साझा चीज़ों से, और खुजलाने या शेविंग से आपके अपने शरीर के दूसरे हिस्सों में फैल सकते हैं।"
+      },
+      {
+       "q": "क्या मस्सों का उपचार ऑनलाइन हो सकता है?",
+       "a": "अच्छी तस्वीरों से हम ऑनलाइन आकलन और सलाह दे सकते हैं। क्षार या अग्निकर्म से निकालना प्रत्यक्ष रूप से होता है।"
+      },
+      {
+       "q": "क्या ये लौट आएँगे?",
+       "a": "लौट सकते हैं, क्योंकि वायरस त्वचा में रह सकता है। नोचने और उन पर शेव करने से बचना फैलाव कम करता है।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "nyaccha",
+   "brand": "derma",
+   "icon": "scan-face",
+   "sort": 220,
+   "related_slugs": [
+    "lichen-planus-pigmentosus",
+    "pigmentation-melasma",
+    "birthmarks"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0010",
+   "en": {
+    "title": "Nyaccha (Dark Skin Patches)",
+    "headline": "Nyaccha (dark patches on the body) treatment in {city}",
+    "summary": "Painless, round, dark brown or black patches on the body, large or small, sometimes present from birth. Learn what Ayurveda calls Nyaccha and how it is managed.",
+    "seo_title": "Nyaccha Treatment in {city} – Ayurvedic Care for Dark Patches on the Body",
+    "seo_description": "Painless dark brown or black patches on the legs, arms or body? Doctor-led Ayurvedic care for Nyaccha: assessment, Vata-Pitta balancing and blood-purifying care, and herbal pastes.",
+    "body": {
+     "alternateName": "Nyaccha",
+     "overview": [
+      "Some people develop dark brown or black patches on the body that do not hurt or itch. They may be few or many, small or large, and are often round. They are most noticed on the legs, arms and trunk, and they can cause a good deal of self-consciousness.",
+      "Several conditions can look like this, including pigmented birthmarks (naevi), marks left after inflammation and other causes of increased pigment. Some Acharyas describe Nyaccha as present from birth. A careful assessment helps decide what kind of patch it is and whether it needs care."
+     ],
+     "symptoms": [
+      "Dark brown (Shyava) or black (Krishna) patches",
+      "Large (Mahat) or small (Alpa) in size",
+      "Round (Mandala) in shape",
+      "Painless (Niruja), usually without itching",
+      "On the limbs and body (Gatra)"
+     ],
+     "causes": [
+      "Congenital (present from birth) in some people",
+      "Increased pigment after inflammation, friction or injury",
+      "Sun exposure on uncovered areas",
+      "Hormonal and other internal factors in some people"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Nyaccha among the Kshudra Rogas: aggravated Vata and Pitta vitiate Rakta (blood) and produce few or many patches on the body that are large or small, dark brown or black, painless and circular.",
+      "Sushruta describes bloodletting (Siramokshana) and several pastes: Samudraphena with the bark of milky-sap trees (Kshiri Vriksha) in milk; Bala, Atibala, liquorice, turmeric, Arkapushpi, Agaru and Kaliyaka with Gairika; and pastes of Kapittha and Rajadana. Vata-Pitta pacifying and blood-purifying (Rakta Shodhaka) treatment is the principle."
+     ],
+     "approach": [
+      {
+       "title": "Assessment",
+       "text": "Photos of the patches in daylight and your history, including when they appeared and whether they are changing."
+      },
+      {
+       "title": "Internal care",
+       "text": "Vata-Pitta balancing and blood-purifying medicines, with diet and lifestyle advice."
+      },
+      {
+       "title": "Herbal applications",
+       "text": "Classical herbal pastes chosen for you. Procedures such as bloodletting, if ever suitable, are done in person at our partner centre."
+      }
+     ],
+     "lifestyle": [
+      "Protect the patches from sun with clothing or sunscreen",
+      "Avoid rubbing, scrubbing or bleaching the skin",
+      "Prefer cooling, fresh food; reduce very spicy, sour and fried food",
+      "Manage stress and sleep well",
+      "Photograph the patches every few months to track change"
+     ],
+     "redFlags": [
+      "A patch that changes size, shape or colour, bleeds or itches",
+      "A dark spot with irregular edges or several colours",
+      "Many new patches appearing quickly"
+     ],
+     "duration": "Pigment changes fade slowly. Expect to review progress over three to six months; some congenital patches change little. Results vary.",
+     "faqs": [
+      {
+       "q": "Is Nyaccha harmful?",
+       "a": "Usually not. But any patch that changes, bleeds or looks irregular should be checked in person."
+      },
+      {
+       "q": "Can it be removed?",
+       "a": "Ayurvedic care aims to lighten patches and prevent new ones; complete removal cannot be promised, especially for patches present from birth."
+      },
+      {
+       "q": "Is it the same as Nilika?",
+       "a": "They are related. Nyaccha describes round, dark patches on the body; Nilika describes bluish-black discolouration of the body and face."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "न्यच्छ (शरीर पर गहरे धब्बे)",
+    "headline": "{city} में न्यच्छ (शरीर पर गहरे धब्बे) का उपचार",
+    "summary": "शरीर पर दर्द-रहित, गोल, गहरे भूरे या काले धब्बे, बड़े या छोटे, कभी जन्म से। जानें आयुर्वेद में न्यच्छ क्या है और इसकी देखभाल कैसे होती है।",
+    "seo_title": "{city} में न्यच्छ का उपचार – शरीर के गहरे धब्बों की आयुर्वेदिक देखभाल",
+    "seo_description": "पैरों, बाँहों या शरीर पर दर्द-रहित गहरे भूरे या काले धब्बे? न्यच्छ की डॉक्टर द्वारा आयुर्वेदिक देखभाल: आकलन, वात-पित्त शामक व रक्तशोधक उपचार और हर्बल लेप।",
+    "body": {
+     "alternateName": "न्यच्छ",
+     "overview": [
+      "कुछ लोगों के शरीर पर गहरे भूरे या काले धब्बे हो जाते हैं जिनमें न दर्द होता है न खुजली। ये कम या ज़्यादा, छोटे या बड़े और अक्सर गोल होते हैं। ये ज़्यादातर पैरों, बाँहों और धड़ पर दिखते हैं और काफ़ी संकोच का कारण बन सकते हैं।",
+      "कई अवस्थाएँ ऐसी दिख सकती हैं, जैसे रंगद्रव्य वाले जन्म-चिह्न (नीवस), सूजन के बाद रह गए निशान और रंगद्रव्य बढ़ने के अन्य कारण। कुछ आचार्य न्यच्छ को जन्मजात बताते हैं। सावधानीपूर्वक आकलन से तय होता है कि धब्बा किस प्रकार का है और क्या उसे देखभाल की ज़रूरत है।"
+     ],
+     "symptoms": [
+      "गहरे भूरे (श्याव) या काले (कृष्ण) धब्बे",
+      "आकार में बड़े (महत्) या छोटे (अल्प)",
+      "गोल (मण्डल) आकार",
+      "दर्द-रहित (नीरुज), आमतौर पर बिना खुजली",
+      "हाथ-पैर और शरीर (गात्र) पर"
+     ],
+     "causes": [
+      "कुछ लोगों में जन्मजात",
+      "सूजन, रगड़ या चोट के बाद रंगद्रव्य बढ़ना",
+      "खुली जगहों पर धूप का असर",
+      "कुछ लोगों में हार्मोनल और अन्य आंतरिक कारण"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में न्यच्छ को क्षुद्र रोगों में गिना गया है: कुपित वात और पित्त रक्त को दूषित कर शरीर पर कम या ज़्यादा धब्बे बनाते हैं जो बड़े या छोटे, गहरे भूरे या काले, दर्द-रहित और गोल होते हैं।",
+      "सुश्रुत सिरामोक्षण और कई लेपों का वर्णन करते हैं: दूध के साथ समुद्रफेन और क्षीरी वृक्षों की छाल; गैरिक के साथ बला, अतिबला, यष्टिमधु, रजनी (हल्दी), अर्कपुष्पी, अगरु और कालीयक; और कपित्थ व राजादन का कल्क। वात-पित्त शामक और रक्तशोधक चिकित्सा इसका सिद्धांत है।"
+     ],
+     "approach": [
+      {
+       "title": "आकलन",
+       "text": "दिन की रोशनी में धब्बों की तस्वीरें और आपका इतिहास, जिसमें यह शामिल हो कि वे कब दिखे और क्या बदल रहे हैं।"
+      },
+      {
+       "title": "आंतरिक देखभाल",
+       "text": "वात-पित्त संतुलक और रक्तशोधक औषधियाँ, आहार व जीवनशैली की सलाह के साथ।"
+      },
+      {
+       "title": "हर्बल लेप",
+       "text": "आपके लिए चुने गए शास्त्रीय हर्बल लेप। रक्तमोक्षण जैसी प्रक्रिया उपयुक्त हो तो हमारे सहयोगी केंद्र पर प्रत्यक्ष रूप से होती है।"
+      }
+     ],
+     "lifestyle": [
+      "धब्बों को कपड़े या सनस्क्रीन से धूप से बचाएँ",
+      "त्वचा को रगड़ने, स्क्रब करने या ब्लीच करने से बचें",
+      "ठंडक देने वाला, ताज़ा भोजन लें; बहुत तीखा, खट्टा और तला भोजन कम करें",
+      "तनाव संभालें और अच्छी नींद लें",
+      "बदलाव देखने के लिए हर कुछ महीनों में धब्बों की तस्वीर लें"
+     ],
+     "redFlags": [
+      "आकार, बनावट या रंग में बदलता, ख़ून आता या खुजलाता धब्बा",
+      "अनियमित किनारों या कई रंगों वाला गहरा धब्बा",
+      "जल्दी-जल्दी कई नए धब्बे निकलना"
+     ],
+     "duration": "रंगद्रव्य के बदलाव धीरे हल्के होते हैं। प्रगति की समीक्षा तीन से छह महीनों में करें; कुछ जन्मजात धब्बों में कम बदलाव होता है। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या न्यच्छ हानिकारक है?",
+       "a": "आमतौर पर नहीं। पर बदलने, ख़ून आने या अनियमित दिखने वाले धब्बे की प्रत्यक्ष जाँच करानी चाहिए।"
+      },
+      {
+       "q": "क्या इसे हटाया जा सकता है?",
+       "a": "आयुर्वेदिक देखभाल का उद्देश्य धब्बों को हल्का करना और नए बनने से रोकना है; पूरी तरह हटने का वादा नहीं किया जा सकता, ख़ासकर जन्मजात धब्बों में।"
+      },
+      {
+       "q": "क्या यह नीलिका जैसा ही है?",
+       "a": "दोनों संबंधित हैं। न्यच्छ शरीर पर गोल, गहरे धब्बों का वर्णन है; नीलिका शरीर और चेहरे पर नीलापन लिए काले रंग का।"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "slug": "lichen-planus-pigmentosus",
+   "brand": "derma",
+   "icon": "sun",
+   "sort": 230,
+   "related_slugs": [
+    "nyaccha",
+    "pigmentation-melasma",
+    "virechana"
+   ],
+   "translation_group": "5a1c0e77-2d4b-4c1f-9a51-0c6a1b7e0011",
+   "en": {
+    "title": "Lichen Planus Pigmentosus",
+    "headline": "Lichen planus pigmentosus treatment in {city}",
+    "summary": "Slate-grey to bluish-black patches on the face, neck or body, with little or no itching. Learn what Ayurveda calls Nilika and how long-term care helps.",
+    "seo_title": "Lichen Planus Pigmentosus Treatment in {city} – Ayurvedic Care for Nilika",
+    "seo_description": "Slate-grey or bluish-black pigmentation on the face, neck or body? Doctor-led Ayurvedic care for Nilika (lichen planus pigmentosus): assessment, internal medicines, herbal pastes and realistic expectations.",
+    "body": {
+     "alternateName": "Nilika",
+     "overview": [
+      "Lichen planus pigmentosus (LPP) causes persistent slate-grey, greyish-brown or bluish-black patches, most often on the face, neck, and in skin folds such as the armpits, and sometimes on the arms and trunk. There may be mild itching, but often there are no symptoms at all apart from the colour change.",
+      "It is most common in middle age and slightly more common in women. The pigment lies deeper in the skin than in sun-tan or melasma, which is why it fades slowly. Although it is not dangerous, it often causes real emotional distress, and that deserves to be taken seriously."
+     ],
+     "symptoms": [
+      "Slate-grey, greyish-brown or bluish-black (Nila) patches",
+      "On the face, neck, folds, arms or trunk (Gatra and Mukha)",
+      "Thin, flat, painless patches (Niruja tanu)",
+      "Mild itching in some people",
+      "Slowly spreading over months"
+     ],
+     "causes": [
+      "Thought to be an immune (type IV hypersensitivity) reaction to an unknown trigger",
+      "Inflammation in the upper skin that leaves pigment behind (melanin incontinence)",
+      "Possible triggers include some hair dyes, mustard oil, fragrances and sun exposure",
+      "More common in people with darker skin and in middle age"
+     ],
+     "ayurvedaView": [
+      "Classical texts describe Nilika: aggravated Vata and Pitta, often after mental strain, lodge in the body and face and produce painless, thin, blackish or bluish discolouration. Rakta (blood) governs the colour of the skin; when it is vitiated, the normal complexion changes.",
+      "Nilika is considered Yapya, a condition that can be kept well controlled with medicines and diet rather than cured outright, and classical remedies are few. Sushruta advises bloodletting (Siramokshana), Vata-Pitta pacifying and blood-purifying (Rakta Shodhaka) treatment, and pastes such as Samudraphena with Kshiri Vriksha bark in milk, Bala, Atibala, liquorice, turmeric and Agaru with Gairika, and Kapittha and Rajadana."
+     ],
+     "approach": [
+      {
+       "title": "Diagnosis",
+       "text": "Photos of the face and affected areas in daylight, and a history of products, dyes and oils you use. Sometimes a skin test or biopsy is advised to confirm the diagnosis."
+      },
+      {
+       "title": "Remove likely triggers",
+       "text": "Stopping hair dyes, fragrances or oils that may be contributing, and careful sun protection."
+      },
+      {
+       "title": "Long-term Ayurvedic care",
+       "text": "Vata-Pitta balancing and blood-purifying medicines, herbal pastes and, where suitable, Virechana or other procedures at our partner centre."
+      },
+      {
+       "title": "Regular review",
+       "text": "Online follow-ups with comparison photos every few weeks, so that small improvements are noticed and the plan adjusted."
+      }
+     ],
+     "lifestyle": [
+      "Use sun protection every day: shade, a hat and a gentle sunscreen",
+      "Stop hair dyes, perfumed products and oils that seem to make it worse",
+      "Do not rub, scrub or use bleaching creams",
+      "Prefer cooling, fresh food and reduce very spicy, sour and fried food",
+      "Look after sleep and stress; ask for support if the patches are upsetting you"
+     ],
+     "redFlags": [
+      "Patches that spread quickly or become itchy, raised and purple",
+      "Sores in the mouth or changes in the nails",
+      "Patches with scaling, numbness or loss of sensation",
+      "Pigmentation after starting a new medicine"
+     ],
+     "duration": "Lichen planus pigmentosus is slow to respond. Expect to review progress over three to six months or longer. It can be kept under control, but complete clearing cannot be promised. Results vary.",
+     "faqs": [
+      {
+       "q": "Is it the same as melasma?",
+       "a": "No. Melasma is usually brown, on the cheeks and forehead, and linked to hormones and sun. LPP is greyer or bluish, deeper in the skin, and can affect the neck and folds too."
+      },
+      {
+       "q": "Will it go away?",
+       "a": "It often fades slowly over months to years, especially once triggers are removed. Ayurveda considers Nilika manageable (Yapya) rather than curable outright."
+      },
+      {
+       "q": "Should I stop using hair dye?",
+       "a": "If you use hair dye, especially on the face and neck, it may be a trigger. Your doctor will advise you based on your history."
+      }
+     ]
+    }
+   },
+   "hi": {
+    "title": "नीलिका (लाइकेन प्लेनस पिगमेंटोसस)",
+    "headline": "{city} में नीलिका (लाइकेन प्लेनस पिगमेंटोसस) का उपचार",
+    "summary": "चेहरे, गर्दन या शरीर पर स्लेटी से नीलापन लिए काले धब्बे, कम या बिना खुजली के। जानें आयुर्वेद में नीलिका क्या है और लंबी देखभाल कैसे मदद करती है।",
+    "seo_title": "{city} में लाइकेन प्लेनस पिगमेंटोसस का उपचार – नीलिका की आयुर्वेदिक देखभाल",
+    "seo_description": "चेहरे, गर्दन या शरीर पर स्लेटी या नीलापन लिए काला रंग? नीलिका (लाइकेन प्लेनस पिगमेंटोसस) की डॉक्टर द्वारा आयुर्वेदिक देखभाल: आकलन, आंतरिक औषधियाँ, हर्बल लेप और यथार्थवादी अपेक्षाएँ।",
+    "body": {
+     "alternateName": "नीलिका",
+     "overview": [
+      "लाइकेन प्लेनस पिगमेंटोसस (LPP) में लगातार स्लेटी, स्लेटी-भूरे या नीलापन लिए काले धब्बे होते हैं, सबसे ज़्यादा चेहरे, गर्दन और बगल जैसी त्वचा की सिलवटों में, और कभी बाँहों व धड़ पर। हल्की खुजली हो सकती है, पर अक्सर रंग बदलने के अलावा कोई लक्षण नहीं होता।",
+      "यह मध्य आयु में सबसे आम है और महिलाओं में थोड़ा अधिक होता है। इसमें रंगद्रव्य धूप की टैनिंग या मेलाज़्मा से गहराई में होता है, इसलिए यह धीरे-धीरे हल्का होता है। यह ख़तरनाक नहीं है, फिर भी अक्सर गहरी मानसिक परेशानी देता है, और इसे गंभीरता से लेना चाहिए।"
+     ],
+     "symptoms": [
+      "स्लेटी, स्लेटी-भूरे या नीलापन लिए काले (नील) धब्बे",
+      "चेहरे, गर्दन, सिलवटों, बाँहों या धड़ पर (गात्र और मुख)",
+      "पतले, सपाट, दर्द-रहित धब्बे (नीरुज तनु)",
+      "कुछ लोगों में हल्की खुजली",
+      "महीनों में धीरे-धीरे फैलना"
+     ],
+     "causes": [
+      "किसी अज्ञात कारण के प्रति प्रतिरक्षा (टाइप IV हाइपरसेंसिटिविटी) प्रतिक्रिया मानी जाती है",
+      "त्वचा की ऊपरी परत में सूजन जो पीछे रंगद्रव्य छोड़ देती है",
+      "संभावित कारणों में कुछ हेयर डाई, सरसों का तेल, सुगंधित उत्पाद और धूप शामिल हैं",
+      "गहरे रंग की त्वचा वालों और मध्य आयु में अधिक आम"
+     ],
+     "ayurvedaView": [
+      "शास्त्रीय ग्रंथों में नीलिका का वर्णन है: कुपित वात और पित्त, अक्सर मानसिक तनाव के बाद, शरीर और चेहरे में स्थित होकर दर्द-रहित, पतला, काला या नीलापन लिए रंग बदलाव करते हैं। त्वचा के रंग का संबंध रक्त से है; रक्त दूषित होने पर सामान्य वर्ण बदल जाता है।",
+      "नीलिका को याप्य माना गया है, यानी औषधि और आहार से अच्छी तरह नियंत्रित रहने वाला रोग, पूरी तरह मिटने वाला नहीं, और इसके शास्त्रीय उपाय कम हैं। सुश्रुत सिरामोक्षण, वात-पित्त शामक और रक्तशोधक चिकित्सा, और दूध में क्षीरी वृक्ष की छाल के साथ समुद्रफेन, गैरिक के साथ बला, अतिबला, यष्टिमधु, हल्दी व अगरु, तथा कपित्थ व राजादन जैसे लेप बताते हैं।"
+     ],
+     "approach": [
+      {
+       "title": "निदान",
+       "text": "दिन की रोशनी में चेहरे और प्रभावित हिस्सों की तस्वीरें, और आपके द्वारा इस्तेमाल होने वाले उत्पादों, डाई और तेलों का इतिहास। कभी-कभी पुष्टि के लिए त्वचा जाँच या बायोप्सी की सलाह दी जाती है।"
+      },
+      {
+       "title": "संभावित कारण हटाना",
+       "text": "योगदान दे सकने वाली हेयर डाई, सुगंधित उत्पाद या तेल बंद करना, और धूप से सावधानी से बचाव।"
+      },
+      {
+       "title": "लंबी आयुर्वेदिक देखभाल",
+       "text": "वात-पित्त संतुलक और रक्तशोधक औषधियाँ, हर्बल लेप, और उपयुक्त होने पर हमारे सहयोगी केंद्र पर विरेचन या अन्य प्रक्रियाएँ।"
+      },
+      {
+       "title": "नियमित समीक्षा",
+       "text": "हर कुछ हफ़्तों में तुलना वाली तस्वीरों के साथ ऑनलाइन फ़ॉलो-अप, ताकि छोटे सुधार भी दिखें और योजना बदली जा सके।"
+      }
+     ],
+     "lifestyle": [
+      "रोज़ धूप से बचाव करें: छाया, टोपी और हल्की सनस्क्रीन",
+      "हेयर डाई, सुगंधित उत्पाद और तेल जो समस्या बढ़ाते लगें, उन्हें बंद करें",
+      "रगड़ें नहीं, स्क्रब न करें और ब्लीचिंग क्रीम न लगाएँ",
+      "ठंडक देने वाला, ताज़ा भोजन लें और बहुत तीखा, खट्टा व तला भोजन कम करें",
+      "नींद और तनाव का ध्यान रखें; धब्बे आपको परेशान कर रहे हों तो सहायता लें"
+     ],
+     "redFlags": [
+      "तेज़ी से फैलते या खुजलीदार, उभरे और बैंगनी होते धब्बे",
+      "मुँह में छाले या नाख़ूनों में बदलाव",
+      "पपड़ी, सुन्नपन या संवेदना खोने वाले धब्बे",
+      "कोई नई दवा शुरू करने के बाद रंग बदलना"
+     ],
+     "duration": "लाइकेन प्लेनस पिगमेंटोसस धीरे सुधरता है। प्रगति की समीक्षा तीन से छह महीने या उससे अधिक में करें। इसे नियंत्रण में रखा जा सकता है, पर पूरी तरह मिटने का वादा नहीं किया जा सकता। परिणाम अलग-अलग होते हैं।",
+     "faqs": [
+      {
+       "q": "क्या यह मेलाज़्मा जैसा ही है?",
+       "a": "नहीं। मेलाज़्मा आमतौर पर भूरा, गालों और माथे पर, और हार्मोन व धूप से जुड़ा होता है। LPP ज़्यादा स्लेटी या नीलापन लिए, त्वचा में गहरा होता है, और गर्दन व सिलवटों पर भी हो सकता है।"
+      },
+      {
+       "q": "क्या यह चला जाएगा?",
+       "a": "यह अक्सर महीनों से सालों में धीरे-धीरे हल्का होता है, ख़ासकर कारण हटने के बाद। आयुर्वेद नीलिका को याप्य (नियंत्रण योग्य) मानता है, पूरी तरह मिटने वाला नहीं।"
+      },
+      {
+       "q": "क्या मुझे हेयर डाई बंद कर देनी चाहिए?",
+       "a": "अगर आप हेयर डाई इस्तेमाल करते हैं, ख़ासकर चेहरे और गर्दन के पास, तो यह कारण हो सकती है। डॉक्टर आपके इतिहास के आधार पर सलाह देंगे।"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "pagePatches": {
+  "hair-fall": {
+   "add_related": [
+    "scalp-boils"
+   ],
+   "en": "Acharya Bhoja distinguishes three forms by where the hair is lost: Khalitya on the scalp, Indralupta on the face and beard, and Ruhya when hair is lost all over the body. Charaka (Chikitsa Sthana 26) advises purification first (Vamana and Virechana) where suitable, then Nasya and medicated oils for the scalp, and classical texts stress Rasayana (rejuvenative) care because long-standing Khalitya rarely settles without it.",
+   "hi": "आचार्य भोज बाल झड़ने की जगह के अनुसार तीन रूप बताते हैं: सिर पर खालित्य, चेहरे और दाढ़ी पर इन्द्रलुप्त, और पूरे शरीर के बाल झड़ने पर रुह्या। चरक (चिकित्सा स्थान 26) उपयुक्त होने पर पहले शोधन (वमन और विरेचन), फिर नस्य और सिर के लिए औषधीय तेल की सलाह देते हैं, और शास्त्र रसायन चिकित्सा पर ज़ोर देते हैं, क्योंकि पुराना खालित्य इसके बिना कम ही शांत होता है।"
+  },
+  "alopecia-areata": {
+   "add_related": [
+    "scalp-boils"
+   ],
+   "en": "Acharya Bhoja names the pattern by its site: patchy loss on the scalp is Khalitya, on the face and beard Indralupta, and loss of hair from the whole body Ruhya, which corresponds to alopecia universalis. Sushruta also lists bloodletting among the most useful measures for stubborn patches.",
+   "hi": "आचार्य भोज जगह के अनुसार नाम देते हैं: सिर पर पैच में बाल झड़ना खालित्य, चेहरे और दाढ़ी पर इन्द्रलुप्त, और पूरे शरीर के बाल झड़ना रुह्या, जो एलोपेसिया यूनिवर्सेलिस से मेल खाता है। सुश्रुत हठी पैच के लिए रक्तमोक्षण को भी सबसे उपयोगी उपायों में गिनते हैं।"
+  },
+  "premature-greying": {
+   "add_related": [],
+   "en": "Classical texts link Palitya with Pitta and excess body heat (Sharira Ushma) carried to the scalp, and name emotional causes (Manasika Nidana) such as anger (Krodha), grief (Shoka) and mental strain (Shrama). Nasya with oils such as Bhringaraja, Mahanila or Prapaundarika taila is described as one of the most useful treatments, along with herbal hair washes and packs.",
+   "hi": "शास्त्रीय ग्रंथ पालित्य को पित्त और सिर तक पहुँची शरीर की अतिरिक्त ऊष्मा से जोड़ते हैं, और क्रोध, शोक और श्रम जैसे मानसिक कारण (मानसिक निदान) बताते हैं। भृंगराज, महानील या प्रपौण्डरीक तैल जैसे तेलों से नस्य को सबसे उपयोगी उपचारों में गिना गया है, साथ में हर्बल हेयर वॉश और लेप।"
+  },
+  "acne": {
+   "add_related": [],
+   "en": "Sushruta singles out Vamana (therapeutic emesis) as especially effective for Yauvan Pidika in suitable patients, along with face packs of Lodhra, Vacha, coriander and Kushtha. Bhaishajya Ratnavali adds gentle packs of red lentil (Masura) with milk, red sandalwood, Manjistha and Priyangu to restore the glow of the skin. Procedures are chosen only after assessment.",
+   "hi": "सुश्रुत उपयुक्त रोगियों में युवान पिडिका के लिए वमन को विशेष रूप से प्रभावी बताते हैं, साथ में लोध्र, वचा, धनिया और कुष्ठ के फ़ेस पैक। भैषज्य रत्नावली त्वचा की चमक लौटाने के लिए दूध के साथ मसूर, लाल चंदन, मंजिष्ठा और प्रियंगु के हल्के पैक भी बताती है। प्रक्रियाएँ आकलन के बाद ही चुनी जाती हैं।"
+  },
+  "dandruff": {
+   "add_related": [
+    "scalp-boils"
+   ],
+   "en": "Classical texts name Snehana (oleation) and Svedana (fomentation) as the first remedies for Darunaka, with Shiro Basti, Avapida Nasya and, in stubborn cases, bloodletting. Oils prepared with Gunja and Bhringaraja, and pastes of Chironji, liquorice, Kushtha and black gram with honey, are traditional local applications.",
+   "hi": "शास्त्रीय ग्रंथ दारुणक के लिए स्नेहन और स्वेदन को पहला उपाय बताते हैं, साथ में शिरोबस्ति, अवपीड नस्य और हठी मामलों में रक्तमोक्षण। गुंजा और भृंगराज से बने तेल, और मधु के साथ चिरौंजी, यष्टिमधु, कुष्ठ और उड़द के लेप पारंपरिक स्थानीय उपाय हैं।"
+  },
+  "pigmentation-melasma": {
+   "add_related": [
+    "lichen-planus-pigmentosus",
+    "nyaccha"
+   ],
+   "en": "Vagbhata describes Vyanga by the dosha involved: rough, dusky patches with Vata; coppery or bluish patches with Pitta; and whitish, itchy patches with Kapha. Related pigment conditions are Nilika, bluish-black discolouration of the face and body, and Nyaccha, round dark patches on the body. Herbal packs such as Arjuna bark and Manjistha with honey, or red sandalwood, Manjistha, Kushtha, Priyangu and red lentil, are chosen according to the dosha.",
+   "hi": "वाग्भट दोष के अनुसार व्यंग का वर्णन करते हैं: वात में रूखे, धूसर धब्बे; पित्त में ताम्र या नीले धब्बे; और कफ में सफ़ेद, खुजलीदार धब्बे। इससे जुड़े रंगद्रव्य रोग हैं नीलिका, यानी चेहरे और शरीर पर नीलापन लिए काला रंग, और न्यच्छ, यानी शरीर पर गोल गहरे धब्बे। दोष के अनुसार मधु के साथ अर्जुन छाल व मंजिष्ठा, या लाल चंदन, मंजिष्ठा, कुष्ठ, प्रियंगु और मसूर जैसे हर्बल लेप चुने जाते हैं।"
+  }
+ }
+}

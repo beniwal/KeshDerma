@@ -127,13 +127,16 @@ test.describe('marketing site', () => {
     }
   })
 
-  test('map loads only after a tap and offers directions', async ({ page }) => {
-    const clinic = await clinicContacts()
+  test('contact page shows where treatment and medicines are, not a clinic map', async ({ page }) => {
+    // The practice is online only: no clinic address or map, but the partner centre and the
+    // medicine stockist, each with a maps link.
     await page.goto('/en/contact')
     await expect(page.locator('iframe[src*="google.com/maps"]')).toHaveCount(0)
-    await expect(page.getByRole('link', { name: /Get directions/ }).first()).toHaveAttribute('href', clinic.mapUrl)
-    await page.getByRole('button', { name: /Show map/ }).click()
-    await expect(page.locator('iframe[src*="google.com/maps"]')).toHaveAttribute('src', /output=embed/)
+    await expect(page.getByRole('button', { name: /Show map/ })).toHaveCount(0)
+    await expect(page.getByText('Vrikshakalpa Ayurveda & Panchkarma Center')).toBeVisible()
+    await expect(page.getByText('Shri Radha Govind Kerala Ayurvedic')).toBeVisible()
+    await expect(page.getByRole('link', { name: /Open in Maps/ })).toHaveCount(2)
+    await expect(page.getByRole('link', { name: /Call \+91 96676 08007/ })).toHaveAttribute('href', 'tel:+919667608007')
   })
 
   test('care, doctor, tests, gallery and legal pages render in both languages', async ({ page }) => {

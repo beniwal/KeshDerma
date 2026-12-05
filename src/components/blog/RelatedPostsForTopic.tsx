@@ -23,19 +23,21 @@ async function TopicPosts({ locale, tags, brand, limit }: { locale: Locale; tags
   if (!posts.length) return null
   const t = dictionaryFor(locale).blog
   return (
-    <section aria-labelledby="topic-posts-title">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className={brand === 'derma' ? 'kd-eyebrow text-gold-700' : 'kd-eyebrow text-green-700'}>{t.topic.eyebrow}</p>
-          <h2 id="topic-posts-title" className="mt-2 text-3xl leading-tight font-medium text-green-950 md:text-4xl">
-            {t.topic.title}
-          </h2>
+    <section aria-labelledby="topic-posts-title" className="py-16 md:py-24">
+      <div className="kd-container">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className={brand === 'derma' ? 'kd-eyebrow text-gold-700' : 'kd-eyebrow text-green-700'}>{t.topic.eyebrow}</p>
+            <h2 id="topic-posts-title" className="mt-2 text-3xl leading-tight font-medium text-green-950 md:text-4xl">
+              {t.topic.title}
+            </h2>
+          </div>
+          <ButtonLink href={href(locale, '/blog')} variant="ghost" arrow className="self-start sm:self-auto">
+            {t.latest.seeAll}
+          </ButtonLink>
         </div>
-        <ButtonLink href={href(locale, '/blog')} variant="ghost" arrow className="self-start sm:self-auto">
-          {t.latest.seeAll}
-        </ButtonLink>
+        <PostGrid posts={posts} locale={locale} />
       </div>
-      <PostGrid posts={posts} locale={locale} />
     </section>
   )
 }

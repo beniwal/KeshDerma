@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { requireRole, can } from '@/lib/auth/staff'
 import { ENQUIRY_STATUSES as STATUSES, enquiryCounts, isEnquiryStatus, listEnquiries } from '@/lib/enquiries/admin'
-import { PageHeader, Table, THead, TH, TR, TD, StatusChip, EmptyState, Tabs, SearchBox, Pagination } from '@/components/admin/ui'
+import { PageHeader, Table, THead, TH, TR, TD, Chip, StatusChip, EmptyState, Tabs, SearchBox, Pagination } from '@/components/admin/ui'
+import { bookingProgress } from './progress'
 import { formatDate, formatPhone } from '@/lib/format'
 import { waLink } from '@/lib/phone'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
@@ -27,7 +28,10 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
 
   return (
     <>
-      <PageHeader title="Enquiries" description="Call-back requests and messages from the website." />
+      <PageHeader
+        title="Enquiries"
+        description="Call-back requests, and patients who started booking online. An unfinished booking stays in New so you can call the patient back."
+      />
       <Tabs
         active={status}
         items={[
@@ -39,7 +43,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
         <SearchBox defaultValue={q} placeholder="Search name or phone" hidden={{ status }} />
       </div>
       {!rows.length ? (
-        <EmptyState title="No enquiries here" description="New requests from the contact and call-back forms will appear in the New tab." />
+        <EmptyState title="No enquiries here" description="New requests from the call-back form, and patients who start booking online, appear in the New tab." />
       ) : (
         <Table>
           <THead>
@@ -65,6 +69,11 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
                   </TD>
                   <TD>
                     <div className="max-w-sm">
+                      {r.kind === 'booking' && (
+                        <div className="mb-1">
+                          <Chip tone={r.status === 'booked' ? 'green' : 'gold'}>{bookingProgress(r.status, r.appointment)}</Chip>
+                        </div>
+                      )}
                       {r.concern && <span className="font-medium capitalize">{r.concern}</span>}
                       {r.message && <p className="line-clamp-2 text-xs text-muted">{r.message}</p>}
                       {r.preferred_time && <p className="text-xs text-muted">Prefers: {r.preferred_time}</p>}

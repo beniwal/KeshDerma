@@ -218,7 +218,8 @@ describe('clinic information', () => {
   it('lists bookable services with how each can be paid, in the chosen language', async () => {
     const res = await call(services, 'GET', '/api/v1/public/services?locale=hi')
     const hair = res.data.find((s: { slug: string }) => s.slug === 'hair-consultation')
-    expect(hair.payment_modes).toEqual({ in_clinic: ['online', 'at_clinic'], video: ['online'] })
+    // Video consultations can be paid later too (the clinic sends a payment link).
+    expect(hair.payment_modes).toEqual({ in_clinic: ['online', 'at_clinic'], video: ['online', 'at_clinic'] })
     const info = await call(clinic, 'GET', '/api/v1/public/clinic')
     expect(info.data).toHaveProperty('address')
     expect(info.data.hours.length).toBeGreaterThan(0)

@@ -9,13 +9,22 @@ export type BookingErrorCode =
   | 'serviceUnavailable'
   | 'notFound'
   | 'cutoff'
+  | 'detailsMissing'
 
-export type BookingFieldError = 'name' | 'phone' | 'email' | 'consent' | 'payment'
+export type BookingFieldError = 'name' | 'phone' | 'email' | 'previousTreatment' | 'concern' | 'photos' | 'consent' | 'payment'
 
 export type BookingFormState = {
   error?: BookingErrorCode
   fieldErrors?: Partial<Record<BookingFieldError, BookingFieldError>>
-  values?: { name?: string; phone?: string; email?: string; concern?: string; payment?: string; consent?: boolean }
+  values?: {
+    name?: string
+    phone?: string
+    email?: string
+    previousTreatment?: string
+    concern?: string
+    payment?: string
+    consent?: boolean
+  }
   at?: number
 }
 

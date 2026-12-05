@@ -7,7 +7,7 @@ import { useAuth } from '@/auth'
 import { useLang } from '@/lang'
 import { useApi } from '@/queries'
 
-/** Home: the next visit, booking, and how to reach the clinic. Works without signing in. */
+/** Home: the next appointment, booking, and how to reach the clinic. Works without signing in. */
 export default function Home() {
   const router = useRouter()
   const { me } = useAuth()
@@ -46,12 +46,13 @@ export default function Home() {
 
       {clinic.isLoading ? <Loading /> : clinic.error ? <ErrorBox error={clinic.error} onRetry={clinic.refetch} retryLabel={s.common.tryAgain} fallback={s.common.error} /> : c ? (
         <Card title={c.name}>
+          {/* Online only: the address reads "Online video consultations" and there are no directions. */}
           <T variant="small">{c.address}</T>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             <Button title={s.home.call} variant="light" onPress={() => Linking.openURL(`tel:${c.phone}`)} style={{ flex: 1 }} />
             <Button title={s.home.whatsapp} variant="light" onPress={() => Linking.openURL(`https://wa.me/${c.whatsapp.replace(/\D/g, '')}`)} style={{ flex: 1 }} />
           </View>
-          <Button title={s.home.directions} variant="ghost" onPress={() => Linking.openURL(c.map_url)} style={{ marginTop: 4 }} />
+          {c.online_only ? null : <Button title={s.home.directions} variant="ghost" onPress={() => Linking.openURL(c.map_url)} style={{ marginTop: 4 }} />}
           <T variant="label" style={{ marginTop: 8 }}>{s.home.hours}</T>
           {c.hours.map((h) => (
             <View key={h.days} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>

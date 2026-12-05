@@ -4,7 +4,7 @@ import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href, locales } from '@/i18n/config'
 import { format } from '@/i18n/translate'
 import { getClinic } from '@/lib/settings'
-import { pageMetadata } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { getBlogCategories, countPostPages } from '@/lib/data/blog'
 import { BlogHero, PostListing } from '@/components/blog/BlogListing'
 import { CategoryChips } from '@/components/blog/BlogNav'
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     locale,
     path: `/blog/page/${page}`,
     title: `${t.blog.meta.title} – ${suffix}`,
-    description: format(t.blog.meta.description, { city: clinic.address.city }),
+    description: withCity(t.blog.meta.description, placeOf(clinic)),
   })
 }
 

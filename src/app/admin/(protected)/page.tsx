@@ -83,7 +83,7 @@ export default async function DashboardPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{patient?.name ?? 'Patient'}</span>
                         <span className="block truncate text-xs text-muted">
-                          {tx(service?.name, 'en')} · {a.mode === 'video' ? 'Video' : 'In clinic'} · {a.payment_mode === 'online' ? 'Prepaid' : 'Pay at clinic'}
+                          {tx(service?.name, 'en')} · {a.mode === 'video' ? 'Video' : 'In clinic'} · {a.payment_mode === 'online' ? 'Prepaid' : 'Pay later'}
                         </span>
                       </span>
                       {a.arrived_at && a.status === 'confirmed' ? <Chip tone="blue">arrived</Chip> : <StatusChip status={a.status} />}

@@ -56,7 +56,7 @@ export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promis
 
   const token = fd.get('cf-turnstile-response')
   const blocked = await guardPublicForm('feedback', {
-    max: 5,
+    max: 20,
     windowSeconds: 600,
     turnstileToken: typeof token === 'string' && token ? token : null,
   })

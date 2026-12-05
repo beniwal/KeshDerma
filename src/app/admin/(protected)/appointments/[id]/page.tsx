@@ -17,6 +17,7 @@ import { SOURCE_LABELS, STATUS_LABELS } from '@/lib/booking/admin'
 import { ActionForm } from '@/components/booking/admin/forms'
 import { DateStrip } from '@/components/booking/DateStrip'
 import { SlotGroups, dateChips, firstOpenDate } from '@/components/booking/SlotPicker'
+import { signedPrivateUrl } from '@/lib/storage'
 import { appointmentAction, cancelByStaff, rescheduleByStaff, saveNotes } from '../actions'
 
 export const metadata: Metadata = { title: 'Appointment' }
@@ -40,6 +41,10 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
   const notice = typeof sp.notice === 'string' ? NOTICES[sp.notice] : undefined
   const base = `/admin/appointments/${a.id}`
   const t = dictionaryFor('en').booking
+  // Intake photos are private: short-lived signed links, made fresh on every page load.
+  const photoLinks = (
+    await Promise.all((a.intake_photos ?? []).map(async (path) => ({ path, url: await signedPrivateUrl(path, 30 * 60) })))
+  ).filter((p): p is { path: string; url: string } => Boolean(p.url))
 
   // Reschedule picker (staff rules: no lead time, longer horizon, cap ignored).
   let picker: React.ReactNode = null
@@ -108,12 +113,15 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
                 ['Consultation', a.mode === 'video' ? 'Video' : 'In clinic'],
                 ['Doctor', tx(ctx.doctor.name, 'en')],
                 ['Source', SOURCE_LABELS[a.source] ?? a.source],
-                ['Payment', `${a.fee_paise > 0 ? formatINR(a.fee_paise) : 'Free'} · ${a.payment_mode === 'online' ? 'prepaid online' : 'at clinic'}`],
+                ['Payment', `${a.fee_paise > 0 ? formatINR(a.fee_paise) : 'Free'} · ${a.payment_mode === 'online' ? 'prepaid online' : 'pay later'}`],
                 ['Message language', a.locale === 'hi' ? 'Hindi' : 'English'],
                 ...(a.status === 'held' && a.hold_expires_at
                   ? ([['Hold', isHoldExpired(a, now) ? 'Expired' : `Until ${formatDate(a.hold_expires_at, 'time')}`]] as [string, string][])
                   : []),
-                ...(a.concern ? ([['Concern', a.concern]] as [string, string][]) : []),
+                ...(a.concern ? ([['Concern', <span key="c" className="whitespace-pre-line">{a.concern}</span>]] as [string, React.ReactNode][]) : []),
+                ...(a.previous_treatment
+                  ? ([['Previous treatment', <span key="p" className="whitespace-pre-line">{a.previous_treatment}</span>]] as [string, React.ReactNode][])
+                  : []),
                 ...(a.status === 'cancelled'
                   ? ([['Cancelled', `${a.cancelled_at ? formatDate(a.cancelled_at, 'dateTime') : ''} by ${a.cancelled_by ?? '—'}${a.cancel_reason ? ` · ${a.cancel_reason}` : ''}`]] as [string, string][])
                   : []),
@@ -126,12 +134,28 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
             />
           </Card>
 
+          {photoLinks.length > 0 && (
+            <Card title="Patient photos">
+              <ul className="flex flex-wrap gap-3">
+                {photoLinks.map((p, i) => (
+                  <li key={p.path}>
+                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-xl border border-line hover:border-green-700">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- signed private link, not for next/image */}
+                      <img src={p.url} alt={`Photo ${i + 1} from the patient`} className="size-32 object-cover" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-muted">Sent by the patient when booking. Private: links expire after 30 minutes; reload the page for new ones.</p>
+            </Card>
+          )}
+
           <Card title="Actions">
             <ActionForm action={appointmentAction.bind(null, a.id)}>
               <div className="flex flex-wrap gap-2">
                 {(a.status === 'held' || a.status === 'expired') && (
                   <SubmitButton name="op" value="confirm" pendingLabel="Confirming…">
-                    Confirm (pay at clinic)
+                    Confirm (pay later)
                   </SubmitButton>
                 )}
                 {a.status === 'confirmed' && !a.arrived_at && (
@@ -274,7 +298,7 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
                 ))}
               </ul>
             ) : (
-              <p className="px-5 py-4 text-sm text-muted">{a.payment_mode === 'online' ? 'No payment recorded yet.' : 'To be paid at the clinic.'}</p>
+              <p className="px-5 py-4 text-sm text-muted">{a.payment_mode === 'online' ? 'No payment recorded yet.' : 'To be paid later: send a payment link.'}</p>
             )}
           </Card>
         </div>

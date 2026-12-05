@@ -5,7 +5,7 @@ import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href } from '@/i18n/config'
 import { getClinic } from '@/lib/settings'
 import { formatNumber } from '@/lib/format'
-import { pageMetadata, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { ButtonLink } from '@/components/ui/Button'
 import { LeafDivider, NumberedCard, Section, SectionHeading } from '@/components/ui/primitives'
 import { BotanicalSprig } from '@/components/ui/brand'
@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = t.pages.about.meta
   return {
-    ...pageMetadata({ locale, path: '/about', title: m.title, description: withCity(m.description, clinic.address.city) }),
+    ...pageMetadata({ locale, path: '/about', title: m.title, description: withCity(m.description, placeOf(clinic)) }),
     title: brandedTitle(m.title),
   }
 }

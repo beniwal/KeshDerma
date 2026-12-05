@@ -59,7 +59,30 @@ export function pageMetadata(input: PageMetaInput): Metadata {
   }
 }
 
-/** Replace "{city}" in admin-entered titles with the clinic's city. */
-export function withCity(text: string, city: string): string {
-  return text.replaceAll('{city}', city)
+/**
+ * What "{city}" stands for in titles: the clinic's city, or null when consultations are online
+ * only. In-person therapies are given at the partner hospital, so pages about them name its city.
+ */
+export function placeOf(clinic: { onlineOnly: boolean; address: { city: string } }, kind: 'consult' | 'therapy' = 'consult', locale: Locale = 'en'): string | null {
+  if (!clinic.onlineOnly) return clinic.address.city
+  return kind === 'therapy' ? (locale === 'hi' ? 'नई दिल्ली' : 'New Delhi') : null
+}
+
+const DEVANAGARI = /[\u0900-\u097F]/
+
+/**
+ * Replace "{city}" in titles and descriptions with the clinic's city. With no city (an online
+ * practice) the place is reworded instead: "Acne treatment in {city}" becomes "Acne treatment
+ * online", "Clinic, {city}" drops the city, and "{city} में …" becomes "ऑनलाइन …".
+ */
+export function withCity(text: string, city: string | null): string {
+  if (!text.includes('{city}')) return text
+  if (city !== null) return text.replaceAll('{city}', city)
+  const online = (before: string) => (/^[A-Z]/.test(before) ? 'Online' : 'online')
+  return text
+    .replace(/(\S+)\s+in\s+\{city\}/g, (_, before: string) => (/^online$/i.test(before) ? before : `${before} ${online(before)}`))
+    .replace(/,\s*\{city\}/g, '')
+    .replace(/\{city\}\s+स्थित\s+/g, '')
+    .replace(/\{city\}\s+में\s+/g, 'ऑनलाइन ')
+    .replace(/\{city\}/g, DEVANAGARI.test(text) ? 'ऑनलाइन' : 'online')
 }

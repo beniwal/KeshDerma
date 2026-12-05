@@ -6,8 +6,10 @@ import { audit } from '@/lib/audit'
 import { doctorScope, type StaffUser } from '@/lib/auth/staff-core'
 
 /**
- * Call-back requests and website messages, for staff with the "enquiries" permission (changes
- * need "enquiriesEdit"; callers check both). Shared by the admin panel and the admin app.
+ * Call-back requests, website messages and the first step of online bookings (kind "booking": the
+ * patient's details, kept so staff can call back if the booking is not finished). For staff with
+ * the "enquiries" permission (changes need "enquiriesEdit"; callers check both). Shared by the
+ * admin panel and the admin app.
  */
 type Staff = Pick<StaffUser, 'id' | 'email' | 'role' | 'doctorId'>
 export type EnquiryStatus = (typeof ENQUIRY_STATUSES)[number]
@@ -26,8 +28,8 @@ export async function listEnquiries(opts: { status: EnquiryStatus | 'all'; q: st
     q ? (digits.length >= 3 ? or(contains(enquiries.name, q), contains(enquiries.phone, digits)) : contains(enquiries.name, q)) : undefined,
   )
   const rows = await db.query.enquiries.findMany({
-    columns: { id: true, name: true, phone: true, email: true, concern: true, message: true, preferred_time: true, source_page: true, status: true, created_at: true },
-    with: { assigned: { columns: { full_name: true } } },
+    columns: { id: true, kind: true, name: true, phone: true, email: true, concern: true, message: true, preferred_time: true, source_page: true, status: true, created_at: true },
+    with: { assigned: { columns: { full_name: true } }, appointment: { columns: { ref: true, status: true } } },
     where,
     orderBy: [desc(enquiries.created_at)],
     limit: opts.pageSize,
@@ -63,10 +65,17 @@ export async function getEnquiryDetail(user: Staff, id: string) {
         ),
       )
       .get() ?? null
+  const appointment = enquiry.appointment_id
+    ? (db
+        .select({ id: appointments.id, ref: appointments.ref, status: appointments.status, start_at: appointments.start_at })
+        .from(appointments)
+        .where(and(eq(appointments.id, enquiry.appointment_id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined))
+        .get() ?? null)
+    : null
   const assignedTo = enquiry.assigned_to
     ? (db.select({ full_name: staff.full_name }).from(staff).where(eq(staff.user_id, enquiry.assigned_to)).get()?.full_name ?? null)
     : null
-  return { enquiry, patientId: patient?.id ?? null, assignedTo }
+  return { enquiry, patientId: patient?.id ?? null, assignedTo, appointment }
 }
 
 /** Active staff an enquiry can be assigned to. */

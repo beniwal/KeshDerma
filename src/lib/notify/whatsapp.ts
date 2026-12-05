@@ -8,7 +8,7 @@ import { waNumber } from '@/lib/phone'
  */
 export type WhatsAppTemplateName =
   | 'booking_confirmed' // {{1}} name, {{2}} service, {{3}} date & time, {{4}} ref; URL button: manage link
-  | 'booking_received' // {{1}} name, {{2}} service, {{3}} date & time, {{4}} ref (pay at clinic / pending); URL button: manage link
+  | 'booking_received' // {{1}} name, {{2}} service, {{3}} date & time, {{4}} ref (pay later / pending); URL button: manage link
   | 'reminder_24h' // {{1}} name, {{2}} date & time, {{3}} clinic address; URL button: manage link
   | 'reminder_2h' // {{1}} name, {{2}} time; URL button: manage link
   | 'rescheduled' // {{1}} name, {{2}} new date & time, {{3}} ref; URL button: manage link

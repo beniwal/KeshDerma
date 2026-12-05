@@ -8,7 +8,7 @@ import { listContent, contentPath, type Brand, type ContentCard } from '@/lib/da
 import { tx } from '@/lib/i18n-text'
 import { waLink } from '@/lib/phone'
 import { JsonLd } from '@/lib/seo/jsonld'
-import { localizedUrl, pageMetadata, withCity } from '@/lib/seo/metadata'
+import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { ButtonLink } from '@/components/ui/Button'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
 import { DashList, Section, SectionHeading } from '@/components/ui/primitives'
@@ -16,6 +16,8 @@ import { cn } from '@/components/ui/cn'
 import { PageHero } from '@/components/marketing/PageHero'
 import { CtaBand } from '@/components/marketing/CtaBand'
 import { bookHref } from '@/components/marketing/links'
+import { CarePartners } from '@/components/marketing/CarePartners'
+import { BodyMap } from './BodyMap'
 import { ContentCardLink } from './ContentCardLink'
 import { groupByBrand } from './schema'
 import { TrustNote } from './sections'
@@ -26,7 +28,7 @@ const PATH: Record<Kind, string> = { condition: '/conditions', treatment: '/trea
 export async function contentIndexMetadata(kind: Kind): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = kind === 'condition' ? t.content.conditions : t.content.treatments
-  const city = clinic.address.city
+  const city = placeOf(clinic, kind === 'treatment' ? 'therapy' : 'consult', locale)
   return pageMetadata({ locale, path: PATH[kind], title: withCity(m.metaTitle, city), description: withCity(m.metaDescription, city) })
 }
 
@@ -110,6 +112,15 @@ export async function ContentIndex({ kind }: { kind: Kind }) {
         </Section>
       ))}
 
+      {kind === 'condition' && (
+        <Section id="body-map">
+          <SectionHeading eyebrow={c.conditions.bodyMap.eyebrow} title={c.conditions.bodyMap.title} lead={c.conditions.bodyMap.lead} />
+          <div className="mt-10 md:mt-12">
+            <BodyMap labels={{ ...c.conditions.bodyMap, external: t.common.a11y.external }} />
+          </div>
+        </Section>
+      )}
+
       {kind === 'condition' ? (
         <Section>
           <div className="grid gap-10 rounded-[var(--radius-card)] border border-line bg-paper p-7 md:p-12 lg:grid-cols-12 lg:items-center">
@@ -143,6 +154,12 @@ export async function ContentIndex({ kind }: { kind: Kind }) {
               </li>
             ))}
           </ol>
+          {clinic.onlineOnly && (
+            <div className="mt-14 grid gap-6 lg:grid-cols-12 lg:items-start">
+              <p className="leading-relaxed text-ink/80 lg:col-span-5 lg:pt-2 lg:text-[1.05rem]">{t.pages.shared.partners.therapyNote}</p>
+              <CarePartners locale={locale} t={t} clinic={clinic} show={['hospital']} className="lg:col-span-7" />
+            </div>
+          )}
         </Section>
       )}
 

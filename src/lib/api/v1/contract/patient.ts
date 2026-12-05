@@ -58,8 +58,12 @@ export type ClinicInfo = {
   phone: string
   whatsapp: string
   email: string
+  /** The postal address, or "Online video consultations" for an online-only practice. */
   address: string
+  /** A map link, or the website's contact page (partner centre and medicine store) when online only. */
   map_url: string
+  /** No premises to visit: the app hides the address and directions. */
+  online_only: boolean
   hours: { days: string; open: string | null; close: string | null }[]
 }
 

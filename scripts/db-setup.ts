@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { openDatabase, DB_FILE } from '../src/lib/db/connection'
 import * as s from '../src/lib/db/schema'
+import { applyContentReleases } from '../src/lib/db/seed/releases'
 
 // Runs before Next loads env files, so read them here (values already in the environment win).
 for (const file of ['.env.production', '.env.local']) {
@@ -62,6 +63,9 @@ if (!seeded) {
 } else {
   console.log('✓ Database up to date.')
 }
+
+// One-off content changes for databases created before them (see src/lib/db/seed/releases.ts).
+for (const id of applyContentReleases(db)) console.log(`✓ Content release ${id} applied.`)
 
 function upsertStaff(p: { id?: string; email: string; fullName: string; role: s.StaffRoleName; doctorId?: string | null; password: string }) {
   const passwordHash = bcrypt.hashSync(p.password, 12)

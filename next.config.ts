@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     authInterrupts: true,
+    // The booking form can carry up to three photos of the concern (downsized in the browser to a
+    // few hundred KB each; larger when sent without JavaScript).
+    serverActions: { bodySizeLimit: '12mb' },
     globalNotFound: true,
   },
   // PDF rendering uses Node APIs and native font handling, and better-sqlite3 is a native module:

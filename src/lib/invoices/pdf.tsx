@@ -200,7 +200,7 @@ function InvoiceDocument({ d }: { d: PdfDocumentData }) {
   const firstRate = d.lines[0]
   const method = d.paymentMethod ? (METHOD_LABELS[d.paymentMethod] ?? d.paymentMethod) : null
   const providerLabel =
-    d.paymentProvider === 'razorpay' ? 'Razorpay' : d.paymentProvider === 'cash' ? 'Paid at the clinic' : d.paymentProvider === 'manual' ? 'Paid at the clinic' : null
+    d.paymentProvider === 'razorpay' ? 'Razorpay' : d.paymentProvider === 'cash' ? 'Paid in cash' : d.paymentProvider === 'manual' ? 'Paid directly' : null
   return (
     <Document title={`${title} ${d.number}`} author={pdfSafe(d.seller.legalName)} creator="KeshDerma Clinic" producer="KeshDerma Clinic">
       <Page size="A4" style={s.page}>

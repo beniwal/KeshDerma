@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { BadgeCheck, CalendarDays, GraduationCap, IdCard, Languages, Quote } from 'lucide-react'
+import { Award, BadgeCheck, BookOpen, CalendarDays, GraduationCap, IdCard, Languages, Microscope, Quote } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { format } from '@/i18n/translate'
 import { SITE_URL } from '@/config/site'
@@ -8,7 +8,7 @@ import { getPrimaryDoctor } from '@/lib/data/clinic'
 import { tx } from '@/lib/i18n-text'
 import { formatNumber } from '@/lib/format'
 import { waLink } from '@/lib/phone'
-import { localizedUrl, pageMetadata, withCity } from '@/lib/seo/metadata'
+import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, physicianLd } from '@/lib/seo/jsonld'
 import { ButtonLink } from '@/components/ui/Button'
 import { DashList, Eyebrow, LeafDivider, PillBadge, Section, SectionHeading } from '@/components/ui/primitives'
@@ -26,12 +26,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const m = t.pages.doctor.meta
   const name = doctor ? tx(doctor.name, locale) : tx(clinic.doctorName, locale)
   const title = doctor ? tx(doctor.title, locale) : ''
-  const vars = { doctor: name, title, city: clinic.address.city }
+  const vars = { doctor: name, title }
   return pageMetadata({
     locale,
     path: '/doctor',
-    title: withCity(format(m.title, vars), clinic.address.city),
-    description: format(m.description, vars).replace(/,\s*,/g, ','),
+    title: withCity(format(m.title, vars), placeOf(clinic)),
+    description: withCity(format(m.description, vars), placeOf(clinic)).replace(/,\s*,/g, ','),
     image: doctor?.photo_url ?? null,
   })
 }
@@ -81,7 +81,13 @@ export default async function DoctorPage() {
               <Eyebrow>{p.eyebrow}</Eyebrow>
               <h1 className="mt-3 text-[2.6rem] leading-[1.04] font-medium text-green-950 sm:text-5xl md:text-[3.6rem]">{name}</h1>
               {title && <p className="mt-3 text-[1.1rem] font-semibold text-gold-700">{title}</p>}
-              {years != null && years > 0 && <p className="mt-1 text-muted">{format(p.experience, { count: formatNumber(years, locale) })}</p>}
+              {doctor && <p className="mt-1 font-medium text-ink/80">{p.position}</p>}
+              {years != null && years > 0 && (
+                <p className="mt-1 text-muted">
+                  {format(p.experience, { count: formatNumber(years, locale) })}
+                  {doctor && <> · {p.teaching}</>}
+                </p>
+              )}
               <LeafDivider className="mt-6" />
 
               {doctor ? (
@@ -156,10 +162,74 @@ export default async function DoctorPage() {
               </p>
               <hr className="my-6 border-line" />
               <DashList items={p.focus} />
+              <p className="mt-6 border-t border-line pt-5 text-[0.92rem] leading-relaxed text-muted">{p.focusNote}</p>
             </div>
           </aside>
         </div>
       </Section>
+
+      {doctor && (
+        <Section tint="cream" id="credentials">
+          <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
+            <div className="lg:col-span-6">
+              <h2 className="flex items-center gap-3 text-[1.9rem] font-medium text-green-950 md:text-[2.2rem]">
+                <GraduationCap aria-hidden className="size-7 text-gold-700" strokeWidth={1.6} />
+                {p.educationTitle}
+              </h2>
+              <ol className="mt-6 space-y-4">
+                {p.education.map((e) => (
+                  <li key={e.degree} className="rounded-[var(--radius-card)] border border-line bg-paper p-6">
+                    <h3 className="text-[1.08rem] font-semibold text-ink">{e.degree}</h3>
+                    <p className="mt-1 font-medium text-green-800">{e.place}</p>
+                    <p className="mt-2 text-[0.92rem] leading-relaxed text-muted">{e.detail}</p>
+                  </li>
+                ))}
+              </ol>
+
+              <h2 className="mt-12 flex items-center gap-3 text-[1.9rem] font-medium text-green-950 md:text-[2.2rem]">
+                <Award aria-hidden className="size-7 text-gold-700" strokeWidth={1.6} />
+                {p.awardsTitle}
+              </h2>
+              <ul className="mt-6 space-y-3">
+                {p.awards.map((a) => (
+                  <li key={a} className="rounded-[var(--radius-card)] border border-gold-200 bg-gold-50 p-5 leading-relaxed text-ink/85">
+                    {a}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lg:col-span-6">
+              <h2 className="flex items-center gap-3 text-[1.9rem] font-medium text-green-950 md:text-[2.2rem]">
+                <BookOpen aria-hidden className="size-7 text-gold-700" strokeWidth={1.6} />
+                {p.researchTitle}
+              </h2>
+              <ul className="mt-6 grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+                {p.research.map((r) => (
+                  <li key={r.label} className="rounded-[var(--radius-card)] border border-line bg-paper p-6">
+                    <span className="kd-numeral text-4xl text-gold-600">{formatNumber(Number(r.value), locale)}</span>
+                    <p className="mt-3 text-[0.92rem] leading-relaxed text-muted">{r.label}</p>
+                  </li>
+                ))}
+              </ul>
+
+              <h2 className="mt-12 flex items-center gap-3 text-[1.9rem] font-medium text-green-950 md:text-[2.2rem]">
+                <Microscope aria-hidden className="size-7 text-gold-700" strokeWidth={1.6} />
+                {p.interestsTitle}
+              </h2>
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {p.interests.map((i) => (
+                  <li key={i}>
+                    <PillBadge tone="green" className="normal-case tracking-[0.04em]">
+                      {i}
+                    </PillBadge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </Section>
+      )}
 
       <Section tint="kesh" id="philosophy" className="relative overflow-hidden">
         <BotanicalSprig className="absolute -right-10 -bottom-24 hidden h-[28rem] rotate-[20deg] text-green-700/10 md:block" />
@@ -184,7 +254,7 @@ export default async function DoctorPage() {
         </div>
       </Section>
 
-      <Section id="first-visit">
+      <Section id="online-consultation">
         <SectionHeading eyebrow={shared.process.eyebrow} title={p.expectTitle} />
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 md:mt-12">
           {p.expect.map((step, i) => (

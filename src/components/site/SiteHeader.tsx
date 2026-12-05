@@ -33,14 +33,14 @@ export async function SiteHeader() {
           {announcement}
         </p>
       )}
-      <div className="kd-container flex h-[4.25rem] items-center gap-4 md:h-20">
-        <Link href={href(locale)} className="flex shrink-0 items-center gap-2" aria-label={t.common.a11y.logo}>
-          <Emblem size={44} priority className="md:size-[52px]" />
+      <div className="kd-container flex h-[4.75rem] items-center gap-4 md:h-24">
+        <Link href={href(locale)} className="flex shrink-0 items-center gap-2.5 md:gap-3" aria-label={t.common.a11y.logo}>
+          <Emblem size={56} priority className="md:size-[72px]" />
           <span className="md:hidden">
-            <Wordmark size="sm" />
+            <Wordmark size="md" />
           </span>
           <span className="hidden md:block">
-            <Wordmark size="md" />
+            <Wordmark size="header" />
           </span>
         </Link>
 

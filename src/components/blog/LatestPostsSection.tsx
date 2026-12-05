@@ -4,12 +4,14 @@ import { href, type Locale } from '@/i18n/config'
 import { TAGS } from '@/lib/cache-tags'
 import { latestPosts } from '@/lib/data/blog'
 import { ButtonLink } from '@/components/ui/Button'
+import { Section } from '@/components/ui/primitives'
 import { PostGrid } from './PostCard'
 
 /**
  * Grid of the latest published posts for the current locale, optionally filtered by category slug.
  * Renders nothing when there are no posts. `heading={false}` drops the section heading (the caller
- * provides its own). Safe in the static shell: cached per locale/category/limit.
+ * provides its own). It renders its own page-width section, so callers place it directly in the
+ * page. Safe in the static shell: cached per locale/category/limit.
  */
 export async function LatestPostsSection({ category, limit = 3, heading = true }: { category?: string; limit?: number; heading?: boolean }) {
   const locale = await getLocale()
@@ -25,7 +27,7 @@ async function LatestPosts({ locale, category, limit, heading }: { locale: Local
   const t = dictionaryFor(locale).blog.latest
   const all = href(locale, category ? `/blog/category/${category}` : '/blog')
   return (
-    <div>
+    <Section id="latest-posts">
       {heading && (
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between md:mb-10">
           <div>
@@ -45,6 +47,6 @@ async function LatestPosts({ locale, category, limit, heading }: { locale: Local
           </ButtonLink>
         </div>
       )}
-    </div>
+    </Section>
   )
 }

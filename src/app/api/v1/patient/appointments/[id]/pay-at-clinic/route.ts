@@ -8,7 +8,7 @@ export const POST = withApi<{ id: string }>({ auth: 'patient' }, async ({ patien
   const ctx = await findPatientAppointment(patient.id, params.id)
   if (!ctx) throw new ApiError(404, 'not_found', 'Appointment not found.')
   if (!(await switchHeldToClinic(ctx, { actor: patientActor(patient.id) }))) {
-    throw new ApiError(409, 'too_late', 'This booking can’t be switched to paying at the clinic. It may have expired.')
+    throw new ApiError(409, 'too_late', 'This booking can’t be switched to paying later. It may have expired.')
   }
   return ok({ status: 'confirmed' as const })
 })

@@ -109,7 +109,7 @@ export const whatsapp = {
   bookingConfirmed(i: BookingMessageInput): WhatsAppMessage {
     return { template: 'booking_confirmed', params: [firstName(i.patientName), i.serviceName, whenText(i.startAt, i.locale), i.ref], ...button(i), locale: i.locale }
   },
-  /** Booked with payment due at the clinic. Same variables and button as booking_confirmed. */
+  /** Booked to pay later (a payment link follows). Same variables and button as booking_confirmed. */
   bookingReceived(i: BookingMessageInput): WhatsAppMessage {
     return { template: 'booking_received', params: [firstName(i.patientName), i.serviceName, whenText(i.startAt, i.locale), i.ref], ...button(i), locale: i.locale }
   },
@@ -156,7 +156,7 @@ const staffWhen = (startAt: string) => `${formatDate(startAt, 'dayMonth', 'en')}
 
 export const staffText = {
   newBooking(a: StaffAlertInput & { paid?: boolean }): string {
-    const pay = !a.feePaise ? 'no fee' : a.paid ? `paid ${formatINR(a.feePaise)}` : a.paymentMode === 'online' ? `online ${formatINR(a.feePaise)} pending` : `pay at clinic ${formatINR(a.feePaise)}`
+    const pay = !a.feePaise ? 'no fee' : a.paid ? `paid ${formatINR(a.feePaise)}` : a.paymentMode === 'online' ? `online ${formatINR(a.feePaise)} pending` : `pay later ${formatINR(a.feePaise)}`
     return `New ${a.source ?? 'online'} booking ${a.ref}: ${a.patientName} (${a.patientPhone}) · ${a.serviceName} · ${staffWhen(a.startAt)} · ${pay}`
   },
   cancelled(a: StaffAlertInput & { by: string }): string {
@@ -267,7 +267,7 @@ export function bookingEmail(
     intro: format(copy.intro, vars).trim(),
     rows,
     cta,
-    footer: format(e.footer, { address: i.clinic.address, phone: i.clinic.phone }),
+    footer: format(e.footer, { address: i.clinic.address || e.online, phone: i.clinic.phone }),
     siteUrl: i.siteUrl,
   })
 

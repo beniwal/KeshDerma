@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
-import { ArrowUpRight, CalendarDays, Clock, Mail, MapPin, Phone, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Clock, Mail, MapPin, Phone, Video, type LucideIcon } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { getClinic, getSiteSettings } from '@/lib/settings'
 import { tx } from '@/lib/i18n-text'
 import { formatPhone } from '@/lib/format'
 import { telLink, waLink } from '@/lib/phone'
-import { pageMetadata, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, medicalClinicLd } from '@/lib/seo/jsonld'
 import { ButtonLink } from '@/components/ui/Button'
 import { Section, SectionHeading } from '@/components/ui/primitives'
@@ -16,15 +16,16 @@ import { ClinicHours } from '@/components/marketing/ClinicHours'
 import { ConfidentialityNote } from '@/components/marketing/ConfidentialityNote'
 import { addressLine, bookHref, brandedTitle } from '@/components/marketing/links'
 import { MapEmbed } from '@/components/site/MapEmbed'
+import { CarePartners } from '@/components/marketing/CarePartners'
 import { EnquiryForm } from '@/components/forms/EnquiryForm'
 import { enquiryLabels } from '@/components/forms/labels'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = t.pages.contact.meta
-  const title = withCity(m.title, clinic.address.city)
+  const title = withCity(m.title, placeOf(clinic))
   return {
-    ...pageMetadata({ locale, path: '/contact', title, description: withCity(m.description, clinic.address.city) }),
+    ...pageMetadata({ locale, path: '/contact', title, description: withCity(m.description, placeOf(clinic)) }),
     title: brandedTitle(title),
   }
 }
@@ -50,7 +51,9 @@ export default async function ContactPage() {
       tone: 'bg-[#e8f7ee] text-[#1fa855]',
     },
     { key: 'email', icon: Mail, title: p.emailTitle, text: p.emailText, value: clinic.email, href: `mailto:${clinic.email}`, ext: false, tone: 'bg-gold-50 text-gold-700' },
-    { key: 'visit', icon: MapPin, title: p.visitTitle, text: address, value: shared.map.directions, href: clinic.mapUrl, ext: true, tone: 'bg-cream text-green-800' },
+    clinic.onlineOnly
+      ? { key: 'visit', icon: Video, title: p.visitTitle, text: p.visitText, value: p.visitAction, href: bookHref(locale), ext: false, tone: 'bg-cream text-green-800' }
+      : { key: 'visit', icon: MapPin, title: p.visitTitle, text: address, value: shared.map.directions, href: clinic.mapUrl, ext: true, tone: 'bg-cream text-green-800' },
   ]
 
   return (
@@ -104,9 +107,13 @@ export default async function ContactPage() {
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
             <div>
               <SectionHeading title={p.mapTitle} titleClassName="text-[2rem] sm:text-[2.3rem] md:text-[2.6rem]" />
-              <address className="mt-4 leading-relaxed text-ink/80 not-italic">{address}</address>
+              {!clinic.onlineOnly && <address className="mt-4 leading-relaxed text-ink/80 not-italic">{address}</address>}
             </div>
-            <MapEmbed lat={clinic.geo.lat} lng={clinic.geo.lng} mapUrl={clinic.mapUrl} labels={{ ...shared.map, external }} />
+            {clinic.onlineOnly ? (
+              <CarePartners locale={locale} t={t} clinic={clinic} show={['hospital', 'pharmacy']} stack />
+            ) : (
+              <MapEmbed lat={clinic.geo.lat} lng={clinic.geo.lng} mapUrl={clinic.mapUrl} labels={{ ...shared.map, external }} />
+            )}
             <div className="rounded-[var(--radius-card)] border border-line bg-paper p-6 md:p-7">
               <p className="mb-4 flex items-center gap-2 font-semibold text-ink">
                 <Clock aria-hidden className="size-4 text-gold-700" />

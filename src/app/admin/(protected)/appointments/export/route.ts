@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       STATUS_LABELS[a.status] ?? a.status,
       a.arrived_at ? formatDate(a.arrived_at, 'time') : '',
       SOURCE_LABELS[a.source] ?? a.source,
-      a.payment_mode === 'online' ? 'Online' : 'At clinic',
+      a.payment_mode === 'online' ? 'Online' : 'Pay later',
       (a.fee_paise / 100).toFixed(2),
       a.concern ?? '',
       formatDate(a.created_at, 'dateTime'),

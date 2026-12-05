@@ -149,7 +149,7 @@ export type RescheduleAppointmentResponse = { appointment_id: string }
 
 export const appointmentNotesRequest = z.object({ internal_notes: z.string().max(4000) })
 
-/** Walk-in or phone booking by the front desk (pay at the clinic). Send an Idempotency-Key. */
+/** Walk-in or phone booking by the front desk (paid later). Send an Idempotency-Key. */
 export const walkInRequest = z.object({
   service: z.string().regex(/^[a-z0-9-]{1,80}$/, 'Choose a service.'),
   mode: z.enum(CONSULT_MODES).default('in_clinic'),

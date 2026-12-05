@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { getClinic } from '@/lib/settings'
-import { pageMetadata, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { PillarPage } from '@/components/marketing/PillarPage'
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,8 +10,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({
     locale,
     path: '/hair-care',
-    title: withCity(m.title, clinic.address.city),
-    description: withCity(m.description, clinic.address.city),
+    title: withCity(m.title, placeOf(clinic)),
+    description: withCity(m.description, placeOf(clinic)),
   })
 }
 

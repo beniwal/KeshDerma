@@ -63,16 +63,20 @@ export async function verifyTurnstile(token: string | null | undefined, ip?: str
 }
 
 /**
- * Common guard for public form submissions: rate limit per IP plus Turnstile.
+ * Common guard for public form submissions: rate limit per IP plus Turnstile (unless `captcha: false`).
+ * Limits are per IP and mobile networks share addresses between many customers, so keep them
+ * generous: they stop floods, while Turnstile and honeypots stop bots.
  * Returns an error code the caller maps to a localized message, or null when allowed.
  */
 export async function guardPublicForm(
   bucket: string,
-  opts: { max?: number; windowSeconds?: number; turnstileToken?: string | null } = {},
+  opts: { max?: number; windowSeconds?: number; turnstileToken?: string | null; captcha?: boolean } = {},
 ): Promise<'rate_limited' | 'captcha_failed' | null> {
   const ip = await clientIp()
-  const allowed = await rateLimit(bucket, ip, opts.max ?? 5, opts.windowSeconds ?? 600)
+  const allowed = await rateLimit(bucket, ip, opts.max ?? 20, opts.windowSeconds ?? 600)
   if (!allowed) return 'rate_limited'
+  // A later step of a form whose first step passed the check (e.g. booking after the details).
+  if (opts.captcha === false) return null
   const human = await verifyTurnstile(opts.turnstileToken, ip)
   if (!human) return 'captcha_failed'
   return null

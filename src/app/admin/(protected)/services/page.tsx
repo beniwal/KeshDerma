@@ -11,7 +11,7 @@ import { hasHindi, tx } from '@/lib/i18n-text'
 export const metadata: Metadata = { title: 'Services & fees' }
 export const instant = false
 
-const PAY = { online: 'Online only', at_clinic: 'At clinic only', both: 'Online or clinic' } as const
+const PAY = { online: 'Online only', at_clinic: 'Pay later only', both: 'Online or pay later' } as const
 
 export default async function ServicesPage({ searchParams }: PageProps<'/admin/services'>) {
   const user = await requireRole('services')

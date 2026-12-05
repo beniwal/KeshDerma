@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { cacheLife } from 'next/cache'
-import { Mail, MapPin, Phone, Clock } from 'lucide-react'
+import { Mail, MapPin, Phone, Clock, Video } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href } from '@/i18n/config'
 import { getClinic, getSiteSettings } from '@/lib/settings'
@@ -91,12 +91,21 @@ export async function SiteFooter() {
             {t.common.contact.visitUs}
           </h2>
           <ul className="space-y-4 text-[0.95rem]">
-            <li className="flex gap-3">
-              <MapPin className="mt-0.5 size-[18px] shrink-0 text-gold-400" aria-hidden />
-              <a href={clinic.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:text-gold-400">
-                {[clinic.address.line1, clinic.address.line2, clinic.address.city, clinic.address.pincode].filter(Boolean).join(', ')}
-              </a>
-            </li>
+            {clinic.onlineOnly ? (
+              <li className="flex gap-3">
+                <Video className="mt-0.5 size-[18px] shrink-0 text-gold-400" aria-hidden />
+                <Link href={href(locale, '/book')} className="hover:text-gold-400">
+                  {t.common.footer.online}
+                </Link>
+              </li>
+            ) : (
+              <li className="flex gap-3">
+                <MapPin className="mt-0.5 size-[18px] shrink-0 text-gold-400" aria-hidden />
+                <a href={clinic.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:text-gold-400">
+                  {[clinic.address.line1, clinic.address.line2, clinic.address.city, clinic.address.pincode].filter(Boolean).join(', ')}
+                </a>
+              </li>
+            )}
             <li className="flex gap-3">
               <Phone className="mt-0.5 size-[18px] shrink-0 text-gold-400" aria-hidden />
               <a href={telLink(clinic.phone)} className="hover:text-gold-400">

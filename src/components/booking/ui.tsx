@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Check, Clock, MapPin, Video, CalendarDays, Stethoscope, Wallet, UserRound } from 'lucide-react'
+import { Check, Clock, MapPin, Video, CalendarDays, Stethoscope, Wallet, UserRound, IdCard } from 'lucide-react'
 import { cn } from '@/components/ui/cn'
 import { format } from '@/i18n/translate'
 
@@ -45,9 +45,9 @@ export function Stepper({ steps, current, label, stepOf }: { steps: string[]; cu
   )
 }
 
-export type SummaryRow = { icon: 'service' | 'mode' | 'video' | 'date' | 'time' | 'fee' | 'doctor'; label: string; value: ReactNode; changeHref?: string }
+export type SummaryRow = { icon: 'service' | 'mode' | 'video' | 'date' | 'time' | 'fee' | 'doctor' | 'patient'; label: string; value: ReactNode; changeHref?: string }
 
-const icons = { service: Stethoscope, mode: MapPin, video: Video, date: CalendarDays, time: Clock, fee: Wallet, doctor: UserRound }
+const icons = { service: Stethoscope, mode: MapPin, video: Video, date: CalendarDays, time: Clock, fee: Wallet, doctor: UserRound, patient: IdCard }
 
 /** Booking summary (sticky aside on desktop). */
 export function SummaryCard({ heading, rows, changeLabel, footer, className }: { heading: string; rows: SummaryRow[]; changeLabel: string; footer?: ReactNode; className?: string }) {

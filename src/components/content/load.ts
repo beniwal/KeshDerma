@@ -10,7 +10,7 @@ import { getDoctorById } from '@/lib/data/clinic'
 import { tx } from '@/lib/i18n-text'
 import { formatDate } from '@/lib/format'
 import { waLink } from '@/lib/phone'
-import { localizedUrl, pageMetadata, withCity } from '@/lib/seo/metadata'
+import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { normalizeBody } from './schema'
 
 /**
@@ -21,9 +21,9 @@ export async function loadContentPage(type: PageType, slug: string, locale: Loca
   const [res, clinic, site] = await Promise.all([getContentPage(type, slug, locale), getClinic(), getSiteSettings()])
   if (!res) return null
   const { page, fallback, available } = res
-  const city = clinic.address.city
   // A Hindi URL showing English copy uses English labels too, so the content area reads in one language.
   const contentLocale: Locale = fallback ? 'en' : locale
+  const city = placeOf(clinic, type === 'treatment' ? 'therapy' : 'consult', contentLocale)
   const t = dictionaryFor(contentLocale)
   const path = contentPath(type, slug)
   const title = page.title
@@ -53,13 +53,13 @@ export async function loadContentPage(type: PageType, slug: string, locale: Loca
 
 export type LoadedContentPage = NonNullable<Awaited<ReturnType<typeof loadContentPage>>>
 
-/** City-targeted metadata with hreflang for the languages that exist and an /en canonical on fallback. */
+/** City-targeted (or, for an online practice, "online") metadata with hreflang for the languages that exist and an /en canonical on fallback. */
 export async function contentPageMetadata(type: PageType, slug: string, locale: Locale): Promise<Metadata> {
   const [res, clinic] = await Promise.all([getContentPage(type, slug, locale), getClinic()])
   // Thrown here (before streaming starts) so an unknown slug gets a real 404 status.
   if (!res) notFound()
   const { page, fallback, available } = res
-  const city = clinic.address.city
+  const city = placeOf(clinic, type === 'treatment' ? 'therapy' : 'consult', fallback ? 'en' : locale)
   return pageMetadata({
     locale,
     path: contentPath(type, slug),

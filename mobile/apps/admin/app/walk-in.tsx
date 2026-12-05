@@ -8,7 +8,7 @@ import { Button, Card, ErrorBox, Field, Input, Loading, Screen, Segmented, Switc
 import { SlotPicker } from '@/slots'
 
 /**
- * Walk-in or phone booking by the front desk (paid at the clinic). Opened from an enquiry, it
+ * Walk-in or phone booking by the front desk (paid later, by payment link). Opened from an enquiry, it
  * arrives with the caller's name and phone filled in and marks the enquiry booked.
  */
 export default function WalkIn() {
@@ -126,7 +126,7 @@ export default function WalkIn() {
       </Card>
 
       {error ? <ErrorBox error={{ message: error }} /> : null}
-      <Button title="Book (pay at clinic)" onPress={submit} loading={book.isPending} disabled={!start} />
+      <Button title="Book (pay later)" onPress={submit} loading={book.isPending} disabled={!start} />
     </Screen>
   )
 }

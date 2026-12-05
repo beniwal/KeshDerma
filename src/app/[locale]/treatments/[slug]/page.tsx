@@ -11,6 +11,9 @@ import { WhatsAppIcon } from '@/components/ui/brand-icons'
 import { PageHero } from '@/components/marketing/PageHero'
 import { CtaBand } from '@/components/marketing/CtaBand'
 import { bookHref } from '@/components/marketing/links'
+import { CarePartners } from '@/components/marketing/CarePartners'
+import { Section, SectionHeading } from '@/components/ui/primitives'
+import { getClinic } from '@/lib/settings'
 import { RelatedPostsForTopic } from '@/components/blog/RelatedPostsForTopic'
 import { TestimonialsSection } from '@/components/feedback/TestimonialsSection'
 import { consultationServiceFor } from '@/components/content/schema'
@@ -61,7 +64,7 @@ async function TreatmentView({ params }: { params: Props['params'] }) {
   const c = t.content
   const brand = page.brand
   const service = consultationServiceFor(brand)
-  const conditions = await getContentCards(page.related_slugs, locale, 'condition')
+  const [conditions, clinic] = await Promise.all([getContentCards(page.related_slugs, locale, 'condition'), getClinic()])
   const cardLabels = { readMore: c.card.readMore, englishOnly: c.card.englishOnly, brand: c.brand }
   const hasAbout = Boolean(body.overview?.length || body.ayurvedaView?.length)
 
@@ -154,6 +157,17 @@ async function TreatmentView({ params }: { params: Props['params'] }) {
           duration={body.duration}
           resultsVary={c.trust.resultsVary}
         />
+
+        {clinic.onlineOnly && (
+          <Section id="where">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-14">
+              <div className="lg:col-span-6">
+                <SectionHeading eyebrow={c.treatment.whereEyebrow} title={c.treatment.whereTitle} lead={c.treatment.whereLead} brand={brand} />
+              </div>
+              <CarePartners locale={contentLocale} t={t} clinic={clinic} show={['hospital']} className="lg:col-span-6" />
+            </div>
+          </Section>
+        )}
 
         <RelatedCardsSection
           id="conditions"

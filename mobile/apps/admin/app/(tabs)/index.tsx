@@ -58,7 +58,7 @@ export default function Today() {
                   first={i === 0}
                   onPress={() => router.push({ pathname: '/appointment/[id]', params: { id: a.id } })}
                   title={`${formatTime(a.start_at)}  ${a.patient_name}`}
-                  subtitle={`${a.service_name} · ${a.mode === 'video' ? 'Video' : 'In clinic'} · ${a.payment_mode === 'online' ? 'Prepaid' : 'Pay at clinic'}`}
+                  subtitle={`${a.service_name} · ${a.mode === 'video' ? 'Video' : 'In clinic'} · ${a.payment_mode === 'online' ? 'Prepaid' : 'Pay later'}`}
                   right={<StatusChip status={a.status} arrived={Boolean(a.arrived_at)} />}
                 />
               ))

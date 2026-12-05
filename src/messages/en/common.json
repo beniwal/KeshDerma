@@ -61,13 +61,13 @@
     "whatsapp": "WhatsApp",
     "email": "Email",
     "address": "Address",
-    "hours": "Clinic hours",
+    "hours": "Consultation hours",
     "closed": "Closed",
-    "visitUs": "Visit the clinic",
+    "visitUs": "Consult online",
     "regarding": "Regarding"
   },
   "footer": {
-    "about": "Ayurvedic hair and skin care, guided by a qualified doctor and personalised to your Prakriti.",
+    "about": "Online Ayurvedic care for hair, skin and allergies, guided by a qualified doctor and personalised to your Prakriti.",
     "quickLinks": "Quick links",
     "care": "Care",
     "legal": "Legal",
@@ -77,7 +77,8 @@
     "disclaimer": "Medical disclaimer",
     "rights": "All rights reserved.",
     "follow": "Follow us",
-    "madeWithCare": "Made with care for every patient."
+    "madeWithCare": "Made with care for every patient.",
+    "online": "Online consultations by video, across India."
   },
   "forms": {
     "name": "Full name",
@@ -94,7 +95,7 @@
     "consentRequired": "Please accept to continue",
     "sending": "Sending…",
     "genericError": "Something went wrong. Please try again, or call or WhatsApp us.",
-    "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+    "rateLimited": "Sorry, we couldn't send this just now. Please try again in a minute, or call or WhatsApp us.",
     "captchaFailed": "We could not verify that you are human. Please try again."
   },
   "enquiry": {

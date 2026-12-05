@@ -54,3 +54,6 @@ next-env.d.ts
 /data/
 /nightly-backups/
 /backups/
+
+# Claude Code personal settings
+.claude/settings.local.json

@@ -22,8 +22,15 @@ export function clinicInfoView(c: ClinicSettings, locale: Locale): ClinicInfo {
     phone: c.phone,
     whatsapp: c.whatsapp,
     email: c.email,
-    address: [a.line1, a.line2, `${a.city}, ${a.state} ${a.pincode}`].filter(Boolean).join(', '),
-    map_url: c.mapUrl,
+    address: c.onlineOnly
+      ? locale === 'hi'
+        ? 'ऑनलाइन वीडियो परामर्श'
+        : 'Online video consultations'
+      : [a.line1, a.line2, `${a.city}, ${a.state} ${a.pincode}`].filter(Boolean).join(', '),
+    // Older app versions always show a Directions button: send them to the contact page, which
+    // lists the partner centre and the medicine store.
+    map_url: c.onlineOnly ? `${env.siteUrl}/${locale}/contact` : c.mapUrl,
+    online_only: c.onlineOnly,
     hours: c.hours.map((h) => ({ days: t(h.days, locale), open: h.open, close: h.close })),
   }
 }

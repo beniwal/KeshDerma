@@ -103,7 +103,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
       <Select name="payment" defaultValue={f.payment ?? ''} aria-label="Payment" className="h-10">
         <option value="">Any payment</option>
         <option value="online">Prepaid online</option>
-        <option value="at_clinic">Pay at clinic</option>
+        <option value="at_clinic">Pay later</option>
       </Select>
       <Select name="source" defaultValue={f.source ?? ''} aria-label="Source" className="h-10">
         <option value="">Any source</option>
@@ -270,7 +270,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
                     </TD>
                     <TD className="whitespace-nowrap">
                       {a.fee_paise > 0 ? formatINR(a.fee_paise) : 'Free'}
-                      <div className="text-xs text-muted">{a.payment_mode === 'online' ? 'Prepaid online' : 'At clinic'}</div>
+                      <div className="text-xs text-muted">{a.payment_mode === 'online' ? 'Prepaid online' : 'Pay later'}</div>
                     </TD>
                     <TD>{SOURCE_LABELS[a.source] ?? a.source}</TD>
                     <TD>{statusChip(a)}</TD>

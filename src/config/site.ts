@@ -4,7 +4,7 @@
  *
  * PLACEHOLDER values are marked with "TODO(client)". Replace them via the admin panel before launch.
  */
-import type { ClinicSettings, BookingSettings, SiteSettings } from '@/lib/settings-schema'
+import { DEFAULT_PARTNERS, partnerSchema, type ClinicSettings, type BookingSettings, type SiteSettings } from '@/lib/settings-schema'
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
 
@@ -12,9 +12,9 @@ export const defaultClinic: ClinicSettings = {
   name: 'KeshDerma Clinic',
   legalName: 'KeshDerma Clinic', // TODO(client): registered business name for invoices
   tagline: { en: 'Complete Hair & Skin Care with Ayurveda', hi: 'केश और त्वचा की सम्पूर्ण आयुर्वेदिक देखभाल' },
-  doctorName: { en: 'Dr. Devendra', hi: 'डॉ. देवेंद्र' }, // TODO(client): full name
-  phone: '+919000000000', // TODO(client)
-  whatsapp: '+919000000000', // TODO(client)
+  doctorName: { en: 'Dr. Devendra Singh', hi: 'डॉ. देवेंद्र सिंह' },
+  phone: '+919667112306',
+  whatsapp: '+919667112306',
   email: 'care@keshderma.example', // TODO(client)
   address: {
     line1: 'Clinic address line 1', // TODO(client)
@@ -37,6 +37,8 @@ export const defaultClinic: ClinicSettings = {
   ],
   social: { instagram: '', facebook: '', youtube: '' },
   stats: { years: 12, patients: 8000, treatments: 25 }, // TODO(client): verify figures
+  onlineOnly: true,
+  partners: { hospital: partnerSchema.parse(DEFAULT_PARTNERS.hospital), pharmacy: partnerSchema.parse(DEFAULT_PARTNERS.pharmacy) },
 }
 
 export const defaultBooking: BookingSettings = {

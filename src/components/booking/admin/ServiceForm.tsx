@@ -71,9 +71,9 @@ export function ServiceForm({ action, values, readOnly }: { action: (p: ActionSt
           </fieldset>
           <Field label="Payment" name="payment_options" hint="Video consultations are always prepaid when online payment is allowed.">
             <Select name="payment_options" defaultValue={values.payment_options}>
-              <option value="both">Online or at clinic</option>
+              <option value="both">Online now or pay later</option>
               <option value="online">Online only (prepaid)</option>
-              <option value="at_clinic">At clinic only</option>
+              <option value="at_clinic">Pay later only (payment link)</option>
             </Select>
           </Field>
           <Field label="Brand" name="brand">

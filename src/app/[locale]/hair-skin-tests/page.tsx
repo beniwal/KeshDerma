@@ -3,7 +3,7 @@ import { Activity, CalendarDays, Fingerprint, FlaskConical, Info, Microscope, Ru
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { getClinic } from '@/lib/settings'
 import { getServices } from '@/lib/data/clinic'
-import { pageMetadata, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { ButtonLink } from '@/components/ui/Button'
 import { DashList, PillBadge, Section, SectionHeading, type Brand } from '@/components/ui/primitives'
 import { cn } from '@/components/ui/cn'
@@ -35,8 +35,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMetadata({
     locale,
     path: '/hair-skin-tests',
-    title: withCity(m.title, clinic.address.city),
-    description: withCity(m.description, clinic.address.city),
+    title: withCity(m.title, placeOf(clinic)),
+    description: withCity(m.description, placeOf(clinic)),
   })
 }
 

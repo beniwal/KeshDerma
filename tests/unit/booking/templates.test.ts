@@ -68,7 +68,7 @@ describe('WhatsApp parameter builders', () => {
   it('staff_alert is one line, English', () => {
     const msg = whatsapp.staffAlert('New booking\nline two')
     expect(msg).toMatchObject({ template: 'staff_alert', params: ['New booking line two'], locale: 'en' })
-    expect(staffText.newBooking({ ref: 'R1', patientName: 'A', patientPhone: '+91', serviceName: 'S', startAt: input().startAt, paymentMode: 'at_clinic', feePaise: 50000 })).toContain('pay at clinic ₹500')
+    expect(staffText.newBooking({ ref: 'R1', patientName: 'A', patientPhone: '+91', serviceName: 'S', startAt: input().startAt, paymentMode: 'at_clinic', feePaise: 50000 })).toContain('pay later ₹500')
   })
 
   it('uses the appointment locale (Hindi)', () => {
@@ -99,8 +99,8 @@ describe('emails', () => {
     expect(String(e.attachments?.[0].content)).toContain('METHOD:PUBLISH')
   })
 
-  it('pay-at-clinic email shows the amount due', () => {
-    expect(bookingEmail('received', input()).text).toContain('Pay at the clinic · ₹500')
+  it('pay-later email shows the amount due', () => {
+    expect(bookingEmail('received', input()).text).toContain('Payment due before consultation · ₹500')
   })
 
   it('cancellation email attaches a CANCEL invite and offers rebooking', () => {

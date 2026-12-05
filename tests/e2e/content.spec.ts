@@ -14,7 +14,7 @@ const types = (items: Record<string, unknown>[]) => items.map((i) => i['@type'])
 test.describe('condition and treatment pages', () => {
   test('a condition page renders in English and Hindi with FAQPage JSON-LD', async ({ page }) => {
     await page.goto('/en/conditions/acne')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Acne treatment in')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Acne treatment online')
     await expect(page.getByRole('link', { name: 'Book a consultation' }).first()).toHaveAttribute('href', '/en/book?service=skin-consultation')
     await expect(page.getByRole('heading', { name: 'Acne, rosacea or folliculitis?' })).toBeVisible()
     await expect(page.getByText('This page', { exact: true })).toBeVisible()
@@ -46,11 +46,16 @@ test.describe('condition and treatment pages', () => {
   test('index and treatment pages list both care lines and link to booking', async ({ page }) => {
     await page.goto('/en/conditions')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hair and skin conditions')
-    await expect(page.locator('#kesh li')).toHaveCount(4)
-    await expect(page.locator('#derma li')).toHaveCount(4)
+    // The starter's 4 + 4, plus the 1 + 10 Kshudra Roga pages from the 2026-12 content release.
+    await expect(page.locator('#kesh li')).toHaveCount(5)
+    await expect(page.locator('#derma li')).toHaveCount(14)
+    // Body maps: Male, Female and Child tabs.
+    await page.getByRole('tab', { name: 'Female' }).click()
+    await expect(page.getByRole('tab', { name: 'Female' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tabpanel').getByRole('img')).toHaveAttribute('src', /female/)
 
     await page.goto('/en/treatments/nasya')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Nasya therapy in')
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Nasya therapy in New Delhi')
     await expect(page.getByRole('link', { name: 'Book a consultation' }).first()).toHaveAttribute('href', '/en/book?service=hair-consultation')
     await expect(page.getByRole('heading', { name: 'Not suitable, or check with the doctor first' })).toBeVisible()
     const ld = await jsonLd(page)

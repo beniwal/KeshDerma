@@ -109,7 +109,7 @@ export function WalkInForm({
       </fieldset>
 
       <div className="space-y-2 rounded-xl border border-line bg-ivory/60 p-3">
-        <p className="text-sm text-muted">Payment: at the clinic.</p>
+        <p className="text-sm text-muted">Payment: pay later (send a payment link).</p>
         <Checkbox key={`arr-${source}`} name="arrived" defaultChecked={source === 'walk_in'} label="Patient is here — mark arrived" />
         <Checkbox key={`ntf-${source}`} name="notify" defaultChecked={source === 'phone'} label="Send WhatsApp confirmation with the reschedule/cancel link" />
       </div>

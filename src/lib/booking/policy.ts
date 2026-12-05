@@ -49,15 +49,19 @@ export function refundAmount(paidPaise: number, percent: number): number {
 export type PaymentChoice = 'online' | 'at_clinic'
 
 /**
- * Payment modes a patient can choose for a service and consultation mode.
- * Video consultations are prepaid when the service allows online payment; free services need none.
+ * Payment modes a patient can choose for a service and consultation mode. Free services need none.
+ * "at_clinic" means pay later: for a video consultation the clinic sends a payment link before
+ * the consultation. The practice is online, so video consultations offer it too; it is also the
+ * way through when online payment is unavailable.
  */
 export function allowedPaymentModes(
   service: { payment_options: string; fee_paise: number },
-  mode: 'in_clinic' | 'video',
+  // Kept so callers state the consultation mode; both modes currently allow the same choices.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _mode: 'in_clinic' | 'video',
 ): PaymentChoice[] {
   if (service.fee_paise <= 0) return ['at_clinic']
   if (service.payment_options === 'online') return ['online']
   if (service.payment_options === 'at_clinic') return ['at_clinic']
-  return mode === 'video' ? ['online'] : ['online', 'at_clinic']
+  return ['online', 'at_clinic']
 }

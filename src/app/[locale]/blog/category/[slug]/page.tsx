@@ -6,7 +6,7 @@ import { href, type Locale } from '@/i18n/config'
 import { format } from '@/i18n/translate'
 import { tx } from '@/lib/i18n-text'
 import { getClinic } from '@/lib/settings'
-import { pageMetadata, localizedUrl } from '@/lib/seo/metadata'
+import { pageMetadata, localizedUrl, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, breadcrumbLd } from '@/lib/seo/jsonld'
 import { getBlogCategories, getBlogCategory } from '@/lib/data/blog'
 import { BlogHero, ListingSkeleton, PostListing } from '@/components/blog/BlogListing'
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const category = await getBlogCategory(slug)
   if (!category) notFound()
   const name = tx(category.name, locale)
-  const description = tx(category.description, locale) || format(t.blog.meta.categoryDescription, { category: name, city: clinic.address.city })
+  const description = tx(category.description, locale) || withCity(format(t.blog.meta.categoryDescription, { category: name }), placeOf(clinic))
   return pageMetadata({ locale, path: `/blog/category/${slug}`, title: format(t.blog.meta.categoryTitle, { category: name }), description })
 }
 

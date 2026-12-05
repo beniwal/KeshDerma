@@ -9,7 +9,7 @@ import { format } from '@/i18n/translate'
 import { SITE_URL } from '@/config/site'
 import { tx } from '@/lib/i18n-text'
 import { getClinic } from '@/lib/settings'
-import { pageMetadata, localizedUrl, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, localizedUrl, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, blogPostingLd, breadcrumbLd, faqLd } from '@/lib/seo/jsonld'
 import { getDoctorById } from '@/lib/data/clinic'
 import { getContentCards } from '@/lib/data/content'
@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const result = await getPost(slug, locale)
   if (!result) notFound()
   const { post, fallback, available } = result
-  const city = clinic.address.city
+  const city = placeOf(clinic)
   return pageMetadata({
     locale,
     path: `/blog/${slug}`,
@@ -95,7 +95,7 @@ async function Article({ params, locale }: { params: Props['params']; locale: Lo
   }
   const shareText = format(t.blog.post.shareText, { title: post.title })
   const faq = faqLd(post.faqs)
-  const description = withCity(post.seoDescription || post.excerpt || '', clinic.address.city)
+  const description = withCity(post.seoDescription || post.excerpt || '', placeOf(clinic))
 
   return (
     <>

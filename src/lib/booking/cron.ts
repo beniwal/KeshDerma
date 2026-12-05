@@ -5,7 +5,12 @@ import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import { db, appointments } from '@/lib/db'
 import { iso } from '@/lib/db/time'
 import { getBookingSettingsFresh } from '@/lib/settings'
-import { loadAppointment, sendPatientNotice } from './notices'
+import { getClinicFresh } from '@/lib/settings'
+import { notifyEmail, notifyWhatsApp } from '@/lib/notify'
+import { pushToStaff } from '@/lib/notify/staff-push'
+import { staffAlertEmail, whatsapp } from '@/lib/notify/templates/booking'
+import { clinicContact, loadAppointment, sendPatientNotice } from './notices'
+import { claimUnfinishedLeads, unfinishedLeadText } from './lead'
 import { reminderKindFor, reminderWindows } from './reminders'
 
 /** Cron routes accept `Authorization: Bearer <CRON_SECRET>` only (constant-time compare). */
@@ -74,6 +79,35 @@ export async function runReminders(now: Date = new Date()) {
     } catch (err) {
       result.failed++
       console.error('[reminders] send failed', a.id, err instanceof Error ? err.message : err)
+    }
+  }
+  return result
+}
+
+/**
+ * Alert the front desk, once each, to online bookings left unfinished: the patient gave their
+ * details but did not choose a time, or chose one and did not pay. Every 5 minutes.
+ */
+export async function runLeadFollowUps(now: Date = new Date()) {
+  const leads = claimUnfinishedLeads(now)
+  const result = { alerted: 0, failed: 0 }
+  if (!leads.length) return result
+  const clinic = await getClinicFresh()
+  const to = env.receptionWhatsapp ?? clinic.whatsapp
+  for (const lead of leads) {
+    const text = unfinishedLeadText(lead)
+    const adminUrl = `${env.siteUrl}/admin/enquiries/${lead.id}`
+    try {
+      await pushToStaff({ kind: 'enquiry', title: 'Unfinished booking', body: text, enquiryId: lead.id })
+      const wa = whatsapp.staffAlert(text)
+      await notifyWhatsApp(to, wa.template, wa.params)
+      if (env.email.receptionEmail) {
+        await notifyEmail(env.email.receptionEmail, 'staff_alert', staffAlertEmail(text, adminUrl, clinicContact(clinic), env.siteUrl))
+      }
+      result.alerted++
+    } catch (err) {
+      result.failed++
+      console.error('[lead-follow-ups] alert failed', lead.id, err instanceof Error ? err.message : err)
     }
   }
   return result

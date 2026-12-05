@@ -1,8 +1,67 @@
 # Handover: iOS and Android apps
 
-Written 15 Nov 2026, during the chat that planned the mobile apps, built both of them and prepared them for the stores. **If you are picking this up in a new chat, read this first, then continue from "Next steps".** Deploy and server details are in [CHAT-HANDOVER.md](CHAT-HANDOVER.md) and [deploy/README.md](../deploy/README.md).
+Written 15 Nov 2026, during the chat that planned the mobile apps, built both of them, prepared them for the stores, shipped the admin app as an APK and deployed the API. **If you are picking this up in a new chat, read "Pick up here" first.** Deploy and server details are in [CHAT-HANDOVER.md](CHAT-HANDOVER.md) and [deploy/README.md](../deploy/README.md).
 
-**This work is committed on the `apk` branch (pushed to GitHub), not on `main`, and is not deployed yet.** `main` and the live site are unchanged; merging into `main` deploys it. Commit messages must carry no Claude attribution (the owner's global rule). To push, see "Problems hit" in CHAT-HANDOVER.md.
+## Pick up here (latest: 16 Nov 2026)
+
+**Deployed:** all the app work is on `main` and live.
+- `main` is at `0db9c58`, and the [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/43703545324) passed its checks and deployed.
+- `https://keshderma.scriptertech.net/api/v1/meta` answers, and staff login turns away a wrong password properly.
+- The deploy's build ran the database set-up, which applies migrations `0002` and `0003`. They weren't checked separately.
+
+**Branches:**
+- `main` and `apk` are the same commit.
+- **A push to `apk` builds the admin APK** (`.github/workflows/android-apk.yml`). **A push to `main` deploys** the website and API.
+- For changes to the app alone, push to `apk`. Merge into `main` only when the server should change too.
+- The local repo is on `main`. `docs/CHAT-HANDOVER.md` is the owner's file and stays uncommitted.
+- Commit messages carry no Claude attribution (the owner's global rule). To push, use `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push`; plain `git push` gets a 403.
+
+**The owner's latest decision:** staff get the **admin app as an APK** (Android only), not through Google Play for now. The patient app and store submission wait for the clinic's accounts.
+
+**The admin APKs:**
+- **Build 1:** `~/Downloads/keshderma-admin-1.0.0-1.apk`. **Don't hand it out.** It opened on the two-factor code screen instead of email and password: expo-router's fallback picked `mfa` ("Problems hit", item 17).
+- **Build 2** ([run 43703275951](https://github.com/beniwal/KeshDerma/actions/runs/43703275951)) has the fix and the clearer "server isn't ready" message. It is `~/Downloads/keshderma-admin-1.0.0-2.apk`, verified as signed with the clinic's key, and installs over build 1. **Use this one.**
+- **Signing key:**
+  - The key is `~/env-files/keshderma-admin-android.p12`; its alias and password are in `keshderma-admin-android.txt` beside it.
+  - Copies are in the repo secrets `ANDROID_ADMIN_KEYSTORE` and `ANDROID_ADMIN_KEYSTORE_PASSWORD`.
+  - The owner was asked to back it up. If it is lost, every phone has to uninstall the app and install a new one.
+- **Downloading a build:** `gh api repos/beniwal/KeshDerma/actions/artifacts/<artifact id>/zip > file.apk`. The artifact is the bare APK; find its id with `gh api repos/beniwal/KeshDerma/actions/runs/<run id>/artifacts`. **Don't use `gh run download`:** it unpacks the APK into the folder like a zip.
+- **Installing, updating, and what the APK can't do yet:** see [STORE-SUBMISSION.md](STORE-SUBMISSION.md), section 13.
+
+**The admin app on the owner's iPhone (16 Nov):**
+- **It runs in Expo Go, as a test drive only.** It is not an installed app.
+  - Start the server: `cd mobile/apps/admin && CI=1 npx expo start --go --lan --port 8081`.
+  - On the iPhone, on the same Wi-Fi, open `exp://<this Mac's IP>:8081` in Safari (the IP was `192.168.1.6`; check with `ipconfig getifaddr en0`).
+  - The owner confirmed it opens and "looks working". No screen-by-screen test has been done.
+- **Expo Go needs an Expo sign-in on both sides.** The owner made a free Expo account, `polarambeniwal`, and is signed in on the iPhone and in the CLI on this Mac (`npx expo whoami`). `EXPO_OFFLINE=1` does not get past the check.
+- **The dev server rewrites `mobile/apps/admin/tsconfig.json` and deletes `expo-env.d.ts` on start.** Restore both afterwards: `git checkout -- mobile/apps/admin/expo-env.d.ts mobile/apps/admin/tsconfig.json`.
+- **A real installed iPhone app needs Apple signing.** The owner has not chosen a route yet:
+  - an Apple Developer account (US$99 a year; an individual one is enough for the owner's and staff phones), then an EAS build with the Expo account (STORE-SUBMISSION.md, section 6); or
+  - a free Apple ID with Xcode on this Mac (about 30 GB; the disk now has about 150 GB free), where the app expires every 7 days.
+- **Open question from the owner:** "the APK on Android and the iOS one show different options in the back office".
+  - Both run the same code (`main` and `apk` are the same commit).
+  - Likely causes: a different staff role on each phone (the menu follows permissions), or a comparison with the website, which has more by design.
+  - The owner was asked for the account used on each phone and which options differ. No answer yet.
+
+**Live settings that affect the app:**
+- **`ADMIN_REQUIRE_OWNER_MFA` is off in the live env** (the deploy warns about it). The owner signs in with email and password only, on the website and in the app. Recommended: set up two-factor for the owner, then turn it back on.
+- **No Razorpay keys on live** (`/api/v1/meta` shows no key). Payment links and online payment won't work until they're set. Desk payments do.
+- **No Expo project or Firebase yet, so no push alerts.** The Expo account now exists (`polarambeniwal`); the projects don't. The app's Settings says alerts aren't set up.
+  - To add them to the APK: create the Expo project and put its id in `PROJECT_ID`.
+  - Then add a step to `android-apk.yml` that writes `google-services.json` from a new secret and sets `GOOGLE_SERVICES_JSON` to its path.
+  - Then upload the FCM key to Expo (STORE-SUBMISSION.md, section 3).
+- **No MSG91 yet,** so patients can't sign in on live. The patient app isn't being shipped yet anyway.
+
+**Next, in order:**
+0. **Settle the "different options" question** above, then get the owner's choice of route for the installed iPhone app.
+1. **Test build 2 on a staff Android phone** (the owner has tried an APK on Android; which build and what was tested is not known) against live (real data, so use real staff accounts):
+   - sign-in with each role;
+   - Today, an appointment's actions, a walk-in, patients, enquiries, a desk payment, feedback, the messages log;
+   - Settings → phones signed in, then signing that phone out from the website (Settings → Staff).
+   - Fix what turns up; a push to `apk` builds the next APK.
+2. **Share the APK with staff** (Google Drive, email or WhatsApp). The install steps are in STORE-SUBMISSION.md, section 13.
+3. **Push alerts:** the Expo account and Firebase, then the workflow change above.
+4. **Then the longer list** in "Next steps" below: the patient app, MSG91, the owner's review of the privacy text, and the stores.
 
 ## What the owner decided
 
@@ -33,7 +92,8 @@ The full plan is at `/Users/admin/.claude/plans/review-a-possibility-of-peppy-sh
 | Phase 3: patient sign-in and API | **Done and tested** (see "Phase 3 backend") |
 | Phase 3: Expo patient app | **Built**: type-checks, lints, bundles for iOS and Android, expo-doctor passes, and a smoke test against a live server passed. **Not yet run on a phone** |
 | Phase 4: store submission | **Prepared in code** (icons, splash screens, build and submit settings, App Review access, staging demo data, a release workflow, store text and privacy answers). **Waiting for the accounts**; then follow [STORE-SUBMISSION.md](STORE-SUBMISSION.md) |
-| Admin app as an APK (no store) | **Set up**: `.github/workflows/android-apk.yml` on the `apk` branch builds a signed APK (STORE-SUBMISSION.md, section 13). The signing key is in `~/env-files/keshderma-admin-android.*` and in the repo secrets. Needs the API deployed to live before it can sign in |
+| Admin app as an APK (no store) | **Working pipeline**: pushes to `apk` build a signed APK (`.github/workflows/android-apk.yml`; STORE-SUBMISSION.md, section 13). Build 1 had the sign-in screen bug; build 2 has the fix. **Not yet tried on a phone against live** |
+| Mobile API on live | **Deployed** 15 Nov 2026 (`main` at `0db9c58`) |
 
 **Last check:**
 - After the Phase 4 preparation: `pnpm typecheck`, `pnpm lint` and `pnpm test` are clean: **406 tests pass** (the 340 from before plus 66 new). `pnpm contract:check` passes.

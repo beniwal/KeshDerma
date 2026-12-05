@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href } from '@/i18n/config'
-import { format } from '@/i18n/translate'
 import { getClinic } from '@/lib/settings'
-import { pageMetadata, localizedUrl } from '@/lib/seo/metadata'
+import { pageMetadata, localizedUrl, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, breadcrumbLd } from '@/lib/seo/jsonld'
 import { getBlogCategories } from '@/lib/data/blog'
 import { BlogHero, PostListing } from '@/components/blog/BlogListing'
@@ -15,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
     locale,
     path: '/blog',
     title: t.blog.meta.title,
-    description: format(t.blog.meta.description, { city: clinic.address.city }),
+    description: withCity(t.blog.meta.description, placeOf(clinic)),
   })
 }
 

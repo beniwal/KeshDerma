@@ -1,0 +1,178 @@
+{
+ "id": "2026-12-online-only-wording",
+ "description": "Pages and posts no longer mention clinic visits or paying at the clinic; therapies are confirmed by the doctor.",
+ "textFixes": [
+  {
+   "from": "In-clinic Mukha Lepa (herbal face packs) and cleansing chosen for active acne or marks.",
+   "to": "Mukha Lepa (herbal face packs) and cleansing chosen for active acne or marks, when the doctor recommends them, at our partner centre."
+  },
+  {
+   "from": "A gentle in-clinic herbal face therapy:",
+   "to": "A gentle herbal face therapy, given at our partner centre when the doctor recommends it:"
+  },
+  {
+   "from": "Preparation days are usually outpatient visits.",
+   "to": "Preparation days are usually outpatient sessions at our partner centre."
+  },
+  {
+   "from": "Do I need to stay at the clinic?",
+   "to": "Do I need to stay at the centre?"
+  },
+  {
+   "from": "The site is checked at your next visit.",
+   "to": "The site is checked at your next session."
+  },
+  {
+   "from": "We review progress with photographs at follow-up visits.",
+   "to": "We review progress with photographs at follow-up consultations."
+  },
+  {
+   "from": "Follow-up visits every 4–6 weeks",
+   "to": "Follow-up consultations every 4–6 weeks"
+  },
+  {
+   "from": "In-clinic Mukha Lepa and gentle care",
+   "to": "Mukha Lepa at our partner centre, when the doctor recommends it, and gentle care"
+  },
+  {
+   "from": "क्लिनिक में मुख लेप (हर्बल फ़ेस पैक) और सफ़ाई,",
+   "to": "डॉक्टर की सलाह पर, हमारे सहयोगी केंद्र में मुख लेप (हर्बल फ़ेस पैक) और सफ़ाई,"
+  },
+  {
+   "from": "ज़्यादा असरदार चिकित्सीय नस्य क्लिनिक में ही करवाना चाहिए।",
+   "to": "ज़्यादा असरदार चिकित्सीय नस्य डॉक्टर की सलाह पर हमारे सहयोगी केंद्र में ही करवाना चाहिए।"
+  },
+  {
+   "from": "हमारे क्लिनिक में यह एक व्यापक उपचार योजना के भीतर एक सहायक थेरेपी है।",
+   "to": "हमारे यहाँ यह डॉक्टर द्वारा पक्की की गई व्यापक उपचार योजना के भीतर एक सहायक थेरेपी है।"
+  },
+  {
+   "from": "क्लिनिक में मुख लेप, और त्वचा",
+   "to": "डॉक्टर की सलाह पर सहयोगी केंद्र में मुख लेप, और त्वचा"
+  },
+  {
+   "from": "हमारे क्लिनिक में यह एक छोटी थेरेपी का हिस्सा है,",
+   "to": "हमारे सहयोगी केंद्र में यह एक छोटी थेरेपी का हिस्सा है,"
+  },
+  {
+   "from": "क्लिनिक में हम इसी नियम का पालन करते हैं।",
+   "to": "थेरेपी के दौरान हम इसी नियम का पालन करते हैं।"
+  },
+  {
+   "from": "क्लिनिक में की जाने वाली एक हल्की हर्बल फ़ेस थेरेपी:",
+   "to": "डॉक्टर की सलाह पर सहयोगी केंद्र में दी जाने वाली एक हल्की हर्बल फ़ेस थेरेपी:"
+  },
+  {
+   "from": "इसलिए शुरुआत में इसे क्लिनिक में करवाना ही बेहतर है;",
+   "to": "इसलिए शुरुआत में इसे सहयोगी केंद्र में करवाना ही बेहतर है;"
+  },
+  {
+   "from": "क्या मुझे क्लिनिक में रुकना होगा?",
+   "to": "क्या मुझे केंद्र में रुकना होगा?"
+  },
+  {
+   "from": "What an in-clinic plan can include",
+   "to": "What a treatment plan can include"
+  },
+  {
+   "from": "In-clinic therapies such as ",
+   "to": "Therapies the doctor may recommend, such as "
+  },
+  {
+   "from": "After assessment, in-clinic care may include",
+   "to": "After assessment, the treatment plan may include"
+  },
+  {
+   "from": "What in-clinic care may include",
+   "to": "What the treatment plan may include"
+  },
+  {
+   "from": "Where suitable, in-clinic therapies such as ",
+   "to": "Where suitable, the doctor may recommend therapies such as "
+  },
+  {
+   "from": "Choose a service: hair consultation, skin consultation, Prakriti analysis or video consultation.",
+   "to": "Give your details: your name, mobile number, any previous treatment and your concern, with photos if you like."
+  },
+  {
+   "from": "Select whether you would like to visit the clinic or meet the doctor by video, where the service allows.",
+   "to": "Choose a consultation: hair, skin or Prakriti analysis, all by video."
+  },
+  {
+   "from": "Add your details, then pay online or choose to pay at the clinic where that option is offered.",
+   "to": "Pay online, or choose to pay later: we send a secure payment link before your consultation."
+  },
+  {
+   "from": "especially at a first visit:",
+   "to": "especially at a first consultation:"
+  },
+  {
+   "from": ": for a clinic visit, arrive a little before your slot. For a video consultation, test",
+   "to": ": test"
+  },
+  {
+   "from": "You can now book a hair, skin or Prakriti consultation online, in clinic or by video.",
+   "to": "You can now book a hair, skin or Prakriti consultation online, by video."
+  },
+  {
+   "from": "Choose a slot, pay online or at the clinic where offered,",
+   "to": "Choose a slot, pay online or later by payment link,"
+  },
+  {
+   "from": "Video consultations suit many first conversations and follow-ups, especially if you live far from the clinic. For some concerns the doctor may ask you to visit in person so your skin or scalp can be examined closely.",
+   "to": "All our consultations are by video, wherever you live. Share clear photos when you book, and the doctor will tell you if a test or therapy is needed and confirm your treatment plan."
+  },
+  {
+   "from": "what-an-in-clinic-plan-can-include",
+   "to": "what-a-treatment-plan-can-include"
+  },
+  {
+   "from": "what-in-clinic-care-may-include",
+   "to": "what-the-treatment-plan-may-include"
+  },
+  {
+   "from": "and what gentle in-clinic care may include.",
+   "to": "and what a gentle treatment plan may include."
+  },
+  {
+   "from": "क्लिनिक में देखभाल योजना में क्या शामिल हो सकता है",
+   "to": "उपचार योजना में क्या शामिल हो सकता है"
+  },
+  {
+   "from": "आकलन के बाद क्लिनिक में देखभाल में",
+   "to": "आकलन के बाद उपचार योजना में"
+  },
+  {
+   "from": "सेवा चुनें: हेयर कंसल्टेशन, स्किन कंसल्टेशन, प्रकृति विश्लेषण या वीडियो कंसल्टेशन।",
+   "to": "अपनी जानकारी दें: नाम, मोबाइल नंबर, पहले लिया गया उपचार और आपकी समस्या, चाहें तो फ़ोटो भी।"
+  },
+  {
+   "from": "चुनें कि आप क्लिनिक आना चाहते हैं या वीडियो पर डॉक्टर से बात करना चाहते हैं, जहाँ उस सेवा में यह विकल्प हो।",
+   "to": "परामर्श चुनें: हेयर, स्किन या प्रकृति विश्लेषण, सभी वीडियो पर।"
+  },
+  {
+   "from": "अपनी जानकारी भरें, फिर ऑनलाइन भुगतान करें, या जहाँ यह विकल्प हो वहाँ क्लिनिक पर भुगतान चुनें।",
+   "to": "ऑनलाइन भुगतान करें, या बाद में भुगतान चुनें: परामर्श से पहले हम सुरक्षित भुगतान लिंक भेजेंगे।"
+  },
+  {
+   "from": "ख़ासकर पहली विज़िट में:",
+   "to": "ख़ासकर पहले परामर्श में:"
+  },
+  {
+   "from": ": क्लिनिक विज़िट के लिए अपने स्लॉट से थोड़ा पहले पहुँचें। वीडियो कंसल्टेशन से पहले",
+   "to": ": वीडियो कंसल्टेशन से पहले"
+  },
+  {
+   "from": "ऑनलाइन बुक करें, क्लिनिक में या वीडियो पर।",
+   "to": "ऑनलाइन बुक करें, वीडियो पर।"
+  },
+  {
+   "from": "समय चुनें, ऑनलाइन या क्लिनिक पर भुगतान करें",
+   "to": "समय चुनें, ऑनलाइन या बाद में भुगतान लिंक से भुगतान करें"
+  },
+  {
+   "from": "दूर रहने वालों, पहली बातचीत और फ़ॉलो-अप के लिए वीडियो कंसल्टेशन अक्सर सुविधाजनक रहता है। कुछ समस्याओं में डॉक्टर त्वचा या स्कैल्प को पास से देखने के लिए क्लिनिक आने की सलाह दे सकते हैं।",
+   "to": "हमारे सभी परामर्श वीडियो पर होते हैं, आप कहीं भी रहते हों। बुकिंग के समय साफ़ फ़ोटो भेजें; डॉक्टर बताएँगे कि कोई जाँच या थेरेपी ज़रूरी है या नहीं, और आपकी उपचार योजना पक्की करेंगे।"
+  }
+ ]
+}

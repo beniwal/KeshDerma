@@ -63,7 +63,8 @@ export function clinicContact(clinic: ClinicSettings): ClinicContact {
     phone: clinic.phone,
     whatsapp: clinic.whatsapp,
     email: clinic.email,
-    address: [a.line1, a.line2, `${a.city}, ${a.state} ${a.pincode}`].filter((s) => s && s.trim()).join(', '),
+    // An online-only practice has no address to give; templates say "Online consultations" instead.
+    address: clinic.onlineOnly ? '' : [a.line1, a.line2, `${a.city}, ${a.state} ${a.pincode}`].filter((s) => s && s.trim()).join(', '),
     mapUrl: clinic.mapUrl,
   }
 }

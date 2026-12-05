@@ -76,7 +76,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
 
   return (
     <>
-      <PageHeader back={{ href: '/admin/appointments', label: 'Appointments' }} title="New walk-in or phone booking" description="Times follow the doctor's schedule, buffers and leave. Payment is collected at the clinic." />
+      <PageHeader back={{ href: '/admin/appointments', label: 'Appointments' }} title="New walk-in or phone booking" description="Times follow the doctor's schedule, buffers and leave. Payment is collected later, by payment link." />
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card title="1 · Patient, service and date">
           <form className="space-y-4">

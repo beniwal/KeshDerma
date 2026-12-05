@@ -73,7 +73,7 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
   }
 
   const token = fd.get('turnstileToken')
-  const blocked = await guardPublicForm('enquiry', { turnstileToken: typeof token === 'string' ? token : null })
+  const blocked = await guardPublicForm('enquiry', { max: 20, windowSeconds: 600, turnstileToken: typeof token === 'string' ? token : null })
   if (blocked === 'rate_limited') return { ok: false, error: f.rateLimited, at: Date.now() }
   if (blocked === 'captcha_failed') return { ok: false, error: f.captchaFailed, at: Date.now() }
 

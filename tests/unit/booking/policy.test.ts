@@ -39,8 +39,8 @@ describe('allowed payment modes', () => {
     expect(allowedPaymentModes(svc('online'), 'in_clinic')).toEqual(['online'])
     expect(allowedPaymentModes(svc('at_clinic'), 'in_clinic')).toEqual(['at_clinic'])
   })
-  it('prepays video when online payment is allowed', () => {
-    expect(allowedPaymentModes(svc('both'), 'video')).toEqual(['online'])
+  it('offers pay-later (a payment link) for video when the service allows both', () => {
+    expect(allowedPaymentModes(svc('both'), 'video')).toEqual(['online', 'at_clinic'])
     expect(allowedPaymentModes(svc('at_clinic'), 'video')).toEqual(['at_clinic'])
   })
   it('needs no payment for free services', () => {

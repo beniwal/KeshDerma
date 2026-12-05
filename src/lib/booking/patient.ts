@@ -10,6 +10,7 @@ import { istToday, type ISODate } from '@/lib/time'
 import { loadAvailability } from './data'
 import { loadAppointment, sendPatientNotice, sendStaffAlert, syncCalendar, type AppointmentContext } from './notices'
 import { allowedPaymentModes } from './policy'
+import { markLeadBooked } from './lead'
 
 /**
  * What a signed-in patient does with their own appointments (the patient app), and the "pay at
@@ -66,6 +67,7 @@ export async function switchHeldToClinic(ctx: AppointmentContext, opts: { manage
     .returning({ id: appointments.id })
     .get()
   if (!data) return false
+  markLeadBooked(ctx.appt.id)
   await audit(opts.actor ?? null, 'appointment.switch_to_clinic_payment', 'appointment', ctx.appt.id, {
     before: { status: 'held', payment_mode: 'online' },
     after: { status: 'confirmed', payment_mode: 'at_clinic' },

@@ -5,6 +5,7 @@ import { rescheduleAppointment as rescheduleInDb } from '@/lib/db/procedures'
 import { DbError, isSlotTaken } from '@/lib/db/errors'
 import { iso } from '@/lib/db/time'
 import { getBookingSettingsFresh } from '@/lib/settings'
+import { markLeadBooked } from './lead'
 import { audit } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
 import { refundForCancellation } from '@/lib/payments'
@@ -92,6 +93,7 @@ export async function confirmAppointmentAfterPayment(appointmentId: string): Pro
   }
 
   await audit(null, 'appointment.confirm_payment', 'appointment', appointmentId, { before: { status: row.status }, after: { status: 'confirmed' } })
+  markLeadBooked(appointmentId)
   runAfter('payment-confirmed', async () => {
     const ctx = await loadAppointment(appointmentId)
     if (!ctx) return
@@ -267,6 +269,7 @@ export async function confirmByStaff(id: string, actor: Actor): Promise<SimpleRe
     throw e
   }
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
+  markLeadBooked(id)
   await audit(actor ?? null, 'appointment.confirm_staff', 'appointment', id, {
     before: snapshot(ctx.appt),
     after: { status: 'confirmed', payment_mode: paid > 0 ? ctx.appt.payment_mode : 'at_clinic' },

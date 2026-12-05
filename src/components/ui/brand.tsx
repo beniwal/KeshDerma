@@ -26,11 +26,11 @@ export function Wordmark({
   showClinic = true,
 }: {
   className?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'header' | 'lg'
   inverted?: boolean
   showClinic?: boolean
 }) {
-  const text = { sm: 'text-[1.3rem]', md: 'text-[1.6rem]', lg: 'text-[2.4rem]' }[size]
+  const text = { sm: 'text-[1.3rem]', md: 'text-[1.6rem]', header: 'text-[2.05rem]', lg: 'text-[2.4rem]' }[size]
   return (
     <span className={cn('inline-flex flex-col leading-none', className)}>
       <span className={cn('font-display font-semibold tracking-[-0.005em]', text)} lang="en">
@@ -40,7 +40,8 @@ export function Wordmark({
       {showClinic && (
         <span
           className={cn(
-            'mt-1 text-[0.56rem] font-semibold uppercase tracking-[0.5em]',
+            'mt-1 font-semibold uppercase tracking-[0.5em]',
+            size === 'header' || size === 'lg' ? 'text-[0.68rem]' : 'text-[0.56rem]',
             inverted ? 'text-white/70' : 'text-green-900/80',
           )}
           lang="en"

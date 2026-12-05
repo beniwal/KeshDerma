@@ -9,7 +9,7 @@
   "hero": {
     "eyebrow": "Appointments",
     "title": "Book a consultation",
-    "lead": "Choose a service, pick a time that suits you and get confirmation on WhatsApp in seconds.",
+    "lead": "Tell us about your concern, pick a time that suits you and get confirmation on WhatsApp in seconds.",
     "points": ["Real-time availability", "Instant WhatsApp confirmation", "Reschedule or cancel online"]
   },
   "steps": {
@@ -33,8 +33,8 @@
     "choose": "Choose",
     "pay": {
       "online": "Prepaid online",
-      "at_clinic": "Pay at the clinic",
-      "both": "Pay online or at the clinic"
+      "at_clinic": "Pay later",
+      "both": "Pay online now or later"
     },
     "brand": {
       "kesh": "Kesh · Hair",
@@ -75,31 +75,48 @@
   },
   "details": {
     "heading": "Your details",
-    "lead": "We'll send your confirmation on WhatsApp to this number.",
+    "lead": "Start with a few details about you and your concern. We save them as soon as you continue, so the clinic can help even if you don't finish booking. Next, you'll choose a time.",
     "name": "Full name",
     "namePlaceholder": "Your name",
     "phone": "Mobile number",
     "phoneHint": "Your WhatsApp number, if you have one",
     "email": "Email",
     "optional": "optional",
-    "emailHint": "For a calendar invite and receipt",
-    "concern": "What would you like help with?",
-    "concernPlaceholder": "E.g. hair fall for 6 months, acne on the cheeks…",
+    "emailHint": "If you'd also like your confirmation and receipts by email",
+    "previousTreatment": "Previous treatment",
+    "previousTreatmentPlaceholder": "Medicines, creams, oils, shampoos or procedures you have tried, and for how long. Write \"None\" if you have not had any treatment.",
+    "previousTreatmentHint": "Please include allopathic, homoeopathic, Ayurvedic and home remedies.",
+    "concern": "Describe your concern",
+    "concernPlaceholder": "What is the problem, where on the body, since when, and what makes it better or worse? E.g. hair fall from the crown for 6 months, worse after fever…",
+    "concernHint": "At least {min} characters. The more detail you share, the better the doctor can prepare.",
+    "photos": "Photos of the affected area",
+    "photosHint": "Up to {max} clear photos in daylight help the doctor. They are kept private and seen only by the clinic.",
+    "photosChosen": "{count} photo(s) attached",
+    "photosPreparing": "Preparing photos…",
+    "photosSaved": "{count} photo(s) already sent; choosing new photos replaces them.",
     "paymentHeading": "How would you like to pay?",
     "payOnline": "Pay online now",
     "payOnlineHint": "UPI, cards or netbanking. Your time is confirmed instantly.",
-    "payAtClinic": "Pay at the clinic",
-    "payAtClinicHint": "Pay at reception on the day of your visit.",
+    "payAtClinic": "Pay later",
+    "payAtClinicHint": "We will send you a secure payment link before your consultation.",
     "payLater": "Pay later",
     "payLaterHint": "The clinic will share a payment link before your consultation.",
-    "noFee": "No payment is needed for this visit.",
+    "noFee": "No payment is needed for this consultation.",
     "consent": "I agree that KeshDerma Clinic may use these details to manage my appointment and contact me about it on WhatsApp, SMS or email.",
     "privacy": "Privacy policy",
     "submitConfirm": "Confirm booking",
     "submitPay": "Continue to payment",
     "submitting": "Booking your time…",
     "secure": "Your details are kept private and used only for your care.",
-    "holdNote": "We'll hold this time for {minutes} minutes while you pay."
+    "holdNote": "We'll hold this time for {minutes} minutes while you pay.",
+    "continue": "Continue to date & time",
+    "saving": "Saving your details…"
+  },
+  "confirm": {
+    "heading": "Confirm and pay",
+    "lead": "Check your booking, then choose how you'd like to pay.",
+    "bookingFor": "Booking for",
+    "edit": "Edit details"
   },
   "summary": {
     "heading": "Your booking",
@@ -113,23 +130,29 @@
     "ref": "Booking ref",
     "location": "Location",
     "change": "Change",
-    "videoNote": "A video link will be sent on WhatsApp before your time."
+    "videoNote": "A video link will be sent on WhatsApp before your time.",
+    "patient": "Patient"
   },
   "errors": {
     "slotTaken": "Sorry, that time was just taken. Please pick another.",
     "pickAnother": "Pick another time",
-    "rateLimited": "Too many attempts. Please wait a few minutes and try again.",
+    "rateLimited": "Sorry, we couldn't take that just now. Please try again in a minute, or WhatsApp us and we'll book for you.",
     "captcha": "Please complete the security check and try again.",
     "invalid": "Please check the highlighted fields.",
     "generic": "Something went wrong. Please try again, or WhatsApp us to book.",
     "serviceUnavailable": "This service can't be booked online right now.",
     "name": "Please enter your name.",
     "phone": "Please enter a valid 10-digit mobile number.",
-    "email": "Please enter a valid email address, or leave it empty.",
+    "email": "Please enter a valid email address.",
+    "previousTreatment": "Please tell us about any previous treatment, or write \"None\".",
+    "concern": "Please describe your concern in a little more detail (at least 15 characters).",
+    "photos": "Please attach up to 3 photos in JPG, PNG or WebP format, each under 10 MB.",
     "consent": "Please agree so we can manage your appointment.",
     "payment": "Please choose how you'd like to pay.",
     "notFound": "We couldn't find this appointment. The link may be incomplete or expired.",
-    "cutoff": "This can no longer be changed online. Please call or WhatsApp the clinic."
+    "cutoff": "This can no longer be changed online. Please call or WhatsApp the clinic.",
+    "detailsMissing": "Please fill in your details first.",
+    "fillDetails": "Fill in your details"
   },
   "pay": {
     "heading": "Complete your payment",
@@ -139,10 +162,10 @@
     "expiredLead": "The time was released because payment wasn't completed. Please choose a time again.",
     "chooseAgain": "Choose a time again",
     "unavailable": "Online payment isn't available at the moment",
-    "unavailableLead": "You can keep this time and pay at the clinic instead.",
-    "switchToClinic": "Keep my time, pay at the clinic",
+    "unavailableLead": "You can keep this time and pay later through a payment link instead.",
+    "switchToClinic": "Keep my time, pay later",
     "switching": "Updating…",
-    "orPayAtClinic": "Prefer to pay at the clinic?",
+    "orPayAtClinic": "Prefer to pay later?",
     "lost": "Open this page in the browser you booked on, or use the payment link we sent you.",
     "goToPay": "Open the payment page",
     "placeholder": "Secure checkout is being set up. This is a placeholder."
@@ -160,12 +183,12 @@
     "manage": "Reschedule or cancel",
     "directions": "Get directions",
     "bookAnother": "Book another appointment",
-    "payAtClinicNote": "Please pay {fee} at reception when you arrive.",
+    "payAtClinicNote": "Please pay {fee} before your consultation; we will send you a secure payment link on WhatsApp.",
     "paidNote": "Paid {fee} online.",
     "minimal": "Booking {ref} is received. The full details have been sent to your WhatsApp.",
     "whatNext": "What happens next",
     "next": [
-      "A WhatsApp reminder a day before and a couple of hours before your visit.",
+      "A WhatsApp reminder a day before and a couple of hours before your consultation.",
       "Bring any previous prescriptions or test reports.",
       "Need to change? Use the link in your WhatsApp message. No need to call."
     ]
@@ -196,7 +219,12 @@
     "refundNone": "This cancellation is not eligible for a refund under our policy.",
     "noCharge": "There's nothing to pay or refund.",
     "reason": "Reason (optional)",
-    "reasons": ["Can't make it at this time", "Feeling better", "Booked by mistake", "Other"],
+    "reasons": [
+      "Can't make it at this time",
+      "Feeling better",
+      "Booked by mistake",
+      "Other"
+    ],
     "cancelConfirm": "Yes, cancel my appointment",
     "cancelling": "Cancelling…",
     "cancelled": "Your appointment has been cancelled.",
@@ -227,7 +255,7 @@
     "paid": "Paid online · {amount}",
     "refunded": "Refunded · {amount}",
     "partiallyRefunded": "Refunded {amount} of {paid}",
-    "due": "Pay at the clinic · {amount}",
+    "due": "Payment due before consultation · {amount}",
     "pending": "Payment pending · {amount}",
     "free": "No fee"
   },
@@ -245,6 +273,7 @@
     },
     "email": {
       "footer": "KeshDerma Clinic · {address} · {phone}. You are receiving this because you booked an appointment with us.",
+      "online": "Online consultations",
       "rows": {
         "service": "Service",
         "when": "Date & time",
@@ -256,7 +285,7 @@
       },
       "manageCta": "Reschedule or cancel",
       "paid": "Paid online · {amount}",
-      "due": "Pay at the clinic · {amount}",
+      "due": "Payment due before consultation · {amount}",
       "free": "No fee",
       "confirmed": {
         "subject": "Confirmed: {service} on {date}",
@@ -266,7 +295,7 @@
       "received": {
         "subject": "Booked: {service} on {date}",
         "heading": "Your appointment is booked",
-        "intro": "Hello {name}, your appointment is booked. Please pay at reception when you arrive. A calendar invite is attached."
+        "intro": "Hello {name}, your appointment is booked. We will send you a secure payment link before your consultation. A calendar invite is attached."
       },
       "rescheduled": {
         "subject": "Rescheduled: {service} on {date}",
@@ -282,7 +311,7 @@
       "reminder24": {
         "subject": "Reminder: {service} on {date}",
         "heading": "See you soon",
-        "intro": "Hello {name}, this is a reminder of your appointment. Please arrive 10 minutes early and bring any previous reports."
+        "intro": "Hello {name}, this is a reminder of your video consultation. Please join a few minutes early from a quiet, well-lit place, and keep any previous reports ready to share."
       },
       "reminder2": {
         "subject": "Today at {time}: {service}",
@@ -290,8 +319,8 @@
         "intro": "Hello {name}, your appointment is in a couple of hours. We look forward to seeing you."
       },
       "feedback": {
-        "subject": "How was your visit, {name}?",
-        "heading": "Thank you for visiting",
+        "subject": "How was your consultation, {name}?",
+        "heading": "Thank you for consulting us",
         "intro": "Hello {name}, we hope your consultation went well. Could you spare a minute to tell us about your experience?",
         "cta": "Share feedback"
       }

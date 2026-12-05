@@ -45,16 +45,21 @@ export function medicalClinicLd(clinic: ClinicSettings, locale: Locale): Thing {
     image: `${SITE_URL}/brand/logo-full.webp`,
     telephone: clinic.phone,
     email: clinic.email,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: [clinic.address.line1, clinic.address.line2].filter(Boolean).join(', '),
-      addressLocality: clinic.address.city,
-      addressRegion: clinic.address.state,
-      postalCode: clinic.address.pincode,
-      addressCountry: clinic.address.country,
-    },
-    geo: { '@type': 'GeoCoordinates', latitude: clinic.geo.lat, longitude: clinic.geo.lng },
-    hasMap: clinic.mapUrl,
+    // An online-only practice has no premises to list; it serves patients across India.
+    ...(clinic.onlineOnly
+      ? { areaServed: { '@type': 'Country', name: 'India' } }
+      : {
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: [clinic.address.line1, clinic.address.line2].filter(Boolean).join(', '),
+            addressLocality: clinic.address.city,
+            addressRegion: clinic.address.state,
+            postalCode: clinic.address.pincode,
+            addressCountry: clinic.address.country,
+          },
+          geo: { '@type': 'GeoCoordinates', latitude: clinic.geo.lat, longitude: clinic.geo.lng },
+          hasMap: clinic.mapUrl,
+        }),
     openingHoursSpecification: hours,
     medicalSpecialty: ['Dermatology', 'Ayurveda'],
     availableLanguage: ['English', 'Hindi'],

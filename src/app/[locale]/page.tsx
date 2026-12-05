@@ -5,7 +5,7 @@ import { getPrimaryDoctor, getServices } from '@/lib/data/clinic'
 import { listContent } from '@/lib/data/content'
 import { tx } from '@/lib/i18n-text'
 import { waLink } from '@/lib/phone'
-import { pageMetadata, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, medicalClinicLd } from '@/lib/seo/jsonld'
 import { Section, SectionHeading } from '@/components/ui/primitives'
 import { HomeHero } from '@/components/home/HomeHero'
@@ -23,9 +23,9 @@ import { LatestPostsSection } from '@/components/blog/LatestPostsSection'
 
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
-  const title = withCity(t.home.meta.title, clinic.address.city)
+  const title = withCity(t.home.meta.title, placeOf(clinic))
   return {
-    ...pageMetadata({ locale, path: '/', title, description: withCity(t.home.meta.description, clinic.address.city) }),
+    ...pageMetadata({ locale, path: '/', title, description: withCity(t.home.meta.description, placeOf(clinic)) }),
     title: { absolute: title },
   }
 }

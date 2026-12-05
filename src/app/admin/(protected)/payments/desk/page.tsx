@@ -32,7 +32,7 @@ export default async function DeskPaymentPage({ searchParams }: PageProps<'/admi
       <PageHeader
         back={{ href: '/admin/payments', label: 'Payments' }}
         title="Record desk payment"
-        description="For pay-at-clinic bookings paid at reception. The payment is marked paid, an invoice is issued and the receipt is sent on WhatsApp."
+        description="For pay-later bookings paid directly (cash, UPI or bank transfer). The payment is marked paid, an invoice is issued and the receipt is sent on WhatsApp."
       />
       <div className="grid max-w-4xl gap-5">
         {appt && (
@@ -44,7 +44,7 @@ export default async function DeskPaymentPage({ searchParams }: PageProps<'/admi
                 ['When', formatDate(appt.start_at, 'dateTime')],
                 ['Status', <StatusChip key="s" status={appt.status} />],
                 ['Fee', formatINR(appt.fee_paise)],
-                ['Payment mode', appt.payment_mode === 'at_clinic' ? 'Pay at clinic' : 'Online'],
+                ['Payment mode', appt.payment_mode === 'at_clinic' ? 'Pay later' : 'Online'],
               ]}
             />
           </Card>

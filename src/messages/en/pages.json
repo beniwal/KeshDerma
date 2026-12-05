@@ -24,7 +24,7 @@
         },
         {
           "title": "Diagnosis",
-          "text": "Scalp and skin examination, trichoscopy where useful, and lab tests only when needed to find the underlying cause."
+          "text": "A detailed review of your history and photos of your scalp or skin, with lab tests only when needed to find the underlying cause."
         },
         {
           "title": "Personalised plan",
@@ -32,7 +32,7 @@
         },
         {
           "title": "Follow-up",
-          "text": "Regular reviews to track progress and adjust the plan, in the clinic or by video."
+          "text": "Regular online reviews to track progress and adjust the plan."
         }
       ]
     },
@@ -75,16 +75,16 @@
       "free": "Free",
       "book": "Book",
       "payOnline": "Prepaid online",
-      "payAtClinic": "Pay at the clinic",
-      "payBoth": "Pay online or at the clinic",
+      "payAtClinic": "Pay later",
+      "payBoth": "Pay online now or later",
       "empty": "Consultation details will be available soon. Please call or WhatsApp us to book."
     },
     "cta": {
       "title": "Take the first step towards healthier hair and skin",
-      "lead": "Book a consultation in the clinic or by video. Not sure which to choose? Message us and we will help.",
+      "lead": "Book a video consultation from home. Not sure which one to choose? Message us and we will help.",
       "book": "Book a consultation",
       "whatsapp": "WhatsApp us",
-      "call": "Call the clinic"
+      "call": "Call us"
     },
     "confidentiality": {
       "title": "Your privacy matters",
@@ -102,13 +102,26 @@
       "directions": "Get directions"
     },
     "hours": {
-      "title": "Clinic hours",
+      "title": "Consultation hours",
       "closed": "Closed"
+    },
+    "partners": {
+      "online": {
+        "title": "Online consultation",
+        "text": "Video consultations with the doctor from wherever you are, in English or Hindi. Share your history, previous treatment and photos when you book.",
+        "action": "Book a video consultation"
+      },
+      "hospitalTitle": "In-person treatments",
+      "pharmacyTitle": "Medicines",
+      "map": "Open in Maps",
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "therapyNote": "Therapies are recommended and confirmed by the doctor after your online consultation, then given at our partner centre."
     }
   },
   "enquiry": {
     "title": "Request a call back",
-    "lead": "Share a few details and our team will call you during clinic hours.",
+    "lead": "Share a few details and our team will call you during consultation hours.",
     "messageLabel": "Message (optional)",
     "messagePlaceholder": "Tell us briefly about your concern",
     "namePlaceholder": "Your name",
@@ -133,7 +146,7 @@
   "about": {
     "meta": {
       "title": "About KeshDerma Clinic",
-      "description": "KeshDerma Clinic in {city} brings classical Ayurveda and careful assessment together for hair and skin care. Our story, mission, approach and values."
+      "description": "KeshDerma Clinic brings classical Ayurveda and careful assessment together for hair, skin and allergy care, through online consultations. Our story, mission, approach and values."
     },
     "eyebrow": "About us",
     "title": "A clinic for hair and skin, guided by Ayurveda",
@@ -141,7 +154,7 @@
     "storyTitle": "Our story",
     "story": [
       "KeshDerma Clinic was set up on a simple belief: hair and skin reflect your overall health. Hair fall and skin concerns often share the same roots, such as stress, digestion, sleep, hormones and season, and treating them in isolation rarely helps for long.",
-      "So we built a clinic around understanding the person first. Every consultation begins with your story and your Prakriti, followed by a careful examination and, only when needed, tests. The plan that follows combines classical Ayurvedic medicines and therapies with practical changes to diet and routine.",
+      "So we built a practice around understanding the person first. Every consultation begins with your story and your Prakriti, followed by a careful review of your symptoms and photos and, only when needed, tests. The plan that follows combines classical Ayurvedic medicines and therapies with practical changes to diet and routine.",
       "Our name says what we care for: Kesh, hair, and Derma, skin. Our work is to help you look after both, with patience and honesty."
     ],
     "missionTitle": "Our mission",
@@ -188,14 +201,14 @@
       },
       {
         "title": "Access",
-        "text": "Consultations in English and Hindi, in the clinic or by video."
+        "text": "Consultations in English and Hindi, by video from wherever you are."
       }
     ]
   },
   "doctor": {
     "meta": {
-      "title": "{doctor} – Ayurvedic Hair & Skin Doctor in {city}",
-      "description": "Meet {doctor}, {title} at KeshDerma Clinic, {city}. Qualifications, experience, approach to care and how to book a consultation."
+      "title": "{doctor} – Ayurvedic Skin, Hair & Allergy Specialist (Online Consultation)",
+      "description": "Meet {doctor}, {title}: M.D. and Ph.D. in Roga Nidana, 12+ years of clinical experience. Education, research, approach to care and how to book an online consultation."
     },
     "eyebrow": "Our doctor",
     "experience": "{count}+ years of experience",
@@ -203,50 +216,95 @@
     "registration": "Registration no.",
     "languages": "Languages",
     "aboutTitle": "About the doctor",
-    "focusTitle": "Areas of focus",
+    "focusTitle": "Clinical expertise",
     "focus": [
-      "Hair fall and thinning",
-      "Dandruff and scalp conditions",
-      "Acne and pigmentation",
-      "Eczema and psoriasis",
-      "Prakriti, diet and lifestyle guidance"
+      "Skin disorders and chronic skin conditions",
+      "Hair and scalp disorders",
+      "Allergic conditions and recurrent skin allergies",
+      "Psoriasis and other inflammatory skin conditions",
+      "Selected metabolic and lifestyle-related disorders"
     ],
     "philosophyTitle": "Philosophy of care",
-    "philosophyQuote": "Good treatment begins with listening. When we understand the person, the plan becomes clear.",
+    "philosophyQuote": "Rooted in classical wisdom, guided by clinical experience, and strengthened by scientific research: that is the path to excellence in Ayurveda.",
     "philosophy": [
-      "Hair and skin concerns are rarely only skin deep. The doctor looks at digestion, sleep, stress, hormones and season alongside the scalp and skin, and explains what each finding means for you.",
-      "Plans are kept practical: medicines you can take, routines you can follow and diet changes that fit your life. If something is not helping, it is changed at the next review."
+      "Dr. Singh believes in combining classical Ayurvedic knowledge, systematic clinical evaluation and emerging scientific evidence to provide responsible, individualised healthcare.",
+      "His aim is to promote holistic well-being through authentic Ayurvedic principles, informed clinical decisions and patient education, so that you understand your condition and your plan."
     ],
-    "expectTitle": "Your first visit",
+    "expectTitle": "Your online consultation",
     "expect": [
       {
-        "title": "Conversation",
-        "text": "About your concern, when it started, what you have tried and your daily routine."
+        "title": "Book and share details",
+        "text": "Choose a slot, then share your concern, previous treatment and clear photos of the affected area."
       },
       {
-        "title": "Examination",
-        "text": "Scalp or skin examination, with trichoscopy and Prakriti assessment where useful."
+        "title": "Video consultation",
+        "text": "The doctor reviews your history and photos with you, and asks about digestion, sleep, stress and routine."
       },
       {
-        "title": "Plan",
-        "text": "Medicines, therapies and diet explained, with costs discussed upfront."
+        "title": "Your plan",
+        "text": "Medicines, diet and routine explained. Medicines are available from our stockist in Jaipur, and in-person therapies at our partner centre in New Delhi."
       },
       {
-        "title": "Next steps",
-        "text": "A follow-up date and a direct WhatsApp line for questions."
+        "title": "Follow-up",
+        "text": "Regular online reviews with updated photos, and a WhatsApp line for questions."
       }
     ],
     "book": "Book a consultation",
-    "unavailable": "Doctor details will be published soon."
+    "unavailable": "Doctor details will be published soon.",
+    "position": "Associate Professor · Roga Nidana evam Vikriti Vigyan",
+    "teaching": "7+ years of teaching",
+    "focusNote": "His approach emphasises individualised assessment, understanding of disease pathology, appropriate Ayurvedic interventions and patient-centred care.",
+    "educationTitle": "Education",
+    "education": [
+      {
+        "degree": "B.A.M.S. and M.D. (Roga Nidana)",
+        "place": "National Institute of Ayurveda (NIA), Jaipur",
+        "detail": "Under the guidance of Prof. Sisir Kumar Mandal"
+      },
+      {
+        "degree": "Ph.D. (Roga Nidana) and P.G.D.Y.N.",
+        "place": "Institute of Teaching and Research in Ayurveda (ITRA), Jamnagar",
+        "detail": "An Institute of National Importance under the Ministry of AYUSH, Government of India; under the guidance of Prof. Darshana Pandya"
+      }
+    ],
+    "researchTitle": "Research and academic work",
+    "research": [
+      {
+        "value": "15",
+        "label": "research publications in PubMed-indexed, Scopus-indexed, UGC-CARE-listed and other indexed journals"
+      },
+      {
+        "value": "12",
+        "label": "research papers presented at international academic workshops"
+      },
+      {
+        "value": "3",
+        "label": "national seminars as Co-Chairperson and Guest Speaker"
+      }
+    ],
+    "interestsTitle": "Research interests",
+    "interests": [
+      "Kushtha Roga (skin diseases)",
+      "Vipadika",
+      "Psoriasis",
+      "Arishta Lakshana",
+      "Dietary principles",
+      "Metabolic disorders",
+      "Panchakarma-based interventions"
+    ],
+    "awardsTitle": "Awards and recognition",
+    "awards": [
+      "Best Paper Presentation Award at “Saundarya”, the international seminar organised by the National Institute of Ayurveda, Jaipur"
+    ]
   },
   "hair": {
     "meta": {
-      "title": "Ayurvedic Hair Fall & Scalp Treatment in {city}",
-      "description": "Ayurvedic treatment for hair fall, thinning, dandruff, alopecia and premature greying at KeshDerma Clinic, {city}. Trichoscopy, Prakriti analysis and personal plans."
+      "title": "Ayurvedic Hair Fall & Scalp Treatment Online",
+      "description": "Online Ayurvedic consultations for hair fall, thinning, dandruff, scalp boils, alopecia and premature greying. Prakriti analysis and a personalised plan by video."
     },
     "eyebrow": "Kesh · Hair care",
     "title": "Ayurvedic care for hair and scalp",
-    "lead": "Hair fall, thinning, dandruff and early greying usually have more than one cause. We find yours, through your Prakriti, a magnified scalp examination and lab tests when needed, and treat it from the inside and the outside.",
+    "lead": "Hair fall, thinning, dandruff and early greying usually have more than one cause. We find yours through your Prakriti, a careful history, clear photos of your scalp and lab tests when needed, and treat it from the inside and the outside.",
     "book": "Book a hair consultation",
     "glanceTitle": "What we look at",
     "glance": [
@@ -296,8 +354,8 @@
         "a": "Where hair roots are still active, internal medicines, scalp therapies and diet changes can support healthier growth and reduce shedding. Response differs from person to person, and long-standing baldness may not respond. The doctor will tell you honestly what to expect."
       },
       {
-        "q": "How often will I need to visit?",
-        "a": "Usually every 4 to 6 weeks at first, then less often. Some therapies, such as Shirodhara or Nasya, are given as a series of sessions at the clinic."
+        "q": "How often will I need a follow-up?",
+        "a": "Usually every 4 to 6 weeks at first, then less often, by video. Some therapies, such as Shirodhara or Nasya, are given as a series of sessions at our partner centre in New Delhi."
       },
       {
         "q": "Should I stop oiling or change my shampoo?",
@@ -307,8 +365,8 @@
   },
   "skin": {
     "meta": {
-      "title": "Ayurvedic Skin Treatment for Acne, Pigmentation & Eczema in {city}",
-      "description": "Ayurvedic care for acne, pigmentation, melasma, eczema, psoriasis and sensitive skin at KeshDerma Clinic, {city}. Skin assessment, Prakriti analysis and personal plans."
+      "title": "Ayurvedic Skin & Allergy Treatment Online: Acne, Pigmentation, Eczema, Urticaria",
+      "description": "Online Ayurvedic care for acne, pigmentation, melasma, eczema, psoriasis, urticaria and other skin and allergy concerns. Skin assessment from photos, Prakriti analysis and a personalised plan."
     },
     "eyebrow": "Derma · Skin care",
     "title": "Ayurvedic care for clear, calm skin",
@@ -351,11 +409,11 @@
       "Review progress and triggers at each follow-up"
     ],
     "servicesTitle": "Skin consultations",
-    "servicesLead": "Start with a consultation in the clinic or by video.",
+    "servicesLead": "Start with a video consultation from home.",
     "faqs": [
       {
         "q": "Can Ayurveda help with acne?",
-        "a": "Acne is often linked to diet, digestion, hormones, stress and skin care habits. A plan of internal medicines, gentle applications and diet changes helps many people; response varies, and the doctor reviews progress at each visit."
+        "a": "Acne is often linked to diet, digestion, hormones, stress and skin care habits. A plan of internal medicines, gentle applications and diet changes helps many people; response varies, and the doctor reviews progress at each follow-up."
       },
       {
         "q": "Is treatment suitable for sensitive skin?",
@@ -373,8 +431,8 @@
   },
   "tests": {
     "meta": {
-      "title": "Hair & Skin Tests: Trichoscopy, Prakriti & Nadi Pariksha in {city}",
-      "description": "Ayurvedic and clinical assessments for hair and skin at KeshDerma Clinic, {city}: Prakriti analysis, Nadi Pariksha, trichoscopy, hair density and skin sensitivity tests."
+      "title": "Hair & Skin Assessments: Prakriti, Nadi Pariksha & Trichoscopy",
+      "description": "Ayurvedic and clinical assessments for hair and skin at KeshDerma Clinic: Prakriti analysis online, and further tests such as Nadi Pariksha, trichoscopy, hair density and skin tests when the doctor advises them."
     },
     "eyebrow": "Diagnostics",
     "title": "Hair & skin tests",
@@ -449,11 +507,11 @@
   "gallery": {
     "meta": {
       "title": "Clinic Gallery",
-      "description": "Photos of KeshDerma Clinic in {city}: our clinic, therapy rooms and events."
+      "description": "Photos from KeshDerma Clinic: our work, therapies and events."
     },
     "eyebrow": "Gallery",
     "title": "Inside KeshDerma",
-    "lead": "A look at our clinic, therapy rooms and events.",
+    "lead": "A look at our work, therapies and events.",
     "all": "All",
     "albums": {
       "clinic": "Clinic",
@@ -463,7 +521,7 @@
     },
     "filterLabel": "Filter photos by album",
     "emptyTitle": "Photos coming soon",
-    "emptyText": "We are preparing photos of the clinic and therapy rooms. Until then, you are welcome to visit during clinic hours.",
+    "emptyText": "We are preparing photos. Until then, you are welcome to book a video consultation or message us on WhatsApp.",
     "open": "Open photo {n} of {total}",
     "close": "Close photo",
     "prev": "Previous photo",
@@ -474,23 +532,25 @@
   },
   "contact": {
     "meta": {
-      "title": "Contact & Visit KeshDerma Clinic, {city}",
-      "description": "Call, WhatsApp, email or visit KeshDerma Clinic in {city}. Clinic hours, address, directions and a quick call-back form."
+      "title": "Contact KeshDerma Clinic – Online Ayurvedic Consultations",
+      "description": "Call, WhatsApp or email KeshDerma Clinic. Consultations are online by video; in-person therapies are at our partner centre in New Delhi and medicines are available from our stockist in Jaipur."
     },
     "eyebrow": "Contact",
-    "title": "Contact & visit",
-    "lead": "Call, message or visit, whichever is easiest for you. For appointments, booking online is quickest.",
+    "title": "Contact us",
+    "lead": "Call, message or email us, whichever is easiest for you. Consultations are by video, and booking online is quickest.",
     "callTitle": "Call us",
-    "callText": "Speak to the front desk during clinic hours.",
+    "callText": "Speak to our team during consultation hours.",
     "whatsappTitle": "WhatsApp",
-    "whatsappText": "Message us any time; we reply during clinic hours.",
+    "whatsappText": "Message us any time; we reply during consultation hours.",
     "emailTitle": "Email",
     "emailText": "For reports, documents and general questions.",
-    "visitTitle": "Visit",
-    "hoursNote": "Appointments are recommended; walk-ins are seen as time allows.",
-    "mapTitle": "Find us",
+    "visitTitle": "Consult online",
+    "hoursNote": "All consultations are by video. Please book a slot in advance.",
+    "mapTitle": "Treatments and medicines",
     "formTitle": "Send us a message",
-    "formLead": "Tell us what you need and the best time to call. We usually reply the same working day."
+    "formLead": "Tell us what you need and the best time to call. We usually reply the same working day.",
+    "visitText": "Video consultations from wherever you are. Share your history and photos when you book.",
+    "visitAction": "Book a video consultation"
   },
   "legal": {
     "effective": "7 November 2026",
@@ -508,7 +568,7 @@
       {
         "title": "Who we are",
         "body": [
-          "{clinic} (\"we\", \"us\") runs this website and the clinic at {address}. Under the Digital Personal Data Protection Act, 2023 (DPDP Act), we are the Data Fiduciary for personal data collected through this website, our booking system and at the clinic."
+          "{clinic} (\"we\", \"us\") runs this website and its online consultations. Under the Digital Personal Data Protection Act, 2023 (DPDP Act), we are the Data Fiduciary for personal data collected through this website, our booking system and at the clinic."
         ],
         "items": []
       },
@@ -566,7 +626,7 @@
           "We keep personal data only as long as needed for the purpose it was collected for, or as the law requires:"
         ],
         "items": [
-          "Medical records: for the period required by medical record-keeping rules, normally at least three years from your last visit.",
+          "Medical records: for the period required by medical record-keeping rules, normally at least three years from your last consultation.",
           "Payment and invoice records: for the period required by tax and accounting laws.",
           "Enquiries that do not lead to an appointment: deleted when no longer needed, normally within 12 months.",
           "Security logs: for a short period, then deleted."
@@ -654,13 +714,13 @@
           "A booking is confirmed when you receive a confirmation on WhatsApp or email.",
           "When you pay online, your slot is held for {holdMinutes} minutes while the payment completes.",
           "You can reschedule up to {rescheduleCutoffHours} hours and cancel up to {cancelCutoffHours} hours before your slot, using the link in your confirmation.",
-          "Please arrive 10 minutes early. A late arrival may shorten your consultation or need a new slot."
+          "Please join your video consultation on time. Joining late may shorten your consultation or need a new slot."
         ]
       },
       {
         "title": "Video consultations",
         "body": [
-          "Video consultations need a stable internet connection and a quiet, private place. The doctor may advise an in-clinic visit if an examination is needed. Consultations follow India's Telemedicine Practice Guidelines."
+          "Video consultations need a stable internet connection and a quiet, private place. If a therapy or an in-person examination is needed, the doctor will advise it and confirm where it is given. Consultations follow India's Telemedicine Practice Guidelines."
         ],
         "items": []
       },
@@ -736,9 +796,9 @@
         "items": []
       },
       {
-        "title": "Pay-at-clinic appointments",
+        "title": "Pay-later appointments",
         "body": [
-          "Nothing is charged in advance, so there is nothing to refund. If you cannot come, please cancel so the slot can be offered to another patient."
+          "Until you pay, nothing is charged, so there is nothing to refund. Once you have paid through the payment link, the refund rules above apply. If you cannot attend, please cancel so the slot can be offered to another patient."
         ],
         "items": []
       },
@@ -752,7 +812,7 @@
       {
         "title": "Medicines and therapies",
         "body": [
-          "Dispensed medicines cannot be returned, for safety reasons. Refunds for therapy sessions or packages are handled at the clinic as explained when you buy them."
+          "Dispensed medicines cannot be returned, for safety reasons. Refunds for therapy sessions or packages follow the terms you are given when the doctor confirms your treatment."
         ],
         "items": []
       }
@@ -790,7 +850,7 @@
       {
         "title": "Do not stop prescribed medicines",
         "body": [
-          "Do not stop or change medicines prescribed by another doctor without speaking to them first. Bring your prescriptions to your consultation."
+          "Do not stop or change medicines prescribed by another doctor without speaking to them first. Keep your prescriptions ready for your consultation."
         ],
         "items": []
       },

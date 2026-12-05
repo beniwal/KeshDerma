@@ -56,6 +56,8 @@ export const PAYMENT_STATUSES = ['created', 'authorized', 'captured', 'failed', 
 export const PAGE_TYPES = ['condition', 'treatment', 'service'] as const
 export const CONTENT_STATUSES = ['draft', 'scheduled', 'published', 'archived'] as const
 export const ENQUIRY_STATUSES = ['new', 'contacted', 'booked', 'closed'] as const
+/** callback: the call-back form. booking: details a patient gave as the first step of online booking. */
+export const ENQUIRY_KINDS = ['callback', 'booking'] as const
 export const NOTIFICATION_CHANNELS = ['whatsapp', 'email', 'push', 'sms'] as const
 export const NOTIFICATION_STATUSES = ['queued', 'sent', 'delivered', 'read', 'failed', 'skipped'] as const
 export const APP_SUBJECTS = ['staff', 'patient'] as const
@@ -254,6 +256,10 @@ export const appointments = sqliteTable(
     payment_mode: text('payment_mode', { enum: PAYMENT_MODES }).notNull().default('at_clinic'),
     fee_paise: integer('fee_paise').notNull().default(0),
     concern: text('concern'),
+    // Intake from the public booking form: treatment tried so far, and photos of the concern
+    // (private storage paths, e.g. intake/<appointment id>/1.webp; never public).
+    previous_treatment: text('previous_treatment'),
+    intake_photos: json<string[]>('intake_photos').notNull().default(sql`'[]'`),
     internal_notes: text('internal_notes'),
     manage_token_hash: text('manage_token_hash').unique(),
     google_event_id: text('google_event_id'),
@@ -605,11 +611,17 @@ export const enquiries = sqliteTable(
   'enquiries',
   {
     id: id(),
+    kind: text('kind', { enum: ENQUIRY_KINDS }).notNull().default('callback'),
     name: text('name').notNull(),
     phone: text('phone').notNull(),
     email: text('email'),
     concern: text('concern'),
     message: text('message'),
+    previous_treatment: text('previous_treatment'),
+    /** Private storage paths of photos attached on the booking form. */
+    intake_photos: json<string[]>('intake_photos').notNull().default(sql`'[]'`),
+    /** When staff were alerted that this booking was left unfinished. */
+    followup_alerted_at: text('followup_alerted_at'),
     preferred_time: text('preferred_time'),
     source_page: text('source_page'),
     status: text('status', { enum: ENQUIRY_STATUSES }).notNull().default('new'),
@@ -621,7 +633,7 @@ export const enquiries = sqliteTable(
     created_at: createdAt(),
     updated_at: updatedAt(),
   },
-  (t) => [index('enquiries_status_idx').on(t.status, t.created_at)],
+  (t) => [index('enquiries_status_idx').on(t.status, t.created_at), index('enquiries_appointment_idx').on(t.appointment_id)],
 )
 
 export const notification_log = sqliteTable(

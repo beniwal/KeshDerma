@@ -128,6 +128,27 @@ export async function uploadPrivateFile(
   return relative
 }
 
+/**
+ * Photos a patient attached when booking: re-encoded (rotated, metadata and GPS stripped, WebP)
+ * and saved privately under intake/<appointment id>/. Staff see them only through signed links.
+ * Returns the storage paths of the photos that were saved; a photo that fails is logged and skipped.
+ */
+export async function saveIntakePhotos(appointmentId: string, files: File[]): Promise<string[]> {
+  if (!/^[0-9a-f-]{36}$/.test(appointmentId)) return []
+  const saved: string[] = []
+  for (const [i, file] of files.entries()) {
+    try {
+      const { data } = await processImage(file, 1600)
+      const relative = `intake/${appointmentId}/${i + 1}-${randomUUID().slice(0, 8)}.webp`
+      await writeFile(PRIVATE_DIR, relative, data, false)
+      saved.push(relative)
+    } catch (err) {
+      console.error('[storage] intake photo skipped', err instanceof Error ? err.message : err)
+    }
+  }
+  return saved
+}
+
 /** Save raw bytes (e.g. a generated invoice PDF) to private storage at a fixed path, replacing any file there. */
 export async function putPrivateBytes(relative: string, bytes: Buffer): Promise<void> {
   await writeFile(PRIVATE_DIR, relative, bytes, true)

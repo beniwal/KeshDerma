@@ -5,7 +5,7 @@ import { href } from '@/i18n/config'
 import { getClinic } from '@/lib/settings'
 import { getGalleryMedia } from '@/lib/data/media'
 import { tx } from '@/lib/i18n-text'
-import { pageMetadata, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { ButtonLink } from '@/components/ui/Button'
 import { Section } from '@/components/ui/primitives'
 import { Emblem } from '@/components/ui/brand'
@@ -15,7 +15,7 @@ import { GalleryBrowser, type GalleryItem } from '@/components/marketing/Gallery
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = t.pages.gallery.meta
-  return pageMetadata({ locale, path: '/gallery', title: m.title, description: withCity(m.description, clinic.address.city) })
+  return pageMetadata({ locale, path: '/gallery', title: m.title, description: withCity(m.description, placeOf(clinic)) })
 }
 
 export default async function GalleryPage() {

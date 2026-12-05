@@ -13,8 +13,8 @@
   },
   "conditions": {
     "crumb": "Conditions",
-    "metaTitle": "Hair & Skin Conditions We Treat in {city}",
-    "metaDescription": "Doctor-led Ayurvedic care in {city} for hair fall, alopecia areata, dandruff, premature greying, acne, pigmentation, eczema and psoriasis. Understand your condition and how we can help.",
+    "metaTitle": "Hair, Skin & Allergy Conditions We Treat – Online Ayurvedic Consultation",
+    "metaDescription": "Doctor-led online Ayurvedic care for hair fall, dandruff, greying, acne, pigmentation, eczema, psoriasis, urticaria, warts, cracked heels, nail and other Kshudra Roga skin conditions.",
     "eyebrow": "Conditions we care for",
     "title": "Hair and skin conditions",
     "lead": "Each condition has its own causes, look-alikes and plan. Read about yours, then let the doctor confirm the diagnosis and build a plan around your Prakriti.",
@@ -28,12 +28,30 @@
     "empty": "Condition guides are being prepared. Please call or WhatsApp us to discuss your concern.",
     "notSureEyebrow": "Not sure what you have?",
     "notSureTitle": "Many hair and skin problems look alike",
-    "notSureBody": "Dandruff can be mistaken for psoriasis, and rosacea for acne. A consultation with the doctor, in the clinic or by video, is the surest way to know what you are dealing with.",
+    "notSureBody": "Dandruff can be mistaken for psoriasis, and rosacea for acne. A video consultation with the doctor, with clear photos of the affected area, is the surest way to know what you are dealing with.",
     "notSurePoints": [
       "A detailed history and examination",
-      "Trichoscopy or tests only when they are needed",
+      "Tests only when they are needed",
       "A clear explanation of what is realistic"
-    ]
+    ],
+    "bodyMap": {
+      "eyebrow": "Kshudra Roga & Kushtha",
+      "title": "Where skin and hair conditions appear",
+      "lead": "Ayurveda names skin and hair conditions by how and where they appear on the body. These maps, used in routine physical examination, help you find a term you may have heard. Tap a map to open it full size.",
+      "tabsLabel": "Choose a body map",
+      "tabs": {
+        "male": "Male",
+        "female": "Female",
+        "child": "Child"
+      },
+      "alt": {
+        "male": "Front and back of an adult male body, labelled with where Ayurvedic skin and hair conditions such as Khalitya, Darunaka, Yuvan Pidika, Vyanga, Nilika, Dadru, Vicharchika, Padadari and Kadara appear.",
+        "female": "Front and back of an adult female body, labelled with where Ayurvedic skin and hair conditions such as Palitya, Arunshika, Yuvan Pidika, Svitra, Naccha, Kunakha, Alasa, Padadari and Kadara appear.",
+        "child": "Front and back of a child, labelled with where Ayurvedic skin conditions such as Indralupta, Palitya, Arunshika, Darunaka, Svitra, Dadru, Kitibha, Alasa and Vipadika appear."
+      },
+      "open": "Open full size",
+      "note": "Educational illustrations, not a diagnosis. Only a doctor's assessment can confirm what a patch on your skin is."
+    }
   },
   "treatments": {
     "crumb": "Treatments",
@@ -41,7 +59,7 @@
     "metaDescription": "Shirodhara, Nasya, scalp therapies, Mukha Lepa, Virechana and leech therapy in {city}, given after a doctor's assessment. What each therapy involves and who it suits.",
     "eyebrow": "Therapies",
     "title": "Ayurvedic therapies for hair and skin",
-    "lead": "Classical therapies, given in the clinic by trained therapists under the doctor's supervision. They are chosen after your consultation and are always part of a wider plan.",
+    "lead": "Classical therapies, recommended and confirmed by the doctor after your online consultation, and given by trained therapists at our partner centre in New Delhi. They are always part of a wider plan.",
     "keshTitle": "For the hair and scalp",
     "keshLead": "Head and scalp therapies that support the hair roots, the scalp and a calm mind.",
     "dermaTitle": "For the skin",
@@ -82,7 +100,7 @@
     "book": "Book a consultation",
     "whatsapp": "Ask on WhatsApp",
     "waTopic": "I would like to know about: {title}",
-    "consultModes": "In the clinic or by video"
+    "consultModes": "By video, from home"
   },
   "nav": {
     "overview": "Overview",
@@ -143,7 +161,10 @@
     "durationTitle": "Sessions and duration",
     "conditionsEyebrow": "Used for",
     "conditionsTitle": "Conditions this therapy may help with",
-    "conditionsLead": "Always as part of a plan, and only when the doctor finds it suitable."
+    "conditionsLead": "Always as part of a plan, and only when the doctor finds it suitable.",
+    "whereEyebrow": "Where it is given",
+    "whereTitle": "Confirmed by the doctor, given at our partner centre in New Delhi",
+    "whereLead": "Your online consultation comes first: the doctor decides whether this therapy suits you, how many sessions you need and what to do before and after, and confirms your treatment plan with you. The therapy itself is given by trained therapists at our partner centre."
   },
   "faq": {
     "eyebrow": "Questions",
@@ -154,7 +175,7 @@
   "cta": {
     "eyebrow": "Talk to the doctor",
     "title": "Take the first step with a consultation",
-    "lead": "Book a visit to the clinic or a video consultation. If you are unsure, send us a message and we will help you choose.",
+    "lead": "Book a video consultation from home. If you are unsure, send us a message and we will help you choose.",
     "book": "Book a consultation",
     "whatsapp": "Chat on WhatsApp"
   },

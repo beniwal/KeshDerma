@@ -4,6 +4,8 @@ import {
   Droplet,
   Droplets,
   Flower2,
+  Footprints,
+  Hand,
   Layers,
   Leaf,
   ShieldPlus,
@@ -13,6 +15,8 @@ import {
   Sun,
   Waves,
   Wind,
+  Zap,
+  ScanFace,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -32,6 +36,10 @@ export const MARKETING_ICON_NAMES = [
   'leaf',
   'flower-2',
   'shield-plus',
+  'footprints',
+  'hand',
+  'zap',
+  'scan-face',
 ] as const
 
 export type MarketingIconName = (typeof MARKETING_ICON_NAMES)[number]
@@ -54,6 +62,10 @@ const ICONS: Record<MarketingIconName, LucideIcon> = {
   leaf: Leaf,
   'flower-2': Flower2,
   'shield-plus': ShieldPlus,
+  footprints: Footprints,
+  hand: Hand,
+  zap: Zap,
+  'scan-face': ScanFace,
 }
 
 export function isMarketingIconName(name: unknown): name is MarketingIconName {

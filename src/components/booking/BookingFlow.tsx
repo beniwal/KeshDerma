@@ -6,7 +6,7 @@ import { href as localeHref, type Locale } from '@/i18n/config'
 import { dictionaryFor } from '@/i18n/dictionaries'
 import { format, plural } from '@/i18n/translate'
 import { env } from '@/lib/env'
-import { formatHHMM, formatINR, formatISODate } from '@/lib/format'
+import { formatHHMM, formatINR, formatISODate, formatPhone } from '@/lib/format'
 import { tx } from '@/lib/i18n-text'
 import { waLink } from '@/lib/phone'
 import { isISODate } from '@/lib/time'
@@ -14,20 +14,22 @@ import { getServices } from '@/lib/data/clinic'
 import { getBookingSettings, getClinic } from '@/lib/settings'
 import { getAvailability } from '@/lib/booking/data'
 import { allowedPaymentModes } from '@/lib/booking/policy'
-import { createBooking } from '@/app/[locale]/book/actions'
+import { createBooking, saveBookingDetails } from '@/app/[locale]/book/actions'
+import { isOpenLead, leadFromCookie, type BookingLead } from '@/lib/booking/lead'
 import { WhatsAppIcon } from '@/components/ui/brand-icons'
 import { CompactSummary, Notice, StepHeading, Stepper, SummaryCard, type SummaryRow } from './ui'
 import { ServicePicker } from './ServicePicker'
 import { DateStrip } from './DateStrip'
 import { SlotGroups, dateChips, firstOpenDate } from './SlotPicker'
 import { DetailsForm } from './DetailsForm'
+import { PaymentForm } from './PaymentForm'
 
 type Search = Record<string, string | string[] | undefined>
-type Q = { service?: string; mode?: string; date?: string; time?: string }
+type Q = { service?: string; mode?: string; date?: string; time?: string; edit?: string }
 
 export function bookHref(locale: Locale, q: Q, anchor?: string): string {
   const p = new URLSearchParams()
-  for (const k of ['service', 'mode', 'date', 'time'] as const) if (q[k]) p.set(k, q[k]!)
+  for (const k of ['service', 'mode', 'date', 'time', 'edit'] as const) if (q[k]) p.set(k, q[k]!)
   const qs = p.toString()
   return `${localeHref(locale, '/book')}${qs ? `?${qs}` : ''}${anchor ? `#${anchor}` : ''}`
 }
@@ -37,11 +39,11 @@ const one = (sp: Search, k: string) => {
   return typeof v === 'string' ? v : Array.isArray(v) ? v[0] : undefined
 }
 
-function Layout({ stepper, children, aside }: { stepper: ReactNode; children: ReactNode; aside?: ReactNode }) {
+function Layout({ stepper, children, aside, narrow }: { stepper: ReactNode; children: ReactNode; aside?: ReactNode; narrow?: boolean }) {
   return (
-    <div id="flow" className="scroll-mt-24">
+    <div id="flow" className="scroll-mt-28">
       {stepper}
-      <div className={aside ? 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12' : ''}>
+      <div className={aside ? 'grid gap-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12' : narrow ? 'max-w-3xl' : ''}>
         <div className="min-w-0">{children}</div>
         {aside && (
           <div className="hidden lg:block">
@@ -53,13 +55,75 @@ function Layout({ stepper, children, aside }: { stepper: ReactNode; children: Re
   )
 }
 
-/** The request-time part of /book: reads the URL state and renders the current step. */
+/** The details form's fields, from a lead: all of them to edit an open lead, contact details only to start a new one. */
+function savedDetails(lead: BookingLead | null) {
+  if (!lead) return null
+  const open = isOpenLead(lead)
+  return {
+    name: lead.name,
+    phone: lead.phone.replace(/^\+91/, ''),
+    email: lead.email ?? '',
+    previousTreatment: open ? (lead.previous_treatment ?? '') : '',
+    concern: open ? (lead.message ?? '') : '',
+    photoCount: open ? lead.intake_photos.length : 0,
+    consent: open && lead.consent,
+  }
+}
+
+/**
+ * The request-time part of /book: reads the URL state and renders the current step.
+ *  1. Details: who the patient is, previous treatment, the concern and photos. Saved as a booking
+ *     enquiry before anything else, so the clinic can call back if the patient stops there.
+ *  2. Date & time (choosing the consultation first when none is chosen yet).
+ *  3. Payment, which books the time.
+ */
 export async function BookingFlow({ locale, searchParams }: { locale: Locale; searchParams: Promise<Search> }) {
   const sp = await searchParams
   const d = dictionaryFor(locale).booking
-  const steps = [d.steps.service, d.steps.time, d.steps.details, d.steps.done]
+  const steps = [d.steps.details, d.steps.time, d.steps.payment, d.steps.done]
   const stepper = (current: number) => <Stepper steps={steps} current={current} label={d.steps.label} stepOf={d.steps.stepOf} />
-  const [services, clinic] = await Promise.all([getServices(), getClinic()])
+  const [services, clinic, lead] = await Promise.all([getServices(), getClinic(), leadFromCookie()])
+  const chosen: Q = { service: one(sp, 'service'), mode: one(sp, 'mode'), date: one(sp, 'date'), time: one(sp, 'time') }
+
+  // ----------------------------------------------------------------- step 1: details
+  if (!isOpenLead(lead) || one(sp, 'edit') === '1') {
+    const picked = services.find((x) => x.slug === chosen.service)
+    const carry = Object.fromEntries(Object.entries(chosen).filter((e): e is [string, string] => typeof e[1] === 'string'))
+    return (
+      <Layout
+        stepper={stepper(0)}
+        narrow
+        aside={
+          picked ? (
+            <SummaryCard
+              heading={d.summary.heading}
+              rows={[
+                { icon: 'service', label: d.summary.service, value: `${tx(picked.name, locale)} · ${format(d.service.minutes, { n: picked.duration_min })}` },
+                { icon: 'fee', label: d.summary.fee, value: picked.fee_paise > 0 ? formatINR(picked.fee_paise, locale) : d.service.free },
+              ]}
+              changeLabel={d.summary.change}
+            />
+          ) : undefined
+        }
+      >
+        <StepHeading sub={d.details.lead}>{d.details.heading}</StepHeading>
+        <DetailsForm
+          action={saveBookingDetails.bind(null, locale)}
+          carry={carry}
+          saved={savedDetails(lead)}
+          t={d.details}
+          errors={d.errors}
+          privacyHref={localeHref(locale, '/privacy')}
+          whatsappHref={waLink(clinic.whatsapp)}
+          turnstileSiteKey={env.turnstile.siteKey ?? null}
+          locale={locale}
+        />
+      </Layout>
+    )
+  }
+
+  const editHref = bookHref(locale, { ...chosen, edit: '1' }, 'flow')
+  const patientRow: SummaryRow = { icon: 'patient', label: d.summary.patient, value: lead.name, changeHref: editHref }
 
   const servicePicker = (
     <>
@@ -81,14 +145,20 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
           ? service.modes[0]
           : null)
     : null
-  if (!service || !mode) return <Layout stepper={stepper(0)}>{servicePicker}</Layout>
+  if (!service || !mode) {
+    return (
+      <Layout stepper={stepper(1)} aside={<SummaryCard heading={d.summary.heading} rows={[patientRow]} changeLabel={d.summary.change} />}>
+        {servicePicker}
+      </Layout>
+    )
+  }
 
   // Availability is request-time data: never prerendered or cached.
   await connection()
   const avail = await getAvailability(service.slug)
   if (!avail) {
     return (
-      <Layout stepper={stepper(0)}>
+      <Layout stepper={stepper(1)}>
         <div className="mb-6">
           <Notice tone="warn">{d.errors.serviceUnavailable}</Notice>
         </div>
@@ -110,6 +180,7 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
   const timeHref = bookHref(locale, { service: service.slug, mode, date: selectedDate ?? undefined }, 'flow')
 
   const baseRows: SummaryRow[] = [
+    patientRow,
     { icon: 'service', label: d.summary.service, value: `${serviceName} · ${format(d.service.minutes, { n: service.duration_min })}`, changeHref: serviceHref },
     { icon: mode === 'video' ? 'video' : 'mode', label: d.summary.mode, value: modeLabel },
   ]
@@ -119,7 +190,7 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
   ]
   const footer = mode === 'video' ? d.summary.videoNote : `${clinic.address.line1}, ${clinic.address.city}`
 
-  // ----------------------------------------------------------------- step 3: details
+  // ----------------------------------------------------------------- step 3: payment
   if (day && slot?.available) {
     const whenRows: SummaryRow[] = [
       { icon: 'date', label: d.summary.date, value: formatISODate(day.date, 'weekdayDate', locale), changeHref: timeHref },
@@ -139,8 +210,18 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
             changeLabel={d.summary.change}
           />
         </div>
-        <StepHeading sub={d.details.lead}>{d.details.heading}</StepHeading>
-        <DetailsForm
+        <StepHeading sub={d.confirm.lead}>{d.confirm.heading}</StepHeading>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3.5">
+          <p className="min-w-0 text-[0.95rem]">
+            <span className="block text-xs text-muted">{d.confirm.bookingFor}</span>
+            <span className="font-semibold text-ink">{lead.name}</span>
+            <span className="text-muted"> · {formatPhone(lead.phone)}{lead.email ? ` · ${lead.email}` : ''}</span>
+          </p>
+          <Link href={editHref} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-green-900 hover:border-green-700">
+            {d.confirm.edit}
+          </Link>
+        </div>
+        <PaymentForm
           action={createBooking.bind(null, locale)}
           hidden={{ service: service.slug, mode, start: slot.start }}
           paymentOptions={allowedPaymentModes(service, mode)}
@@ -149,9 +230,8 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
           t={d.details}
           errors={d.errors}
           pickAnotherHref={timeHref}
-          privacyHref={localeHref(locale, '/privacy')}
-          turnstileSiteKey={env.turnstile.siteKey ?? null}
-          locale={locale}
+          detailsHref={editHref}
+          whatsappHref={waLink(clinic.whatsapp)}
         />
       </Layout>
     )

@@ -208,6 +208,8 @@ export function rescheduleAppointment(
           hold_expires_at: old.status === 'confirmed' ? null : booked.hold_expires_at,
           fee_paise: old.fee_paise,
           internal_notes: old.internal_notes,
+          previous_treatment: old.previous_treatment,
+          intake_photos: old.intake_photos,
         })
         .where(eq(appointments.id, booked.id))
         .returning()

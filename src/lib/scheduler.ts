@@ -11,6 +11,8 @@ type Job = { path: string; due: (minute: number, hour: number) => boolean }
 const JOBS: Job[] = [
   // Release unpaid booking holds.
   { path: '/api/cron/expire-holds', due: () => true },
+  // Alert the front desk to online bookings left unfinished, so they can call the patient back.
+  { path: '/api/cron/booking-follow-ups', due: (m) => m % 5 === 2 },
   // WhatsApp/email reminders before appointments.
   { path: '/api/cron/reminders', due: (m) => m % 10 === 0 },
   // Publish scheduled blog posts.
@@ -31,7 +33,7 @@ export function startScheduler(): void {
   const secret = process.env.CRON_SECRET?.trim()
   if (process.env.DISABLE_SCHEDULER === '1') return
   if (!secret) {
-    console.warn('[scheduler] CRON_SECRET is not set, so scheduled jobs (reminders, hold expiry, scheduled posts, reviews, push receipts, app clean-up) will not run.')
+    console.warn('[scheduler] CRON_SECRET is not set, so scheduled jobs (reminders, hold expiry, unfinished-booking alerts, scheduled posts, reviews, push receipts, app clean-up) will not run.')
     return
   }
   globalForScheduler.keshdermaScheduler = true

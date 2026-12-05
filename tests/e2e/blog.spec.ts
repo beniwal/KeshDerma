@@ -48,7 +48,7 @@ test.describe('public blog', () => {
   test('post page: author, review, TOC, FAQ, disclaimer and structured data', async ({ page }) => {
     await page.goto('/en/blog/hair-fall-in-monsoon-ayurvedic-guide')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Hair Fall in Monsoon/)
-    await expect(page.getByText(/Medically reviewed by Dr\. Devendra on/)).toBeVisible()
+    await expect(page.getByText(/Medically reviewed by Dr\. Devendra Singh on/)).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Reading progress' })).toBeAttached()
     await expect(page.getByRole('heading', { name: 'Frequently asked questions' })).toBeVisible()
     await expect(page.locator('#disclaimer')).toContainText('Medical disclaimer')

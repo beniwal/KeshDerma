@@ -50,7 +50,7 @@ Service: {{2}}
 Date & time: {{3}}
 Booking ref: {{4}}
 
-Please arrive 10 minutes early. You can reschedule or cancel online using the button below.
+Please join your video consultation a few minutes early. You can reschedule or cancel online using the button below.
 ```
 Button text: `Manage booking`
 
@@ -62,19 +62,19 @@ Button text: `Manage booking`
 तारीख़ और समय: {{3}}
 बुकिंग नंबर: {{4}}
 
-कृपया 10 मिनट पहले पहुँचें। नीचे दिए बटन से आप ऑनलाइन समय बदल या रद्द कर सकते हैं।
+कृपया अपने वीडियो परामर्श में कुछ मिनट पहले जुड़ें। नीचे दिए बटन से आप ऑनलाइन समय बदल या रद्द कर सकते हैं।
 ```
 Button text: `बुकिंग देखें`
 
 ## booking_received
 
-**When it is sent:** the booking is made and the fee is paid at the clinic. This covers pay-at-clinic online bookings, phone and walk-in bookings when the desk ticks "send confirmation", and online holds that the patient switched to pay at the clinic.
+**When it is sent:** the booking is made and the fee is paid later, by a payment link the clinic sends before the consultation. This covers pay-later online bookings, phone bookings when the desk ticks "send confirmation", and online holds that the patient switched to paying later.
 
 **Variables:** the same as `booking_confirmed`.
 
 **Button:** URL "Manage booking", suffix = the manage token.
 
-> The comment for `booking_received` in `src/lib/notify/whatsapp.ts` does not mention a button. Our code does send one, because pay-at-clinic patients need the reschedule and cancel link too. Create this template **with** the button.
+> The comment for `booking_received` in `src/lib/notify/whatsapp.ts` does not mention a button. Our code does send one, because pay-later patients need the reschedule and cancel link too. Create this template **with** the button.
 
 **English**
 ```
@@ -84,7 +84,7 @@ Service: {{2}}
 Date & time: {{3}}
 Booking ref: {{4}}
 
-Please pay the consultation fee at reception when you arrive. Need to change the time? Use the button below.
+We will send you a secure payment link for the consultation fee before your appointment. Need to change the time? Use the button below.
 ```
 Button text: `Manage booking`
 
@@ -96,7 +96,7 @@ Button text: `Manage booking`
 तारीख़ और समय: {{3}}
 बुकिंग नंबर: {{4}}
 
-कृपया पहुँचने पर रिसेप्शन पर परामर्श शुल्क का भुगतान करें। समय बदलना है? नीचे दिए बटन का उपयोग करें।
+परामर्श शुल्क के लिए हम अपॉइंटमेंट से पहले आपको सुरक्षित भुगतान लिंक भेजेंगे। समय बदलना है? नीचे दिए बटन का उपयोग करें।
 ```
 Button text: `बुकिंग देखें`
 
@@ -108,7 +108,7 @@ Button text: `बुकिंग देखें`
 
 - `{{1}}` first name
 - `{{2}}` date and time
-- `{{3}}` the clinic address; for video consultations, "Video consultation. The link will be sent on WhatsApp."
+- `{{3}}` for video consultations (all of them now), "Video consultation. The link will be sent on WhatsApp."
 
 **Button:** URL "Manage booking", suffix = the manage token.
 
@@ -118,7 +118,7 @@ Hello {{1}}, a reminder of your appointment at KeshDerma Clinic on {{2}}.
 
 Where: {{3}}
 
-Please bring any previous prescriptions or reports. Can't make it? Reschedule or cancel with the button below.
+Please keep any previous prescriptions or reports ready to share. Can't make it? Reschedule or cancel with the button below.
 ```
 Button text: `Manage booking`
 
@@ -128,7 +128,7 @@ Button text: `Manage booking`
 
 स्थान: {{3}}
 
-कृपया पुराने पर्चे या रिपोर्ट साथ लाएँ। नहीं आ पाएँगे? नीचे दिए बटन से समय बदलें या रद्द करें।
+कृपया पुराने पर्चे या रिपोर्ट दिखाने के लिए तैयार रखें। नहीं जुड़ पाएँगे? नीचे दिए बटन से समय बदलें या रद्द करें।
 ```
 Button text: `बुकिंग देखें`
 
@@ -145,13 +145,13 @@ Button text: `बुकिंग देखें`
 
 **English**
 ```
-Hello {{1}}, see you today at {{2}} at KeshDerma Clinic. Please arrive 10 minutes early.
+Hello {{1}}, your video consultation with KeshDerma Clinic is today at {{2}}. Please join a few minutes early from a quiet, well-lit place.
 ```
 Button text: `Manage booking`
 
 **Hindi**
 ```
-नमस्ते {{1}}, आज {{2}} बजे केशडर्मा क्लिनिक में आपसे मुलाक़ात होगी। कृपया 10 मिनट पहले पहुँचें।
+नमस्ते {{1}}, केशडर्मा क्लिनिक के साथ आपका वीडियो परामर्श आज {{2}} बजे है। कृपया कुछ मिनट पहले किसी शांत और अच्छी रोशनी वाली जगह से जुड़ें।
 ```
 Button text: `बुकिंग देखें`
 
@@ -299,7 +299,7 @@ Your receipt has also been emailed to you if we have your email address.
 
 **English**
 ```
-Hello {{1}}, thank you for visiting KeshDerma Clinic. We hope your consultation went well.
+Hello {{1}}, thank you for consulting KeshDerma Clinic. We hope your consultation went well.
 
 Could you spare a minute to tell us about your experience? It helps us care for you better.
 ```
@@ -307,7 +307,7 @@ Button text: `Share feedback`
 
 **Hindi**
 ```
-नमस्ते {{1}}, केशडर्मा क्लिनिक आने के लिए धन्यवाद। आशा है आपका परामर्श अच्छा रहा।
+नमस्ते {{1}}, केशडर्मा क्लिनिक से परामर्श के लिए धन्यवाद। आशा है आपका परामर्श अच्छा रहा।
 
 क्या आप एक मिनट निकालकर अपना अनुभव बता सकते हैं? इससे हमें आपकी बेहतर देखभाल करने में मदद मिलती है।
 ```
@@ -315,7 +315,7 @@ Button text: `अपनी राय दें`
 
 ## staff_alert
 
-**When it is sent:** to reception (`RECEPTION_WHATSAPP`, or the clinic's WhatsApp number if that is not set) for new online bookings, payments, patient cancellations and reschedules, payment conflicts, and refunds that could not start.
+**When it is sent:** to reception (`RECEPTION_WHATSAPP`, or the clinic's WhatsApp number if that is not set) for new online bookings, online bookings left unfinished (the patient gave their details but did not book or pay), payments, patient cancellations and reschedules, payment conflicts, and refunds that could not start.
 
 **Variables:** `{{1}}` the alert text, one line, at most 900 characters.
 
@@ -327,7 +327,7 @@ Button text: `अपनी राय दें`
 KeshDerma front desk: {{1}}
 ```
 
-Example of `{{1}}`: `New online booking AB12CD34: Asha Verma (+919876543210) · Hair & Scalp Consultation · 9 Nov 10:00 am · pay at clinic ₹500`
+Example of `{{1}}`: `New online booking AB12CD34: Asha Verma (+919876543210) · Hair & Scalp Consultation · 9 Nov 10:00 am · pay later ₹500`
 
 ---
 
