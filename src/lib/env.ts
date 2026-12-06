@@ -49,7 +49,10 @@ export const env = {
     appSecret: opt('WHATSAPP_APP_SECRET'),
     templateLang: opt('WHATSAPP_TEMPLATE_LANG') ?? 'en',
   },
+  // Fallback email settings, used until they are saved in Admin → Settings → Email.
+  // DISABLE_EMAIL=1 turns email off whatever is saved (test runs).
   email: {
+    disabled: ['1', 'true'].includes(opt('DISABLE_EMAIL') ?? ''),
     host: opt('SMTP_HOST'),
     port: Number(opt('SMTP_PORT')) || 587,
     // 465 is implicit TLS; 587 and 25 upgrade with STARTTLS.
@@ -93,9 +96,6 @@ export const integrations = {
   },
   get whatsapp() {
     return Boolean(env.whatsapp.token && env.whatsapp.phoneNumberId)
-  },
-  get email() {
-    return Boolean(env.email.host && env.email.from)
   },
   get googleCalendar() {
     return Boolean(env.google.serviceAccountEmail && env.google.serviceAccountKey)

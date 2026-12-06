@@ -71,4 +71,43 @@ test.describe('owner settings', () => {
       await expect(page.getByRole('status')).toContainText('Website settings saved')
     }
   })
+
+  test('email settings are saved from admin with the password encrypted, never shown or audited', async ({ page }) => {
+    const [before] = await sql<{ value: string; updated_by: string | null; updated_at: string }>("select value, updated_by, updated_at from settings where key = 'email'")
+    const password = `e2e-pass-${Date.now()}`
+    try {
+      await signInOwner(page)
+      await page.goto('/admin/settings/email')
+      await page.fill('input[name=host]', 'smtp.e2e.invalid')
+      await page.fill('input[name=port]', '587')
+      await page.fill('input[name=user]', 'e2e@keshderma.local')
+      await page.fill('input[name=password]', password)
+      await page.fill('input[name=fromAddress]', '')
+      await page.fill('input[name=receptionEmail]', 'desk@keshderma.local')
+      await page.getByRole('button', { name: 'Save email settings' }).click()
+      await expect(page.getByRole('status')).toContainText('Email settings saved')
+
+      const [row] = await sql<{ value: string }>("select value from settings where key = 'email'")
+      const saved = JSON.parse(row.value) as { host: string; user: string; password: string; receptionEmail: string }
+      expect(saved).toMatchObject({ host: 'smtp.e2e.invalid', user: 'e2e@keshderma.local', receptionEmail: 'desk@keshderma.local' })
+      expect(saved.password).toMatch(/^v1\./)
+      expect(row.value).not.toContain(password)
+
+      const [audit] = await sql<{ after: string }>("select after from audit_log where entity = 'settings' and entity_id = 'email' order by id desc limit 1")
+      expect(audit.after).not.toContain(password)
+      expect(audit.after).not.toContain(saved.password)
+
+      // The page never sends the password back; an empty field keeps it.
+      await page.reload()
+      await expect(page.locator('input[name=password]')).toHaveValue('')
+      expect(await page.content()).not.toContain(password)
+      await page.getByRole('button', { name: 'Save email settings' }).click()
+      await expect(page.getByRole('status')).toContainText('Email settings saved')
+      const [kept] = await sql<{ value: string }>("select value from settings where key = 'email'")
+      expect((JSON.parse(kept.value) as { password: string }).password).toBe(saved.password)
+    } finally {
+      if (before) await sql("update settings set value = ?, updated_by = ?, updated_at = ? where key = 'email'", [before.value, before.updated_by, before.updated_at])
+      else await sql("delete from settings where key = 'email'")
+    }
+  })
 })

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { requireRole } from '@/lib/auth/staff'
 import { integrations } from '@/lib/env'
+import { emailConfigured } from '@/lib/email-settings'
 import { PageHeader, StatusChip, Chip, EmptyState, Pagination, Input, Select } from '@/components/admin/ui'
 import { formatDate } from '@/lib/format'
 import { ActionForm } from '@/components/booking/admin/forms'
@@ -35,10 +36,10 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
         title="Messages log"
         description="Every WhatsApp, email and app push the system sent: confirmations, reminders, receipts and alerts. Delivery updates arrive from WhatsApp and Expo automatically."
       />
-      {(!integrations.whatsapp || !integrations.email) && (
+      {(!integrations.whatsapp || !emailConfigured()) && (
         <p className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-4 py-2.5 text-sm text-gold-800">
           {!integrations.whatsapp && 'WhatsApp is not configured, so messages are logged as “skipped”. '}
-          {!integrations.email && 'Email is not configured, so emails are logged as “skipped”.'}
+          {!emailConfigured() && 'Email is not configured, so emails are logged as “skipped”.'}
         </p>
       )}
       {failed > 0 && !status && (

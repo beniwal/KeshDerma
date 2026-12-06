@@ -25,8 +25,8 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: true,
         timeout: 120_000,
-        // Email off, so tests never send real mail (Next keeps variables already in the environment,
-        // even empty ones, over .env.local).
-        env: { SMTP_HOST: '' },
+        // Email off, so tests never send real mail, even with settings saved in Admin → Settings →
+        // Email (Next keeps variables already in the environment, even empty ones, over .env.local).
+        env: { SMTP_HOST: '', DISABLE_EMAIL: '1' },
       },
 })

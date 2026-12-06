@@ -2,6 +2,7 @@ import 'server-only'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db, appointments, patients, payments } from '@/lib/db'
 import { env } from '@/lib/env'
+import { receptionEmail } from '@/lib/email-settings'
 import { getClinicFresh } from '@/lib/settings'
 import type { ClinicSettings } from '@/lib/settings-schema'
 import { tx } from '@/lib/i18n-text'
@@ -172,9 +173,10 @@ export async function sendStaffAlert(text: string, appointmentId: string | null)
   const clinic = await getClinicFresh()
   const to = env.receptionWhatsapp ?? clinic.whatsapp
   await sendWa(to, whatsapp.staffAlert(text), appointmentId)
-  if (env.email.receptionEmail) {
+  const reception = receptionEmail()
+  if (reception) {
     const adminUrl = `${env.siteUrl}/admin/appointments${appointmentId ? `/${appointmentId}` : ''}`
-    await notifyEmail(env.email.receptionEmail, 'staff_alert', staffAlertEmail(text, adminUrl, clinicContact(clinic), env.siteUrl), {
+    await notifyEmail(reception, 'staff_alert', staffAlertEmail(text, adminUrl, clinicContact(clinic), env.siteUrl), {
       appointmentId,
     })
   }

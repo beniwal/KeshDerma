@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/db/errors'
 import { guardPublicForm } from '@/lib/security/guard'
 import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
+import { receptionEmail } from '@/lib/email-settings'
 import { formatPhone } from '@/lib/format'
 import { notifyEmail, notifyWhatsApp } from '@/lib/notify'
 import { pushToStaff } from '@/lib/notify/staff-push'
@@ -118,7 +119,8 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
       )
       await pushToStaff({ kind: 'enquiry', body: `${data.name} · ${CONCERN_EN[data.concern]} · call ${TIME_EN[data.preferredTime]}`, enquiryId: row.id })
       await notifyWhatsApp(env.receptionWhatsapp ?? clinic.whatsapp, 'staff_alert', [summary])
-      if (env.email.receptionEmail) {
+      const reception = receptionEmail()
+      if (reception) {
         const adminUrl = `${env.siteUrl}/admin/enquiries/${row.id}`
         const { html, text } = emailLayout({
           preheader: `Call-back request from ${data.name}`,
@@ -137,7 +139,7 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
           footer: `${clinic.name} · website enquiry alert`,
           siteUrl: env.siteUrl,
         })
-        await notifyEmail(env.email.receptionEmail, 'staff_enquiry', {
+        await notifyEmail(reception, 'staff_enquiry', {
           subject: `[KeshDerma] Call-back request: ${data.name}`,
           html,
           text,

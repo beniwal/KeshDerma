@@ -1,44 +1,69 @@
 import 'server-only'
 import nodemailer, { type Transporter } from 'nodemailer'
-import { env } from '@/lib/env'
+import { getEmailConfig, type EmailConfig } from '@/lib/email-settings'
 
 export type EmailAttachment = { filename: string; content: Buffer | string; contentType?: string }
 
-let transporter: Transporter | undefined
+// Reused while the settings stay the same; a change in Admin → Settings → Email makes a new one.
+let cached: { key: string; transporter: Transporter } | undefined
 
-function transport(): Transporter {
-  if (!transporter) {
-    const s = env.email
-    transporter = nodemailer.createTransport({
-      host: s.host,
-      port: s.port,
-      secure: s.secure,
-      auth: s.user ? { user: s.user, pass: s.password } : undefined,
-      connectionTimeout: 15_000,
-      greetingTimeout: 15_000,
-      socketTimeout: 30_000,
-    })
+function transport(c: EmailConfig): Transporter {
+  const key = JSON.stringify([c.host, c.port, c.secure, c.user, c.password])
+  if (cached?.key !== key) {
+    cached?.transporter.close()
+    cached = { key, transporter: createTransport(c) }
   }
-  return transporter
+  return cached.transporter
 }
 
-/** Send over SMTP (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, MAIL_FROM). */
-export async function sendEmail(
-  to: string,
-  message: { subject: string; html: string; text: string; attachments?: EmailAttachment[] },
-): Promise<{ ok: boolean; id?: string; error?: string }> {
+function createTransport(c: EmailConfig): Transporter {
+  return nodemailer.createTransport({
+    host: c.host,
+    port: c.port,
+    secure: c.secure,
+    auth: c.user ? { user: c.user, pass: c.password } : undefined,
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 30_000,
+  })
+}
+
+type Message = { subject: string; html: string; text: string; attachments?: EmailAttachment[] }
+
+async function send(t: Transporter, from: string, to: string, message: Message) {
+  const info = await t.sendMail({
+    from,
+    to,
+    subject: message.subject,
+    html: message.html,
+    text: message.text,
+    attachments: message.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
+  })
+  return info.messageId as string
+}
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+/** Send with the email settings in use (Admin → Settings → Email, or else SMTP_* variables). */
+export async function sendEmail(to: string, message: Message): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const c = getEmailConfig()
   try {
-    const info = await transport().sendMail({
-      from: env.email.from,
-      to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      attachments: message.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
-    })
-    return { ok: true, id: info.messageId }
+    return { ok: true, id: await send(transport(c), c.from, to, message) }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    return { ok: false, error: errorText(err) }
+  }
+}
+
+/** Log in and send one message with the given settings, without caching them (admin "Send test email"). */
+export async function sendTestEmail(c: EmailConfig, to: string, message: Message): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const t = createTransport(c)
+  try {
+    await t.verify()
+    return { ok: true, id: await send(t, c.from, to, message) }
+  } catch (err) {
+    return { ok: false, error: errorText(err) }
+  } finally {
+    t.close()
   }
 }
 

@@ -7,6 +7,7 @@ const ITEMS = [
   { key: 'booking', label: 'Booking policy', href: '/admin/settings/booking' },
   { key: 'site', label: 'Website', href: '/admin/settings/site' },
   { key: 'staff', label: 'Staff', href: '/admin/settings/staff' },
+  { key: 'email', label: 'Email', href: '/admin/settings/email' },
   { key: 'integrations', label: 'Integrations', href: '/admin/settings/integrations' },
   { key: 'audit', label: 'Audit log', href: '/admin/settings/audit' },
 ]

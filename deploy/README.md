@@ -239,7 +239,14 @@ Plesk.
 
 With SMTP set up, the site sends booking confirmations, receipts and invoices, reminders, staff
 invitations and password resets. Without it, emails are logged as "skipped" in **Admin → Messages
-log**, and invitation links still show to the owner. The settings go in `APP_ENV_FILE`:
+log**, and invitation links still show to the owner.
+
+Set it up in **Admin → Settings → Email** (owner only): server, port, username, app password, From
+address and the reception email for staff alerts. **Send test email** tries the form's values and
+emails you. The password is stored encrypted with a key derived from `APP_TOKEN_SECRET`; if that
+secret changes, enter the password again.
+
+Until something is saved there, the site falls back to these variables in `APP_ENV_FILE`:
 
 ```bash
 SMTP_HOST=smtp.gmail.com
@@ -249,10 +256,10 @@ SMTP_PASSWORD='app-password'
 MAIL_FROM=clinic@gmail.com  # a bare address is sent as "KeshDerma Clinic <address>"
 ```
 
-- **Gmail / Google Workspace:** `smtp.gmail.com`, your address as `SMTP_USER`, and an app password
-  (Google Account → Security → App passwords) as `SMTP_PASSWORD`.
+- **Gmail / Google Workspace:** `smtp.gmail.com`, your address as the username, and an app password.
+  Turn on 2-Step Verification first, then create one at myaccount.google.com/apppasswords.
 - **Plesk mailbox:** create e.g. `no-reply@<DOMAIN>` under **Mail**, use the server's mail hostname as
-  `SMTP_HOST`, and turn on DKIM and check SPF, otherwise mail may land in spam.
+  the server, and turn on DKIM and check SPF, otherwise mail may land in spam.
 
 ## Data and backups
 

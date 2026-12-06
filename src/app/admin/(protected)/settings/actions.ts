@@ -10,7 +10,7 @@ import type { Json } from '@/lib/db/types'
 import { sendPasswordLink } from '@/lib/auth/links'
 import { getAppSession, revokeAppSession, revokeStaffAppSessions } from '@/lib/auth/app-sessions'
 import { audit } from '@/lib/audit'
-import { integrations } from '@/lib/env'
+import { emailConfigured } from '@/lib/email-settings'
 import { TAGS } from '@/lib/cache-tags'
 import { normalizePhone } from '@/lib/phone'
 import {
@@ -135,7 +135,7 @@ function activeOwnerCount(): number {
 }
 
 function linkSent(email: string, link: string): InviteState {
-  const message = integrations.email
+  const message = emailConfigured()
     ? `Invitation sent to ${email}. You can also share this link (valid 72 hours): ${link}`
     : `Email is not set up, so share this link with ${email} yourself (valid 72 hours): ${link}`
   return { ...success(message), link }

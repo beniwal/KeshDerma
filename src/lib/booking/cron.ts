@@ -1,5 +1,6 @@
 import 'server-only'
 import { env } from '@/lib/env'
+import { receptionEmail } from '@/lib/email-settings'
 import { safeEqual, sha256 } from '@/lib/security/tokens'
 import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm'
 import { db, appointments } from '@/lib/db'
@@ -101,8 +102,9 @@ export async function runLeadFollowUps(now: Date = new Date()) {
       await pushToStaff({ kind: 'enquiry', title: 'Unfinished booking', body: text, enquiryId: lead.id })
       const wa = whatsapp.staffAlert(text)
       await notifyWhatsApp(to, wa.template, wa.params)
-      if (env.email.receptionEmail) {
-        await notifyEmail(env.email.receptionEmail, 'staff_alert', staffAlertEmail(text, adminUrl, clinicContact(clinic), env.siteUrl))
+      const reception = receptionEmail()
+      if (reception) {
+        await notifyEmail(reception, 'staff_alert', staffAlertEmail(text, adminUrl, clinicContact(clinic), env.siteUrl))
       }
       result.alerted++
     } catch (err) {

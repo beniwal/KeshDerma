@@ -56,7 +56,7 @@ The admin panel is at http://localhost:3100/admin. Staff invitation and password
 
 Without API keys, WhatsApp, email, Razorpay, Google and Turnstile run in development mode:
 
-- **Messages:** they are logged and recorded as "skipped" in Admin → Messages log. With `SMTP_*` set, emails really go out.
+- **Messages:** they are logged and recorded as "skipped" in Admin → Messages log. Once email is set up in Admin → Settings → Email (or `SMTP_*` is set), emails really go out.
 - **Payments:** a clearly labelled payment simulator replaces Razorpay Checkout.
 
 ## Scripts
@@ -79,7 +79,7 @@ Without API keys, WhatsApp, email, Razorpay, Google and Turnstile run in develop
 
 - The end-to-end tests run against the dev server on port 3100. They reuse it if it is already running.
 - Run one Playwright process at a time. All specs share one local database, the owner's two-factor secret and the per-IP rate limits on sign-in and public forms.
-- The test server starts with email turned off (`SMTP_HOST` empty), so tests never send real email.
+- The test server starts with email turned off (`DISABLE_EMAIL=1`), so tests never send real email, even with settings saved in admin.
 - Playwright writes its output to `.tmp/test-results`.
 - Tailwind scans `src/` only (`@import "tailwindcss" source("../")` in `globals.css`). Text in docs or test output that looks like a class name can't break the CSS build.
 - Run `pnpm db:reset` before a full run if earlier runs left data behind.

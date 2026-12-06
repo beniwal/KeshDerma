@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { db, notification_log } from '@/lib/db'
 import { errorMessage } from '@/lib/db/errors'
 import { integrations } from '@/lib/env'
+import { emailConfigured } from '@/lib/email-settings'
 import type { Json } from '@/lib/db/types'
 import { sendWhatsAppTemplate, type WhatsAppTemplateName } from './whatsapp'
 import { sendEmail, type EmailAttachment } from './email'
@@ -99,7 +100,7 @@ export async function notifyEmail(
     payload: { subject: message.subject, attachments: (message.attachments ?? []).map((a) => a.filename) },
     ...links,
   })
-  if (!integrations.email) {
+  if (!emailConfigured()) {
     console.info(`[notify:email:dev] → ${to} "${message.subject}"`)
     await logFinish(logId, 'skipped', { error: 'Email not configured (development)' })
     return { ok: true, logId }

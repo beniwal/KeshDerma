@@ -5,6 +5,8 @@ import { env, integrations } from '@/lib/env'
 import { db, google_review_snapshots, notification_log, payment_events } from '@/lib/db'
 import { Card, Chip } from '@/components/admin/ui'
 import { CopyButton } from '@/components/admin/client'
+import Link from 'next/link'
+import { emailConfigured } from '@/lib/email-settings'
 import { formatDate } from '@/lib/format'
 
 export const metadata: Metadata = { title: 'Integrations' }
@@ -15,7 +17,9 @@ type Item = {
   ok: boolean
   mode?: string
   purpose: string
-  vars: string[]
+  vars?: string[]
+  /** Set up in admin instead of environment variables. */
+  settingsHref?: string
   urls?: { label: string; url: string }[]
   note?: string
 }
@@ -63,10 +67,10 @@ export default async function IntegrationsPage() {
     },
     {
       name: 'Email (SMTP)',
-      ok: integrations.email,
+      ok: emailConfigured(),
       purpose: 'Confirmation emails with calendar invites, receipts and invoices, plus staff invitations and password resets.',
-      vars: ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'MAIL_FROM', 'RECEPTION_EMAIL'],
-      note: 'With Gmail, SMTP_PASSWORD is an app password (Google Account → Security → App passwords). With your own domain, set up SPF and DKIM so emails don\u2019t land in spam.',
+      settingsHref: '/admin/settings/email',
+      note: 'With your own domain, set up SPF and DKIM so emails don\u2019t land in spam.',
     },
     {
       name: 'Google Calendar',
@@ -106,14 +110,23 @@ export default async function IntegrationsPage() {
           actions={<Chip tone={it.ok ? 'green' : 'gold'}>{it.ok ? (it.mode ? `connected · ${it.mode}` : 'connected') : 'not configured'}</Chip>}
         >
           <p className="text-sm text-muted">{it.purpose}</p>
-          <p className="mt-3 text-xs font-semibold tracking-wide text-muted uppercase">Environment variables</p>
-          <ul className="mt-1 flex flex-wrap gap-1.5">
-            {it.vars.map((v) => (
-              <li key={v}>
-                <code className="rounded bg-cream px-1.5 py-0.5 text-xs">{v}</code>
-              </li>
-            ))}
-          </ul>
+          {it.settingsHref && (
+            <Link href={it.settingsHref} className="mt-3 inline-block text-sm font-semibold text-green-800 hover:underline">
+              Set up in Settings → {it.name.replace(/ \(.*\)$/, '')}
+            </Link>
+          )}
+          {it.vars && (
+            <>
+              <p className="mt-3 text-xs font-semibold tracking-wide text-muted uppercase">Environment variables</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {it.vars.map((v) => (
+                  <li key={v}>
+                    <code className="rounded bg-cream px-1.5 py-0.5 text-xs">{v}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {it.urls?.map((u) => (
             <div key={u.url} className="mt-3 flex items-center gap-2 text-xs">
               <span className="text-muted">{u.label}:</span>
@@ -125,7 +138,7 @@ export default async function IntegrationsPage() {
           {!it.ok && <p className="mt-3 text-xs text-gold-800">Until configured, this feature runs in development mode and logs instead of sending.</p>}
         </Card>
       ))}
-      <p className="text-xs text-muted lg:col-span-2">Keys are stored as environment variables on the hosting platform, never in the database or this screen.</p>
+      <p className="text-xs text-muted lg:col-span-2">Keys are stored as environment variables on the hosting platform, never in the database or this screen. The exception is email: its settings are saved under Settings → Email, with the password encrypted.</p>
     </div>
   )
 }
