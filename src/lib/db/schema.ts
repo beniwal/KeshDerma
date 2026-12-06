@@ -663,6 +663,23 @@ export const settings = sqliteTable('settings', {
   updated_at: updatedAt(),
 })
 
+/**
+ * Website text edited in admin, laid over the message files in src/messages. One row per edited
+ * string or list, keyed by its dotted path in the dictionary (e.g. "home.hero.title"). A string
+ * that matches the message file again is deleted rather than stored.
+ */
+export const site_text = sqliteTable(
+  'site_text',
+  {
+    locale: text('locale', { enum: ['en', 'hi'] }).notNull(),
+    key: text('key').notNull(),
+    value: json<Json>('value').notNull(),
+    updated_by: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updated_at: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.locale, t.key] })],
+)
+
 export const audit_log = sqliteTable(
   'audit_log',
   {

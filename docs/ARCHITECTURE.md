@@ -50,6 +50,8 @@ Build links with `href(locale, '/path')` from `src/i18n/config.ts`. The booking 
 
 - Strings live in `src/messages/{en,hi}/<namespace>.json`. The namespaces are common, home, pages, content, blog, booking, feedback and payments.
 - English defines the shape. The Hindi file must have exactly the same keys, or type-checking fails.
+- **Every string is editable in admin** (Website text, `/admin/content/text`, and the Doctor profile, `/admin/content/doctor`). Edits are stored in the `site_text` table, one row per locale and dotted key (a single string, or a whole list), and `dictionaryFor()` lays them over the message files (`src/lib/site-text/`). So the JSON files are the defaults: change wording there only for text nobody has edited in admin, and check `site_text` on live before assuming a file change will show. Renaming or reshaping a key orphans its edit, which is skipped rather than breaking the page. A save calls `revalidatePath('/', 'layout')`, because the text sits inside cached components across the site.
+- Keep strings plain text. The editor validates edits: placeholders must be ones the default uses, only `"one|other"` strings may contain `|`, and list fields named `key` (anchors and icons), `brand` (kesh/derma/both) and the numeric `value` are constrained.
 - Use `{placeholders}` and `format(str, vars)` from `src/i18n/translate.ts`. For plurals, write `"one|other"` and use `plural()`.
 - Client components never import dictionaries. Pass them the sub-object they need as props.
 - Database text that needs both languages is stored as jsonb `{"en": "...", "hi": "..."}`. Read it with `tx(value, locale)` from `src/lib/i18n-text.ts`.

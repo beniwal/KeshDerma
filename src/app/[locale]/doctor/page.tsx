@@ -7,6 +7,7 @@ import { getClinic, getSiteSettings } from '@/lib/settings'
 import { getPrimaryDoctor } from '@/lib/data/clinic'
 import { tx } from '@/lib/i18n-text'
 import { formatNumber } from '@/lib/format'
+import { postnominals } from '@/lib/postnominals'
 import { waLink } from '@/lib/phone'
 import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, physicianLd } from '@/lib/seo/jsonld'
@@ -44,6 +45,7 @@ export default async function DoctorPage() {
   const name = doctor ? tx(doctor.name, locale) : tx(clinic.doctorName, locale)
   const title = doctor ? tx(doctor.title, locale) : ''
   const bio = doctor ? tx(doctor.bio, locale) : ''
+  const degrees = postnominals(doctor?.qualifications ?? [])
   const years = doctor?.years_experience ?? null
   const languages = (doctor?.languages ?? []).map((l) => shared.languageNames[l as keyof typeof shared.languageNames] ?? l)
   const registration = isRealRegistration(doctor?.registration_no) ? doctor!.registration_no : null
@@ -80,7 +82,8 @@ export default async function DoctorPage() {
             <div className="lg:col-span-7">
               <Eyebrow>{p.eyebrow}</Eyebrow>
               <h1 className="mt-3 text-[2.6rem] leading-[1.04] font-medium text-green-950 sm:text-5xl md:text-[3.6rem]">{name}</h1>
-              {title && <p className="mt-3 text-[1.1rem] font-semibold text-gold-700">{title}</p>}
+              {degrees && <p className="mt-2 text-[1.1rem] font-medium tracking-wide text-green-900">{degrees}</p>}
+              {title && <p className="mt-2 text-[1.1rem] font-semibold text-gold-700">{title}</p>}
               {doctor && <p className="mt-1 font-medium text-ink/80">{p.position}</p>}
               {years != null && years > 0 && (
                 <p className="mt-1 text-muted">

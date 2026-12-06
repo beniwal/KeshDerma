@@ -3,9 +3,10 @@ import { href, type Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries'
 import { tx } from '@/lib/i18n-text'
 import { formatNumber } from '@/lib/format'
+import { postnominals } from '@/lib/postnominals'
 import type { DoctorRow } from '@/lib/data/clinic'
 import type { ClinicSettings } from '@/lib/settings-schema'
-import { Eyebrow, LeafDivider, PillBadge, Section } from '@/components/ui/primitives'
+import { Eyebrow, LeafDivider, Section } from '@/components/ui/primitives'
 import { ButtonLink } from '@/components/ui/Button'
 import { DoctorPortrait } from '@/components/marketing/DoctorPortrait'
 import { StatsBar } from '@/components/marketing/StatsBar'
@@ -28,6 +29,7 @@ export function DoctorSpotlight({
   const name = doctor ? tx(doctor.name, locale) : tx(clinic.doctorName, locale)
   const title = doctor ? tx(doctor.title, locale) : ''
   const bio = doctor ? tx(doctor.bio, locale) : ''
+  const degrees = postnominals(doctor?.qualifications ?? [])
   const years = doctor?.years_experience ?? clinic.stats.years
   const languages = (doctor?.languages ?? []).map((l) => s.languageNames[l as keyof typeof s.languageNames] ?? l)
   const stats = [
@@ -46,22 +48,12 @@ export function DoctorSpotlight({
         <div className="lg:col-span-7">
           <Eyebrow>{d.eyebrow}</Eyebrow>
           <h2 className="mt-3 text-[2.4rem] leading-[1.05] font-medium text-green-950 sm:text-5xl md:text-[3.4rem]">{name}</h2>
-          {title && <p className="mt-3 text-[1.05rem] font-semibold text-gold-700">{title}</p>}
+          {degrees && <p className="mt-2 text-[1.05rem] font-medium tracking-wide text-green-900">{degrees}</p>}
+          {title && <p className="mt-2 text-[1.05rem] font-semibold text-gold-700">{title}</p>}
           <LeafDivider className="mt-5" />
           {bio && <p className="mt-5 max-w-2xl text-[1.05rem] leading-relaxed text-muted">{bio}</p>}
-          {(doctor?.qualifications.length ?? 0) > 0 && (
-            <ul className="mt-6 flex flex-wrap gap-2" aria-label={t.pages.doctor.qualifications}>
-              {doctor!.qualifications.map((q) => (
-                <li key={q}>
-                  <PillBadge tone="green" className="normal-case tracking-[0.06em]">
-                    {q}
-                  </PillBadge>
-                </li>
-              ))}
-            </ul>
-          )}
           {languages.length > 0 && (
-            <p className="mt-4 flex items-center gap-2 text-[0.95rem] text-ink/75">
+            <p className="mt-6 flex items-center gap-2 text-[0.95rem] text-ink/75">
               <Languages aria-hidden className="size-4 text-gold-700" />
               {d.languages}: {languages.join(', ')}
             </p>

@@ -18,6 +18,8 @@ export type AdminNavItem = {
     | 'bell'
     | 'settings'
     | 'layers'
+    | 'doctor'
+    | 'text'
   permission: Permission
   group: 'front' | 'content' | 'system'
   /** Shown in the phone bottom bar when the role can see it (first four win). */
@@ -33,6 +35,8 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { key: 'services', href: '/admin/services', label: 'Services & fees', icon: 'stethoscope', permission: 'services', group: 'front' },
   { key: 'payments', href: '/admin/payments', label: 'Payments & invoices', icon: 'wallet', permission: 'payments', group: 'front' },
   { key: 'blog', href: '/admin/content/blog', label: 'Blog', icon: 'book', permission: 'content', group: 'content', mobile: true },
+  { key: 'doctor', href: '/admin/content/doctor', label: 'Doctor profile', icon: 'doctor', permission: 'content', group: 'content' },
+  { key: 'text', href: '/admin/content/text', label: 'Website text', icon: 'text', permission: 'content', group: 'content' },
   { key: 'pages', href: '/admin/content/pages', label: 'Pages', icon: 'layers', permission: 'content', group: 'content' },
   { key: 'media', href: '/admin/content/media', label: 'Media & gallery', icon: 'images', permission: 'content', group: 'content' },
   { key: 'feedback', href: '/admin/feedback', label: 'Feedback', icon: 'quote', permission: 'feedback', group: 'content', mobile: true },

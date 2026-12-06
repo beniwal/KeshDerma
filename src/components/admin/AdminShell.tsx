@@ -18,6 +18,8 @@ import {
   Stethoscope,
   Users,
   Wallet,
+  UserRound,
+  Type,
   ExternalLink,
   X,
 } from 'lucide-react'
@@ -40,6 +42,8 @@ const ICONS = {
   bell: Bell,
   settings: Settings,
   layers: Layers,
+  doctor: UserRound,
+  text: Type,
 } as const
 
 function isActive(pathname: string, href: string) {

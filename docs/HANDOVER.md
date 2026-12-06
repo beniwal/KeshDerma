@@ -146,6 +146,18 @@ All six workstreams finished on 14 Nov. Each section lists what it built, how it
   - Live Google reviews are untested; they need the API key and Place ID.
   - Manual testimonial entry and editing were not clicked through in a browser.
 
+### 7. Website text and doctor profile: done 5 Dec
+
+- **Built:**
+  - Website text editor at `/admin/content/text`: every string in `src/messages`, about 1,400 per language, grouped by page and section, with English and Hindi side by side, search, list editing (add, remove, reorder) and "Original" to go back to the shipped text. Stored in `site_text` (migration `0006_site_text.sql`), laid over the message files by `dictionaryFor()`.
+  - Doctor profile at `/admin/content/doctor`: name, degrees, title, photo upload, years, languages, registration, biography, plus the Doctor page's position, expertise, education, research, interests, awards and philosophy. Saving also updates the clinic's doctor name (used by the patient app).
+  - Under the doctor's name, on the home page and the Doctor page, a short degrees line built from the qualifications (`src/lib/postnominals.ts`).
+  - Both screens need the `content` permission (owner, doctor, editor) and write to the audit log.
+- **Verified:**
+  - `tests/unit/content/site-text.test.ts`: every shipped string, in both languages, passes the editor's own checks unchanged; placeholder, plural, list and identifier rules.
+  - `tests/db/site-text.test.ts`: the actions as editor and reception, nothing saved when one value is wrong, photo addresses limited to `/uploads/` and `/images/`.
+  - `tests/e2e/site-text.spec.ts` (desktop): an edit inside a cached part of the home page shows straight after saving, and "Original" restores it.
+
 ## Contracts between workstreams
 
 - **Booking to payments:**
