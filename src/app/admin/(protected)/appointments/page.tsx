@@ -227,7 +227,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{a.patient.name}</span>
                     <span className="block truncate text-xs text-muted">
-                      {tx(a.service?.name as never, 'en')} · {a.mode === 'video' ? 'Video' : 'In clinic'}
+                      <span className="font-mono">{a.ref}</span> · {tx(a.service?.name as never, 'en')} · {a.mode === 'video' ? 'Video' : 'In clinic'}
                     </span>
                   </span>
                   {statusChip(a)}
@@ -240,6 +240,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
               <THead>
                 <tr>
                   <TH>When</TH>
+                  <TH>Ref</TH>
                   <TH>Patient</TH>
                   <TH>Service</TH>
                   <TH>Payment</TH>
@@ -256,13 +257,12 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
                       </Link>
                       <div className="text-xs text-muted">{formatDate(a.start_at, 'date')}</div>
                     </TD>
+                    <TD className="whitespace-nowrap font-mono text-sm">{a.ref}</TD>
                     <TD>
                       <Link href={`${base}/${a.id}`} className="font-medium hover:underline">
                         {a.patient.name}
                       </Link>
-                      <div className="text-xs text-muted">
-                        {formatPhone(a.patient.phone)} · <span className="font-mono">{a.ref}</span>
-                      </div>
+                      <div className="text-xs text-muted">{formatPhone(a.patient.phone)}</div>
                     </TD>
                     <TD>
                       {tx(a.service?.name as never, 'en')}
