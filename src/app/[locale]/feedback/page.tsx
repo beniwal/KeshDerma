@@ -5,7 +5,7 @@ import { href, type Locale } from '@/i18n/config'
 import type { Dictionary } from '@/i18n/dictionaries'
 import { pageMetadata } from '@/lib/seo/metadata'
 import { getClinic } from '@/lib/settings'
-import { env } from '@/lib/env'
+import { getTurnstileSiteKey } from '@/lib/integration-settings'
 import { telLink, waLink } from '@/lib/phone'
 import { LeafDivider } from '@/components/ui/primitives'
 import { BotanicalSprig } from '@/components/ui/brand'
@@ -58,12 +58,12 @@ async function FormWithVisit({ searchParams, ...props }: FormProps & { searchPar
 }
 
 export default async function FeedbackPage({ searchParams }: PageProps<'/[locale]/feedback'>) {
-  const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
+  const [locale, t, clinic, turnstileSiteKey] = await Promise.all([getLocale(), getDictionary(), getClinic(), getTurnstileSiteKey()])
   const f = t.feedback.form
   const props: FormProps = {
     locale: locale as Locale,
     labels: formLabels(t),
-    turnstileSiteKey: env.turnstile.siteKey ?? null,
+    turnstileSiteKey,
     homeHref: href(locale),
     contact: {
       whatsappHref: waLink(clinic.whatsapp),

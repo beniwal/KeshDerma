@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { getClinic, getSiteSettings } from '@/lib/settings'
+import { getTurnstileSiteKey } from '@/lib/integration-settings'
 import { getPrimaryDoctor, getServices } from '@/lib/data/clinic'
 import { listContent } from '@/lib/data/content'
 import { tx } from '@/lib/i18n-text'
@@ -33,12 +34,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HomePage() {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()])
-  const [clinic, site, services, doctor, conditions] = await Promise.all([
+  const [clinic, site, services, doctor, conditions, turnstileSiteKey] = await Promise.all([
     getClinic(),
     getSiteSettings(),
     getServices(),
     getPrimaryDoctor(),
     listContent('condition', locale),
+    getTurnstileSiteKey(),
   ])
   const shared = t.pages.shared
   const brandLabels = { kesh: t.common.brand.keshLine, derma: t.common.brand.dermaLine, both: t.common.enquiry.concernOptions.both }
@@ -95,7 +97,7 @@ export default async function HomePage() {
         </div>
       </Section>
 
-      <VisitSection locale={locale} t={t} clinic={clinic} site={site} source="/" />
+      <VisitSection locale={locale} t={t} clinic={clinic} site={site} source="/" turnstileSiteKey={turnstileSiteKey} />
     </>
   )
 }

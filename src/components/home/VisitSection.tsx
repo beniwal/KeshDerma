@@ -26,12 +26,14 @@ export function VisitSection({
   clinic,
   site,
   source = '/',
+  turnstileSiteKey,
 }: {
   locale: Locale
   t: Dictionary
   clinic: ClinicSettings
   site: SiteSettings
   source?: string
+  turnstileSiteKey: string | null
 }) {
   const v = t.home.visit
   const s = t.pages.shared
@@ -104,7 +106,7 @@ export function VisitSection({
         </div>
         <div className="min-w-0 lg:col-span-7">
           <div className="h-full rounded-[var(--radius-card)] border border-line bg-paper p-6 shadow-soft sm:p-8 md:p-10">
-            <EnquiryForm locale={locale} source={source} labels={enquiryLabels(t)} />
+            <EnquiryForm locale={locale} source={source} labels={enquiryLabels(t)} turnstileSiteKey={turnstileSiteKey} />
           </div>
         </div>
       </div>

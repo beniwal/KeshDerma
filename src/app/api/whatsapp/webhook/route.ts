@@ -1,13 +1,13 @@
 import { and, eq, inArray } from 'drizzle-orm'
-import { env } from '@/lib/env'
+import { getWhatsAppConfig } from '@/lib/integration-settings'
 import { hmacHex, safeEqual, sha256 } from '@/lib/security/tokens'
 import { db, notification_log } from '@/lib/db'
 import type { Enums } from '@/lib/db/types'
 
 /**
  * Meta WhatsApp Cloud API webhook. Configure in Meta → WhatsApp → Configuration:
- *   Callback URL {SITE_URL}/api/whatsapp/webhook, verify token = WHATSAPP_VERIFY_TOKEN,
- *   subscribe to the "messages" field. Delivery statuses update notification_log.
+ *   Callback URL {SITE_URL}/api/whatsapp/webhook, verify token and app secret from
+ *   Admin → Settings → Integrations → WhatsApp, subscribe to the "messages" field. Delivery statuses update notification_log.
  */
 
 /** Subscription handshake: echo hub.challenge when the verify token matches. */
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const mode = url.searchParams.get('hub.mode')
   const token = url.searchParams.get('hub.verify_token') ?? ''
   const challenge = url.searchParams.get('hub.challenge') ?? ''
-  const expected = env.whatsapp.verifyToken
+  const expected = getWhatsAppConfig().verifyToken
   if (mode === 'subscribe' && expected && safeEqual(sha256(token), sha256(expected))) {
     return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } })
   }
@@ -46,7 +46,7 @@ const UPGRADE_FROM: Record<string, Status[]> = {
 }
 
 export async function POST(request: Request) {
-  const secret = env.whatsapp.appSecret
+  const secret = getWhatsAppConfig().appSecret
   if (!secret) return new Response('Not configured', { status: 503 })
   const raw = await request.text()
   const header = request.headers.get('x-hub-signature-256') ?? ''

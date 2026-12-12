@@ -36,23 +36,25 @@ function loadScript(): Promise<void> {
 }
 
 /**
- * Cloudflare Turnstile widget. Renders nothing unless NEXT_PUBLIC_TURNSTILE_SITE_KEY is set.
+ * Cloudflare Turnstile widget. Renders nothing without a site key (from getTurnstileSiteKey(), set in
+ * Admin → Settings → Integrations).
  * The script loads lazily when the widget is about to scroll into view, and the token is written
  * to a hidden input (`name`) so it is submitted with the form. Change `resetKey` after each
  * submission: tokens are single use.
  */
 export function Turnstile({
+  siteKey,
   name = 'turnstileToken',
   action,
   resetKey,
   language,
 }: {
+  siteKey: string | null | undefined
   name?: string
   action?: string
   resetKey?: number
   language?: string
 }) {
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
   const box = useRef<HTMLDivElement>(null)
   const widget = useRef<string | null>(null)
   const [token, setToken] = useState('')

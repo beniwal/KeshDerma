@@ -1,11 +1,12 @@
 import 'server-only'
-import { createSign } from 'node:crypto'
-import { env, integrations } from '@/lib/env'
+import { createHash, createSign } from 'node:crypto'
+import { getGoogleConfig, googleCalendarConfigured } from '@/lib/integration-settings'
 
 /**
  * Google Calendar sync through a service account (no user OAuth screens).
- * The doctor shares their calendar with the service-account email ("Make changes to events")
- * and enters the calendar id in Admin → Schedule.
+ * The service account is set in Admin → Settings → Integrations → Google. The doctor shares their
+ * calendar with the service-account email ("Make changes to events") and enters the calendar id
+ * in Admin → Schedule.
  *
  * Every function is a no-op without credentials or a calendar id, and none of them ever throws:
  * calendar problems are logged and must never block or fail a booking.
@@ -16,7 +17,8 @@ const SCOPE = 'https://www.googleapis.com/auth/calendar'
 const API = 'https://www.googleapis.com/calendar/v3'
 const TIMEOUT_MS = 4000
 
-let tokenCache: { token: string; expiresAt: number } | null = null
+// Keyed by the service account, so changing it in admin takes effect at once.
+let tokenCache: { account: string; token: string; expiresAt: number } | null = null
 const busyCache = new Map<string, { at: number; ranges: BusyInterval[] }>()
 const BUSY_TTL_MS = 60_000
 
@@ -34,29 +36,65 @@ export function signServiceAccountJwt(email: string, privateKeyPem: string, nowS
   return `${header}.${claims}.${signer.sign(privateKeyPem).toString('base64url')}`
 }
 
-async function accessToken(): Promise<string | null> {
-  if (!integrations.googleCalendar) return null
-  const now = Date.now()
-  if (tokenCache && tokenCache.expiresAt - 60_000 > now) return tokenCache.token
+type TokenResult = { ok: true; token: string; expiresIn: number } | { ok: false; error: string }
+
+/** Exchange the service account's signed assertion for an access token. */
+async function requestToken(email: string, privateKeyPem: string): Promise<TokenResult> {
   try {
-    const assertion = signServiceAccountJwt(env.google.serviceAccountEmail!, env.google.serviceAccountKey!)
+    const assertion = signServiceAccountJwt(email, privateKeyPem)
     const res = await fetch(TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    const json = (await res.json()) as { access_token?: string; expires_in?: number; error_description?: string }
-    if (!res.ok || !json.access_token) {
-      console.error('[calendar] token request failed', res.status, json.error_description ?? '')
-      return null
-    }
-    tokenCache = { token: json.access_token, expiresAt: now + (json.expires_in ?? 3600) * 1000 }
-    return tokenCache.token
+    const json = (await res.json()) as { access_token?: string; expires_in?: number; error?: string; error_description?: string }
+    if (!res.ok || !json.access_token) return { ok: false, error: json.error_description ?? json.error ?? `HTTP ${res.status}` }
+    return { ok: true, token: json.access_token, expiresIn: json.expires_in ?? 3600 }
   } catch (err) {
-    console.error('[calendar] token error', err instanceof Error ? err.message : err)
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+async function accessToken(): Promise<string | null> {
+  const google = getGoogleConfig()
+  if (!googleCalendarConfigured(google)) return null
+  const now = Date.now()
+  const account = createHash('sha256').update(`${google.serviceAccountEmail}\n${google.serviceAccountKey}`).digest('hex')
+  if (tokenCache && tokenCache.account === account && tokenCache.expiresAt - 60_000 > now) return tokenCache.token
+  const result = await requestToken(google.serviceAccountEmail, google.serviceAccountKey)
+  if (!result.ok) {
+    console.error('[calendar] token request failed', result.error)
     return null
   }
+  tokenCache = { account, token: result.token, expiresAt: now + result.expiresIn * 1000 }
+  return tokenCache.token
+}
+
+/**
+ * Admin "Check": signs in as the service account and, for each calendar ID given, checks the
+ * account can see that calendar (it has been shared with the service account email).
+ */
+export async function checkServiceAccount(
+  email: string,
+  privateKeyPem: string,
+  calendarIds: string[] = [],
+): Promise<{ ok: boolean; error?: string; calendars: { id: string; ok: boolean; error?: string }[] }> {
+  const token = await requestToken(email, privateKeyPem)
+  if (!token.ok) return { ok: false, error: token.error, calendars: [] }
+  const calendars = await Promise.all(
+    calendarIds.map(async (id) => {
+      try {
+        const res = await api(`/calendars/${encodeURIComponent(id)}`, { method: 'GET', token: token.token })
+        if (res.ok) return { id, ok: true }
+        const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } }
+        return { id, ok: false, error: json.error?.message ?? `HTTP ${res.status}` }
+      } catch (err) {
+        return { id, ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    }),
+  )
+  return { ok: calendars.every((c) => c.ok), calendars }
 }
 
 async function api(path: string, init: RequestInit & { token: string }): Promise<Response> {
@@ -70,7 +108,7 @@ async function api(path: string, init: RequestInit & { token: string }): Promise
 
 /** Busy ranges in the doctor's calendar (cached for a minute per range). Empty on any problem. */
 export async function freeBusy(calendarId: string | null | undefined, from: Date, to: Date): Promise<BusyInterval[]> {
-  if (!calendarId || !integrations.googleCalendar) return []
+  if (!calendarId || !googleCalendarConfigured()) return []
   const key = `${calendarId}|${from.toISOString()}|${to.toISOString()}`
   const hit = busyCache.get(key)
   if (hit && Date.now() - hit.at < BUSY_TTL_MS) return hit.ranges
@@ -121,7 +159,7 @@ export function eventIdFor(appointmentId: string): string {
 
 /** Create or update the doctor's calendar event. Returns the Google event id, or null when skipped/failed. */
 export async function upsertEvent(appt: CalendarAppointment): Promise<string | null> {
-  if (!appt.calendarId || !integrations.googleCalendar) return null
+  if (!appt.calendarId || !googleCalendarConfigured()) return null
   const token = await accessToken()
   if (!token) return null
   const cal = encodeURIComponent(appt.calendarId)
@@ -155,7 +193,7 @@ export async function upsertEvent(appt: CalendarAppointment): Promise<string | n
 
 /** Remove (cancel) the doctor's calendar event. */
 export async function deleteEvent(calendarId: string | null | undefined, eventId: string | null | undefined): Promise<boolean> {
-  if (!calendarId || !eventId || !integrations.googleCalendar) return false
+  if (!calendarId || !eventId || !googleCalendarConfigured()) return false
   const token = await accessToken()
   if (!token) return false
   try {

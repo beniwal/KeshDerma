@@ -2,6 +2,7 @@ import 'server-only'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db, appointments, patients, payments } from '@/lib/db'
 import { env } from '@/lib/env'
+import { receptionWhatsapp, whatsappTemplateLang } from '@/lib/integration-settings'
 import { receptionEmail } from '@/lib/email-settings'
 import { getClinicFresh } from '@/lib/settings'
 import type { ClinicSettings } from '@/lib/settings-schema'
@@ -105,7 +106,7 @@ export async function messageInput(
 }
 
 function waLanguage(locale: 'en' | 'hi'): string {
-  return locale === 'hi' ? 'hi' : env.whatsapp.templateLang
+  return locale === 'hi' ? 'hi' : whatsappTemplateLang()
 }
 
 async function sendWa(to: string, msg: WhatsAppMessage, appointmentId: string | null) {
@@ -171,7 +172,7 @@ export async function sendStaffAlert(text: string, appointmentId: string | null)
   if (appointmentId && isReviewBooking(appointmentId)) return
   await pushToStaff({ kind: 'booking', body: text, appointmentId })
   const clinic = await getClinicFresh()
-  const to = env.receptionWhatsapp ?? clinic.whatsapp
+  const to = receptionWhatsapp() ?? clinic.whatsapp
   await sendWa(to, whatsapp.staffAlert(text), appointmentId)
   const reception = receptionEmail()
   if (reception) {

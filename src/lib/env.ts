@@ -42,6 +42,8 @@ export const env = {
     keySecret: opt('RAZORPAY_KEY_SECRET'),
     webhookSecret: opt('RAZORPAY_WEBHOOK_SECRET'),
   },
+  // Fallbacks for WhatsApp, Google, Turnstile and the reception WhatsApp number, used until each is
+  // saved in Admin → Settings → Integrations. Read them through src/lib/integration-settings.ts.
   whatsapp: {
     token: opt('WHATSAPP_TOKEN'),
     phoneNumberId: opt('WHATSAPP_PHONE_NUMBER_ID'),
@@ -90,21 +92,10 @@ export const env = {
   },
 }
 
+// WhatsApp, Google and Turnstile: see whatsappConfigured() etc. in src/lib/integration-settings.ts.
 export const integrations = {
   get razorpay() {
     return Boolean(env.razorpay.keyId && env.razorpay.keySecret)
-  },
-  get whatsapp() {
-    return Boolean(env.whatsapp.token && env.whatsapp.phoneNumberId)
-  },
-  get googleCalendar() {
-    return Boolean(env.google.serviceAccountEmail && env.google.serviceAccountKey)
-  },
-  get googlePlaces() {
-    return Boolean(env.google.placesKey)
-  },
-  get turnstile() {
-    return Boolean(env.turnstile.secretKey)
   },
   get sms() {
     return Boolean(env.sms.msg91AuthKey && env.sms.msg91TemplateId)

@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/admin/client'
 import { formatDate, formatHHMM, formatISODate, formatPhone } from '@/lib/format'
 import { tx } from '@/lib/i18n-text'
 import { istToday, utcToIstParts } from '@/lib/time'
-import { integrations } from '@/lib/env'
+import { googleCalendarConfigured } from '@/lib/integration-settings'
 import { loadAvailability, getActiveDoctor } from '@/lib/booking/data'
 import { STATUS_LABELS, daysAgoISO } from '@/lib/booking/admin'
 import { ActionForm, AutoSubmitSelect } from '@/components/booking/admin/forms'
@@ -263,9 +263,9 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
                   name="google_calendar_id"
                   className="sm:col-span-2"
                   hint={
-                    integrations.googleCalendar
+                    googleCalendarConfigured()
                       ? 'Share the calendar with the service account ("Make changes to events"). Busy times there block online slots, and bookings are added to it.'
-                      : 'Calendar sync is off: the Google service account is not configured yet (Settings → Integrations).'
+                      : 'Calendar sync is off: the Google service account is not set up yet (Settings → Integrations → Google).'
                   }
                 >
                   <Input name="google_calendar_id" defaultValue={doctor.google_calendar_id ?? ''} placeholder="e.g. clinic@group.calendar.google.com" />

@@ -293,7 +293,7 @@ export function DetailsForm(props: DetailsFormProps) {
         {fe.consent && <p className="mt-1.5 text-sm text-danger">{errorText(fe.consent)}</p>}
       </div>
 
-      {props.turnstileSiteKey && <Turnstile name="cf-turnstile-response" action="booking" language={props.locale} resetKey={state.at} />}
+      {props.turnstileSiteKey && <Turnstile siteKey={props.turnstileSiteKey} name="cf-turnstile-response" action="booking" language={props.locale} resetKey={state.at} />}
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-5">
         <Submit label={preparingPhotos ? t.photosPreparing : t.continue} pending={t.saving} disabled={preparingPhotos} />

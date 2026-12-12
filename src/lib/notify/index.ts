@@ -2,7 +2,7 @@ import 'server-only'
 import { eq, sql } from 'drizzle-orm'
 import { db, notification_log } from '@/lib/db'
 import { errorMessage } from '@/lib/db/errors'
-import { integrations } from '@/lib/env'
+import { whatsappConfigured } from '@/lib/integration-settings'
 import { emailConfigured } from '@/lib/email-settings'
 import type { Json } from '@/lib/db/types'
 import { sendWhatsAppTemplate, type WhatsAppTemplateName } from './whatsapp'
@@ -76,7 +76,7 @@ export async function notifyWhatsApp(
   opts: { buttonUrlSuffix?: string; language?: string } = {},
 ): Promise<{ ok: boolean; logId: string | null }> {
   const logId = await logStart({ channel: 'whatsapp', template, recipient: to, payload: { params, ...opts }, ...links })
-  if (!integrations.whatsapp) {
+  if (!whatsappConfigured()) {
     console.info(`[notify:whatsapp:dev] → ${to} ${template}`, params)
     await logFinish(logId, 'skipped', { error: 'WhatsApp not configured (development)' })
     return { ok: true, logId }
@@ -115,7 +115,7 @@ export async function retryNotification(logId: string): Promise<boolean> {
   const row = db.select().from(notification_log).where(eq(notification_log.id, logId)).get()
   if (!row || row.channel !== 'whatsapp') return false
   const payload = (row.payload ?? {}) as { params?: string[]; buttonUrlSuffix?: string; language?: string }
-  if (!integrations.whatsapp) {
+  if (!whatsappConfigured()) {
     await logFinish(logId, 'skipped', { error: 'WhatsApp not configured (development)' })
     return true
   }

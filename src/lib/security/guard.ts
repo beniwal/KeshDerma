@@ -1,7 +1,7 @@
 import 'server-only'
 import { headers } from 'next/headers'
 import { hitRateLimit } from '@/lib/db/procedures'
-import { env, integrations } from '@/lib/env'
+import { getTurnstileConfig, turnstileConfigured } from '@/lib/integration-settings'
 import { sha256 } from './tokens'
 
 /** Best-effort client IP from proxy headers. */
@@ -44,10 +44,11 @@ export async function rateLimit(bucket: string, identity: string, max: number, w
  * verification is skipped and returns true.
  */
 export async function verifyTurnstile(token: string | null | undefined, ip?: string): Promise<boolean> {
-  if (!integrations.turnstile) return true
+  const turnstile = getTurnstileConfig()
+  if (!turnstileConfigured(turnstile)) return true
   if (!token) return false
   try {
-    const body = new URLSearchParams({ secret: env.turnstile.secretKey!, response: token })
+    const body = new URLSearchParams({ secret: turnstile.secretKey, response: token })
     if (ip && ip !== 'unknown') body.set('remoteip', ip)
     const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',

@@ -1,7 +1,7 @@
 import 'server-only'
 import { cacheLife, cacheTag } from 'next/cache'
 import { and, desc, gte, isNotNull, isNull, lt, ne } from 'drizzle-orm'
-import { env, integrations } from '@/lib/env'
+import { getGoogleConfig, googlePlacesConfigured } from '@/lib/integration-settings'
 import { db, google_review_snapshots as snapshots } from '@/lib/db'
 import { iso } from '@/lib/db/time'
 import type { NewRow } from '@/lib/db/types'
@@ -64,11 +64,12 @@ export async function refreshReviews(): Promise<RefreshResult> {
 
   let error: string | null = null
   let data: PlaceReviews | null = null
-  if (!integrations.googlePlaces) error = 'GOOGLE_PLACES_API_KEY is not set on the server.'
+  const google = getGoogleConfig()
+  if (!googlePlacesConfigured(google)) error = 'No Google Places API key in Settings → Integrations → Google.'
   else if (!placeId) error = 'No Google Place ID in Settings → Clinic.'
   else {
     try {
-      data = await fetchPlaceReviews(placeId, env.google.placesKey!)
+      data = await fetchPlaceReviews(placeId, google.placesKey)
       if (data.rating == null) error = 'Google returned no rating for this place (check the Place ID).'
     } catch (err) {
       error = err instanceof Error ? err.message : String(err)
@@ -160,7 +161,7 @@ export async function getReviewsSyncStatus() {
     .get()
   const clinic = await getClinicFresh()
   return {
-    keyConfigured: integrations.googlePlaces,
+    keyConfigured: googlePlacesConfigured(),
     placeId: clinic.googlePlaceId,
     reviewUrl: clinic.googleReviewUrl,
     lastAttempt: last ? { at: last.fetched_at, error: last.error } : null,

@@ -1,5 +1,6 @@
 import 'server-only'
 import { env } from '@/lib/env'
+import { receptionWhatsapp } from '@/lib/integration-settings'
 import { receptionEmail } from '@/lib/email-settings'
 import { safeEqual, sha256 } from '@/lib/security/tokens'
 import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm'
@@ -94,7 +95,7 @@ export async function runLeadFollowUps(now: Date = new Date()) {
   const result = { alerted: 0, failed: 0 }
   if (!leads.length) return result
   const clinic = await getClinicFresh()
-  const to = env.receptionWhatsapp ?? clinic.whatsapp
+  const to = receptionWhatsapp() ?? clinic.whatsapp
   for (const lead of leads) {
     const text = unfinishedLeadText(lead)
     const adminUrl = `${env.siteUrl}/admin/enquiries/${lead.id}`

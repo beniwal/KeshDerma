@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { db, invoices, payments, refunds } from '@/lib/db'
 import { iso } from '@/lib/db/time'
 import { env } from '@/lib/env'
+import { receptionWhatsapp } from '@/lib/integration-settings'
 import { href } from '@/i18n/config'
 import { tx } from '@/lib/i18n-text'
 import { formatDate, formatINR } from '@/lib/format'
@@ -26,8 +27,9 @@ import { loadPaymentContext } from './data'
 export async function alertStaff(text: string): Promise<void> {
   console.warn(`[payments:alert] ${text}`)
   await pushToStaff({ kind: 'payment_issue', body: text })
-  if (env.receptionWhatsapp) {
-    await notifyWhatsApp(env.receptionWhatsapp, 'staff_alert', [text.slice(0, 900)]).catch(() => undefined)
+  const reception = receptionWhatsapp()
+  if (reception) {
+    await notifyWhatsApp(reception, 'staff_alert', [text.slice(0, 900)]).catch(() => undefined)
   }
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { requireRole } from '@/lib/auth/staff'
 import { desc } from 'drizzle-orm'
 import { env, integrations } from '@/lib/env'
+import { getGoogleConfig, getTurnstileConfig, getWhatsAppConfig, googleCalendarConfigured, googlePlacesConfigured, turnstileConfigured, whatsappConfigured } from '@/lib/integration-settings'
 import { db, google_review_snapshots, notification_log, payment_events } from '@/lib/db'
 import { Card, Chip } from '@/components/admin/ui'
 import { CopyButton } from '@/components/admin/client'
@@ -20,6 +21,8 @@ type Item = {
   vars?: string[]
   /** Set up in admin instead of environment variables. */
   settingsHref?: string
+  /** Still using the server's environment variables (nothing saved in admin yet). */
+  fromEnv?: boolean
   urls?: { label: string; url: string }[]
   note?: string
 }
@@ -45,6 +48,9 @@ export default async function IntegrationsPage() {
     .orderBy(desc(notification_log.created_at))
     .limit(1)
     .get()
+  const whatsapp = getWhatsAppConfig()
+  const google = getGoogleConfig()
+  const turnstile = getTurnstileConfig()
   const rzMode = env.razorpay.keyId?.startsWith('rzp_live_') ? 'live' : env.razorpay.keyId ? 'test' : 'not set'
 
   const items: Item[] = [
@@ -59,9 +65,10 @@ export default async function IntegrationsPage() {
     },
     {
       name: 'WhatsApp Cloud API',
-      ok: integrations.whatsapp,
+      ok: whatsappConfigured(whatsapp),
       purpose: 'Booking confirmations, reminders, payment links and staff alerts. Templates must be approved in WhatsApp Manager (see docs/whatsapp-templates.md).',
-      vars: ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'RECEPTION_WHATSAPP'],
+      settingsHref: '/admin/settings/integrations/whatsapp',
+      fromEnv: whatsapp.source === 'env' && whatsappConfigured(whatsapp),
       urls: [{ label: 'Webhook URL', url: `${base}/api/whatsapp/webhook` }],
       note: lastMessage ? `Last message ${formatDate(lastMessage.created_at, 'dateTime')} (${lastMessage.channel}, ${lastMessage.status}).` : undefined,
     },
@@ -74,23 +81,26 @@ export default async function IntegrationsPage() {
     },
     {
       name: 'Google Calendar',
-      ok: integrations.googleCalendar,
+      ok: googleCalendarConfigured(google),
       purpose: "Adds confirmed appointments to the doctor's calendar and hides slots when the doctor is busy.",
-      vars: ['GOOGLE_SERVICE_ACCOUNT_EMAIL', 'GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY'],
+      settingsHref: '/admin/settings/integrations/google',
+      fromEnv: google.source === 'env' && googleCalendarConfigured(google),
       note: "Share the doctor's calendar with the service account email (Make changes to events), then enter the calendar ID in Schedule & holidays.",
     },
     {
       name: 'Google reviews (Places API)',
-      ok: integrations.googlePlaces,
+      ok: googlePlacesConfigured(google),
       purpose: 'Shows your Google rating and recent reviews on the website. Refreshed every 6 hours.',
-      vars: ['GOOGLE_PLACES_API_KEY'],
+      settingsHref: '/admin/settings/integrations/google',
+      fromEnv: google.source === 'env' && googlePlacesConfigured(google),
       note: lastReview ? `Last refresh ${formatDate(lastReview.fetched_at, 'dateTime')}${lastReview.error ? ` — error: ${lastReview.error}` : ''}.` : 'Also set the Google Place ID under Clinic.',
     },
     {
       name: 'Cloudflare Turnstile',
-      ok: integrations.turnstile,
+      ok: turnstileConfigured(turnstile),
       purpose: 'Invisible spam protection on public forms.',
-      vars: ['NEXT_PUBLIC_TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'],
+      settingsHref: '/admin/settings/integrations/turnstile',
+      fromEnv: turnstile.source === 'env' && turnstileConfigured(turnstile),
     },
     {
       name: 'Scheduled jobs',
@@ -112,9 +122,10 @@ export default async function IntegrationsPage() {
           <p className="text-sm text-muted">{it.purpose}</p>
           {it.settingsHref && (
             <Link href={it.settingsHref} className="mt-3 inline-block text-sm font-semibold text-green-800 hover:underline">
-              Set up in Settings → {it.name.replace(/ \(.*\)$/, '')}
+              {it.ok ? 'Change settings' : 'Set up'} →
             </Link>
           )}
+          {it.fromEnv && <p className="mt-2 text-xs text-muted">Using the server’s environment variables. Save the settings here to manage them in admin.</p>}
           {it.vars && (
             <>
               <p className="mt-3 text-xs font-semibold tracking-wide text-muted uppercase">Environment variables</p>
@@ -138,7 +149,7 @@ export default async function IntegrationsPage() {
           {!it.ok && <p className="mt-3 text-xs text-gold-800">Until configured, this feature runs in development mode and logs instead of sending.</p>}
         </Card>
       ))}
-      <p className="text-xs text-muted lg:col-span-2">Keys are stored as environment variables on the hosting platform, never in the database or this screen. The exception is email: its settings are saved under Settings → Email, with the password encrypted.</p>
+      <p className="text-xs text-muted lg:col-span-2">Email, WhatsApp, Google and Turnstile are set up in admin, with passwords and keys stored encrypted and never shown again. Razorpay keys and the scheduler secret stay as environment variables on the server.</p>
     </div>
   )
 }

@@ -111,13 +111,15 @@ deploy/                  server deploy script and the deployment guide
 2. **WhatsApp Business (Meta).**
    - Verify the business and add the clinic number to the WhatsApp Cloud API.
    - Submit every template in `docs/whatsapp-templates.md`. Approval can take a few days, so do this early.
-   - Set the webhook to `https://<domain>/api/whatsapp/webhook`, using the same verify token as `WHATSAPP_VERIFY_TOKEN`.
+   - Enter the access token, phone number ID, app secret and reception number in Admin → Settings → Integrations → WhatsApp, and send a test message from there.
+   - Set the webhook to `https://<domain>/api/whatsapp/webhook`, using the verify token shown on that admin page.
 3. **Email.** An SMTP mailbox: Gmail with an app password, a Plesk mailbox with DKIM and SPF, or a transactional email service.
 4. **Google Cloud.**
    - Enable Places API (New) and create an API key restricted to it.
    - Create a service account for Calendar and share the doctor's calendar with it ("Make changes to events").
-5. **Cloudflare Turnstile.** Create a site key for the domain.
-6. **Server and deploys.** The app runs at https://www.keshderma.com (set up on the server under the domain keshderma.scriptertech.net), inside rnch.org's Plesk subscription on the same server. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the domain's nginx and the GitHub secrets, including every variable from `.env.example`.
+   - Enter both in Admin → Settings → Integrations → Google, and use "Check connection".
+5. **Cloudflare Turnstile.** Create a widget for the domain and enter both keys in Admin → Settings → Integrations → Turnstile.
+6. **Server and deploys.** The app runs at https://www.keshderma.com (set up on the server under the domain keshderma.scriptertech.net), inside rnch.org's Plesk subscription on the same server. Pushing to `main` deploys it. Follow [deploy/README.md](deploy/README.md) to set up the domain's nginx and the GitHub secrets, including the variables from `.env.example` (WhatsApp, Google, Turnstile and email can be left empty and set up in admin instead).
 
 ### 2. Scheduled jobs
 

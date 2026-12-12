@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/db/errors'
 import { guardPublicForm } from '@/lib/security/guard'
 import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
+import { receptionWhatsapp } from '@/lib/integration-settings'
 import { receptionEmail } from '@/lib/email-settings'
 import { formatPhone } from '@/lib/format'
 import { notifyEmail, notifyWhatsApp } from '@/lib/notify'
@@ -118,7 +119,7 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
         900,
       )
       await pushToStaff({ kind: 'enquiry', body: `${data.name} · ${CONCERN_EN[data.concern]} · call ${TIME_EN[data.preferredTime]}`, enquiryId: row.id })
-      await notifyWhatsApp(env.receptionWhatsapp ?? clinic.whatsapp, 'staff_alert', [summary])
+      await notifyWhatsApp(receptionWhatsapp() ?? clinic.whatsapp, 'staff_alert', [summary])
       const reception = receptionEmail()
       if (reception) {
         const adminUrl = `${env.siteUrl}/admin/enquiries/${row.id}`

@@ -2,7 +2,7 @@
 
 Exact texts to submit in **Meta WhatsApp Manager → Message templates**. Every template is category **Utility**, and each one is created twice: once in English and once in Hindi. Use the same template name for both languages.
 
-- **English language code:** the value of `WHATSAPP_TEMPLATE_LANG`. The default is `en`. If you create the English versions as "English (US)", set `WHATSAPP_TEMPLATE_LANG=en_US`.
+- **English language code:** "English template language" in Admin → Settings → Integrations → WhatsApp. The default is `en`. If you create the English versions as "English (US)", set it to `en_US`.
 - **Hindi language code:** `hi`.
 - **Choosing the language:** each message uses the patient's language, taken from `appointments.locale` (or `patients.locale`). Staff alerts are always sent in English.
 
@@ -315,7 +315,7 @@ Button text: `अपनी राय दें`
 
 ## staff_alert
 
-**When it is sent:** to reception (`RECEPTION_WHATSAPP`, or the clinic's WhatsApp number if that is not set) for new online bookings, online bookings left unfinished (the patient gave their details but did not book or pay), payments, patient cancellations and reschedules, payment conflicts, and refunds that could not start.
+**When it is sent:** to reception (the reception WhatsApp number in Admin → Settings → Integrations → WhatsApp, or the clinic's WhatsApp number if that is not set) for new online bookings, online bookings left unfinished (the patient gave their details but did not book or pay), payments, patient cancellations and reschedules, payment conflicts, and refunds that could not start.
 
 **Variables:** `{{1}}` the alert text, one line, at most 900 characters.
 
@@ -336,7 +336,7 @@ Example of `{{1}}`: `New online booking AB12CD34: Asha Verma (+919876543210) · 
 In **Meta → WhatsApp → Configuration**:
 
 - **Callback URL:** `{SITE}/api/whatsapp/webhook`
-- **Verify token:** the value of `WHATSAPP_VERIFY_TOKEN`
+- **Verify token:** the one shown in Admin → Settings → Integrations → WhatsApp (save that page first)
 - **Fields:** subscribe to `messages`
 
-The app checks `X-Hub-Signature-256` using `WHATSAPP_APP_SECRET`. It then updates `notification_log` to sent, delivered, read or failed, matched on the WhatsApp message id. A message never moves back to an earlier status. Failed messages show in **Admin → Messages log**, where the desk can retry them.
+The app checks `X-Hub-Signature-256` using the app secret saved on the same page. It then updates `notification_log` to sent, delivered, read or failed, matched on the WhatsApp message id. A message never moves back to an earlier status. Failed messages show in **Admin → Messages log**, where the desk can retry them.

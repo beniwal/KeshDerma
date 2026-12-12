@@ -28,6 +28,7 @@ export function EnquiryForm({
   lead,
   showHeading = true,
   className,
+  turnstileSiteKey,
 }: {
   locale: Locale
   /** Page path without the locale, e.g. "/contact". */
@@ -40,6 +41,8 @@ export function EnquiryForm({
   lead?: string
   showHeading?: boolean
   className?: string
+  /** From getTurnstileSiteKey(); null when spam protection is off. */
+  turnstileSiteKey: string | null
 }) {
   const [state, formAction, pending] = useActionState<EnquiryState, FormData>(submitEnquiry, {})
   const [dismissedAt, setDismissedAt] = useState<number | undefined>(undefined)
@@ -227,7 +230,7 @@ export function EnquiryForm({
             )}
           </div>
 
-          <Turnstile action="enquiry" resetKey={state.at} language={locale} />
+          <Turnstile siteKey={turnstileSiteKey} action="enquiry" resetKey={state.at} language={locale} />
 
           {state.error && (
             <p id={id('form-error')} role="alert" className="rounded-xl border border-danger/25 bg-danger-50 px-4 py-3 text-sm text-danger">

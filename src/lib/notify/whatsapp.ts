@@ -1,5 +1,5 @@
 import 'server-only'
-import { env } from '@/lib/env'
+import { getWhatsAppConfig, whatsappTemplateLang, type WhatsAppConfig } from '@/lib/integration-settings'
 import { waNumber } from '@/lib/phone'
 
 /**
@@ -25,6 +25,8 @@ export async function sendWhatsAppTemplate(
   template: WhatsAppTemplateName,
   params: string[],
   opts: { buttonUrlSuffix?: string; language?: string } = {},
+  /** The saved settings by default; the admin test passes the form's values. */
+  config: WhatsAppConfig = getWhatsAppConfig(),
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const components: unknown[] = []
   if (params.length) {
@@ -43,14 +45,14 @@ export async function sendWhatsAppTemplate(
     })
   }
   try {
-    const res = await fetch(`https://graph.facebook.com/${API_VERSION}/${env.whatsapp.phoneNumberId}/messages`, {
+    const res = await fetch(`https://graph.facebook.com/${API_VERSION}/${config.phoneNumberId}/messages`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.whatsapp.token}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${config.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messaging_product: 'whatsapp',
         to: waNumber(to),
         type: 'template',
-        template: { name: template, language: { code: opts.language ?? env.whatsapp.templateLang }, components },
+        template: { name: template, language: { code: opts.language ?? whatsappTemplateLang(config) }, components },
       }),
       signal: AbortSignal.timeout(10_000),
     })

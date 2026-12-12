@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { href as localeHref, type Locale } from '@/i18n/config'
 import { dictionaryFor } from '@/i18n/dictionaries'
 import { format, plural } from '@/i18n/translate'
-import { env } from '@/lib/env'
+import { getTurnstileSiteKey } from '@/lib/integration-settings'
 import { formatHHMM, formatINR, formatISODate, formatPhone } from '@/lib/format'
 import { tx } from '@/lib/i18n-text'
 import { waLink } from '@/lib/phone'
@@ -82,7 +82,7 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
   const d = dictionaryFor(locale).booking
   const steps = [d.steps.details, d.steps.time, d.steps.payment, d.steps.done]
   const stepper = (current: number) => <Stepper steps={steps} current={current} label={d.steps.label} stepOf={d.steps.stepOf} />
-  const [services, clinic, lead] = await Promise.all([getServices(), getClinic(), leadFromCookie()])
+  const [services, clinic, lead, turnstileSiteKey] = await Promise.all([getServices(), getClinic(), leadFromCookie(), getTurnstileSiteKey()])
   const chosen: Q = { service: one(sp, 'service'), mode: one(sp, 'mode'), date: one(sp, 'date'), time: one(sp, 'time') }
 
   // ----------------------------------------------------------------- step 1: details
@@ -115,7 +115,7 @@ export async function BookingFlow({ locale, searchParams }: { locale: Locale; se
           errors={d.errors}
           privacyHref={localeHref(locale, '/privacy')}
           whatsappHref={waLink(clinic.whatsapp)}
-          turnstileSiteKey={env.turnstile.siteKey ?? null}
+          turnstileSiteKey={turnstileSiteKey}
           locale={locale}
         />
       </Layout>

@@ -327,7 +327,7 @@ export function FeedbackForm({
         </span>
       </label>
 
-      {turnstileSiteKey && <Turnstile name="cf-turnstile-response" action="feedback" language={locale} resetKey={state.at} />}
+      {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} name="cf-turnstile-response" action="feedback" language={locale} resetKey={state.at} />}
 
       {state.error && (
         <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-2xl border border-danger/25 bg-danger-50 px-4 py-3 text-sm text-danger outline-none">

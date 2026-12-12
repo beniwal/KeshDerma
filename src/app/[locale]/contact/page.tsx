@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { ArrowUpRight, CalendarDays, Clock, Mail, MapPin, Phone, Video, type LucideIcon } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { getClinic, getSiteSettings } from '@/lib/settings'
+import { getTurnstileSiteKey } from '@/lib/integration-settings'
 import { tx } from '@/lib/i18n-text'
 import { formatPhone } from '@/lib/format'
 import { telLink, waLink } from '@/lib/phone'
@@ -32,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactPage() {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()])
-  const [clinic, site] = await Promise.all([getClinic(), getSiteSettings()])
+  const [clinic, site, turnstileSiteKey] = await Promise.all([getClinic(), getSiteSettings(), getTurnstileSiteKey()])
   const p = t.pages.contact
   const shared = t.pages.shared
   const address = addressLine(clinic.address)
@@ -125,7 +126,7 @@ export default async function ContactPage() {
           </div>
           <div className="min-w-0 lg:col-span-7">
             <div className="rounded-[var(--radius-card)] border border-line bg-paper p-6 shadow-soft sm:p-8 md:p-10">
-              <EnquiryForm locale={locale} source="/contact" labels={enquiryLabels(t)} variant="message" title={p.formTitle} lead={p.formLead} />
+              <EnquiryForm locale={locale} source="/contact" labels={enquiryLabels(t)} variant="message" title={p.formTitle} lead={p.formLead} turnstileSiteKey={turnstileSiteKey} />
             </div>
             <ConfidentialityNote title={shared.confidentiality.title} text={shared.confidentiality.text} className="mt-6" />
           </div>
