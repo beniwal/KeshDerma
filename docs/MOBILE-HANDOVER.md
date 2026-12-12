@@ -13,7 +13,8 @@ Written 15 Nov 2026, during the chat that planned the mobile apps, built both of
 - **Commits:**
   - `e302900` is the SEO pass itself.
   - `2a344e4` follows it and drops two keyword phrases that read as medical-advertising claims ("best ayurvedic doctor for skin" and "ayurvedic dermatologist").
-  - Both deploys passed: [run 48932486631](https://github.com/beniwal/KeshDerma/actions/runs/48932486631) and [run 48932584326](https://github.com/beniwal/KeshDerma/actions/runs/48932584326).
+  - `bbd6058` fixes a fault the live check found. Every blog category page had two `h1`s, because the loading placeholder repeated the page heading in the HTML that crawlers read. The placeholder's title is now a hidden paragraph, and `tests/e2e/blog.spec.ts` checks that a category page has exactly one `h1`.
+  - All three deploys passed: [run 48932486631](https://github.com/beniwal/KeshDerma/actions/runs/48932486631), [run 48932584326](https://github.com/beniwal/KeshDerma/actions/runs/48932584326) and [run 48934585940](https://github.com/beniwal/KeshDerma/actions/runs/48934585940).
 - **The API contract is unchanged.** `pnpm contract:check` passes.
 - **Database:**
   - Migration `0007` adds a `seo_keywords` column to `content_pages` and `blog_posts`. No `/api/v1` endpoint returns pages or posts, so the apps never see it.
@@ -28,12 +29,12 @@ Written 15 Nov 2026, during the chat that planned the mobile apps, built both of
 - **Details:** see `docs/ARCHITECTURE.md` → "Search engines".
 
 **Deployed:** all the app work is on `main` and live.
-- `main` is at `2a344e4`, and its [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/48932584326) passed its checks and deployed.
+- `main` is at `bbd6058`, and its [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/48934585940) passed its checks and deployed.
 - `https://www.keshderma.com/api/v1/meta` answers.
 - The deploys' builds ran the database set-up, which applies the migrations, now up to `0007`. `0002` and `0003` weren't checked separately. The effects of `0007` and the SEO release were checked on the live site: the new pages load, and the new titles and keywords show.
 
 **Branches:**
-- `apk` is at `2a344e4`. `main` has the same code plus this handover update (docs only, so `apk` doesn't need it). Builds 1–3 predate the SEO pass, which is fine because the pass changed nothing the apps use.
+- `apk` is at `2a344e4`. `main` is ahead by the blog heading fix and these handover updates. Both are website or docs only, so `apk` doesn't need them. Builds 1–3 predate the SEO pass, which is fine because the pass changed nothing the apps use.
 - **A push to `apk` builds the admin APK** (`.github/workflows/android-apk.yml`). **A push to `main` deploys** the website and API.
 - For changes to the app alone, push to `apk`. Merge into `main` only when the server should change too.
 - The local repo is on `main`. `docs/CHAT-HANDOVER.md` is the owner's file and stays uncommitted.
@@ -125,6 +126,11 @@ The full plan is at `/Users/admin/.claude/plans/review-a-possibility-of-peppy-sh
   - `pnpm test` passes **718 tests**.
   - The blog, content and marketing e2e specs pass under `next dev`. The cron test needs `CRON_SECRET` exported from `.env.local`; without it the test uses a built-in default and gets a 401.
   - `mobile/` was not re-checked, because nothing in it changed.
+  - **Live check after `bbd6058` (read-only GET requests, no e2e against production, because e2e writes to the database):**
+    - All 129 sitemap URLs return 200.
+    - Every page has a title, description, keywords, canonical and `x-default` hreflang, and no title is repeated.
+    - The expected JSON-LD types are present, and each blog category page now has one `h1`.
+    - `robots.txt`, `llms.txt`, the favicon, the 307 language redirect and the `/api` noindex header are all correct.
 - After the Phase 4 preparation: `pnpm typecheck`, `pnpm lint` and `pnpm test` are clean: **406 tests pass** (the 340 from before plus 66 new). `pnpm contract:check` passes.
 - **The full e2e suite passes under `next dev`.** The payments spec needs a warm server and a matching `NEXT_PUBLIC_SITE_URL` (see "Problems hit", item 6).
 - **`mobile/`:**
