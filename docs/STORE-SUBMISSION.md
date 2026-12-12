@@ -21,7 +21,7 @@ How to get both apps from this repo into the App Store and Google Play, and how 
 
 - **App names:** "KeshDerma Clinic" and "KeshDerma Admin" today (`name` in each `app.config.ts`).
 - **Bundle ids:** `com.keshderma.patient` and `com.keshderma.admin` today (`ios.bundleIdentifier` and `android.package`). They are permanent once an app is in a store. If the clinic owns a domain, the reverse of it is the usual choice (for example `in.keshderma.patient`).
-- **The web address the apps use:** today `https://keshderma.scriptertech.net` (`apiUrl` in `app.config.ts`). The store listings also link to its privacy, terms and account-deletion pages. If the clinic is moving to its own domain, move first. An over-the-air update can change the apps' address later, but the store listings would need editing too.
+- **The web address the apps use:** `https://www.keshderma.com` since 12 Dec 2026 (`apiUrl` in `app.config.ts`). Use the `www` form: `keshderma.com` redirects to it, and a redirect can break sign-in. The store listings also link to its privacy, terms and account-deletion pages. If the address changes again, an over-the-air update can change the apps' address, but the store listings would need editing too.
 - **The two open decisions** in MOBILE-HANDOVER.md: shared family phones, and how long app sign-ins last.
 
 ## 2. Accounts (the clinic, 3–6 weeks)

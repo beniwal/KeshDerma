@@ -2,11 +2,16 @@
 
 Written 15 Nov 2026, during the chat that planned the mobile apps, built both of them, prepared them for the stores, shipped the admin app as an APK and deployed the API. **If you are picking this up in a new chat, read "Pick up here" first.** Deploy and server details are in [CHAT-HANDOVER.md](CHAT-HANDOVER.md) and [deploy/README.md](../deploy/README.md).
 
-## Pick up here (latest: 16 Nov 2026)
+## Pick up here (latest: 12 Dec 2026)
+
+**The site moved to https://www.keshderma.com (12 Dec 2026).**
+- `keshderma.scriptertech.net` now serves Plesk's default certificate, so builds 1 and 2 of the admin app can't connect. They fail with a connection error.
+- Commit `18bab03` points both apps at `https://www.keshderma.com`. Use the `www` form: `keshderma.com` redirects to it, and a redirect can break sign-in.
+- On the server the app still sits under the Plesk domain `keshderma.scriptertech.net`. The folder and the `DOMAIN` deploy variable keep that name.
 
 **Deployed:** all the app work is on `main` and live.
-- `main` is at `0db9c58`, and the [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/43703545324) passed its checks and deployed.
-- `https://keshderma.scriptertech.net/api/v1/meta` answers, and staff login turns away a wrong password properly.
+- `main` is at `18bab03`, and the [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/48926628063) passed its checks and deployed.
+- `https://www.keshderma.com/api/v1/meta` answers.
 - The deploy's build ran the database set-up, which applies migrations `0002` and `0003`. They weren't checked separately.
 
 **Branches:**
@@ -20,7 +25,8 @@ Written 15 Nov 2026, during the chat that planned the mobile apps, built both of
 
 **The admin APKs:**
 - **Build 1:** `~/Downloads/keshderma-admin-1.0.0-1.apk`. **Don't hand it out.** It opened on the two-factor code screen instead of email and password: expo-router's fallback picked `mfa` ("Problems hit", item 17).
-- **Build 2** ([run 43703275951](https://github.com/beniwal/KeshDerma/actions/runs/43703275951)) has the fix and the clearer "server isn't ready" message. It is `~/Downloads/keshderma-admin-1.0.0-2.apk`, verified as signed with the clinic's key, and installs over build 1. **Use this one.**
+- **Build 2** ([run 43703275951](https://github.com/beniwal/KeshDerma/actions/runs/43703275951)) has the fix and the clearer "server isn't ready" message. It is `~/Downloads/keshderma-admin-1.0.0-2.apk`. **Don't hand it out:** it still points at the old address, which no longer connects.
+- **Build 3** ([run 48926628105](https://github.com/beniwal/KeshDerma/actions/runs/48926628105)) points at `https://www.keshderma.com` and includes the website changes up to 6 Dec. It is `~/Downloads/keshderma-admin-1.0.0-3.apk`, signed with the clinic's key (the build checks this), and installs over builds 1 and 2. **Use this one.** It hasn't been tried on a phone yet.
 - **Signing key:**
   - The key is `~/env-files/keshderma-admin-android.p12`; its alias and password are in `keshderma-admin-android.txt` beside it.
   - Copies are in the repo secrets `ANDROID_ADMIN_KEYSTORE` and `ANDROID_ADMIN_KEYSTORE_PASSWORD`.

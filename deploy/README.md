@@ -1,8 +1,11 @@
 # Deployment
 
-The site runs at **https://keshderma.scriptertech.net** on the same Plesk server as rnch.org, set up
-the same way: the server builds each release, the data is one SQLite file, and PM2 runs the site
-behind Plesk's nginx. `keshderma.scriptertech.net` is an additional domain in rnch.org's subscription
+The site runs at **https://www.keshderma.com** (`keshderma.com` and `keshderma.in` redirect to it)
+on the same Plesk server as rnch.org, set up the same way: the server builds each release, the data
+is one SQLite file, and PM2 runs the site behind Plesk's nginx. On the server it is still set up
+under its first domain, `keshderma.scriptertech.net`, so the folder, the Plesk screens and the
+`DOMAIN` variable below keep that name. That old address no longer has its own certificate, so don't
+use it as the site's address. `keshderma.scriptertech.net` is an additional domain in rnch.org's subscription
 (`rnch.scriptertech.net`), so the app runs as rnch.org's user, under the same PM2, and deploys with
 the same SSH key. It listens on port **3400** (rnch.org uses 3300).
 
@@ -140,7 +143,7 @@ live, add **Required reviewers** too if you want a manual approval before each d
 | `SSH_PRIVATE_KEY` | secret | The private deploy key: the same one as rnch.org's `SSH_PRIVATE_KEY` |
 | `SSH_KNOWN_HOSTS` | secret | The server's host key lines, so the runner can verify the server |
 | `PROJECT_NAME` | repository variable | `keshderma`. Set it once on the repo, not per environment. |
-| `DOMAIN` | variable | The site's domain: `keshderma.scriptertech.net` |
+| `DOMAIN` | variable | The Plesk domain the app's folder sits under: `keshderma.scriptertech.net`. This is not the public address (`www.keshderma.com`); that comes from `NEXT_PUBLIC_SITE_URL` in `APP_ENV_FILE`. |
 | `SUBSCRIPTION_DOMAIN` | variable | The Plesk subscription the domain belongs to: `rnch.scriptertech.net`. The app then goes in `/var/www/vhosts/<SUBSCRIPTION_DOMAIN>/<DOMAIN>/<PROJECT_NAME>next`. Leave it unset for a domain with its own subscription, which uses `/var/www/vhosts/<DOMAIN>/<PROJECT_NAME>next`. |
 | `SSH_HOST` | variable | The server's IP, the same as rnch.org's |
 | `SSH_USER` | variable | rnch.org's subscription user. `root` is refused. |
