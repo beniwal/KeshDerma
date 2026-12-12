@@ -53,7 +53,7 @@ function paymentEntity(
 export async function simulateOrderPayment(orderId: string, outcome: 'success' | 'failure') {
   assertMock()
   if (!isMockId(orderId)) throw new PaymentError('invalid')
-  const row = db.select().from(payments).where(eq(payments.razorpay_order_id, orderId)).get()
+  const [row] = await db.select().from(payments).where(eq(payments.razorpay_order_id, orderId))
   if (!row) throw new PaymentError('not_found')
   const attempt = row.attempts + 1
   const payId = mockId('mock_pay_', `${orderId}|${attempt}|${outcome}`)
@@ -84,21 +84,20 @@ export async function simulateOrderPayment(orderId: string, outcome: 'success' |
   } else {
     await ingestEvent(mockId('mock_evt_', `payment.failed|${payId}`), event('payment.failed', { payment: { entity } }))
   }
-  const after = db
+  const [after] = await db
     .select({ status: payments.status, failure_reason: payments.failure_reason, appointment_id: payments.appointment_id })
     .from(payments)
     .where(eq(payments.id, row.id))
-    .get()
   return { paymentId: payId, status: after?.status ?? row.status, failureReason: after?.failure_reason ?? null }
 }
 
 /** Simulate the patient paying a mock payment link (admin, development only). */
 export async function simulatePaymentLinkPaid(paymentRowId: string) {
   assertMock()
-  const row = db.select().from(payments).where(eq(payments.id, paymentRowId)).get()
+  const [row] = await db.select().from(payments).where(eq(payments.id, paymentRowId))
   if (!row?.razorpay_payment_link_id || !isMockId(row.razorpay_payment_link_id)) throw new PaymentError('invalid')
   const appt = row.appointment_id
-    ? db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, row.appointment_id)).get()
+    ? (await db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, row.appointment_id)))[0]
     : null
   const payId = mockId('mock_pay_', `${row.razorpay_payment_link_id}|paid`)
   const link: RazorpayPaymentLink = {

@@ -174,7 +174,7 @@ test.describe('patient payment page (mock Razorpay)', () => {
 
   test('an expired hold explains what happened and links back to booking (Hindi)', async ({ page }) => {
     const appt = await heldAppointment('E2E Expired')
-    await sql("update appointments set hold_expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 minute') where id = ?", [appt.id])
+    await sql('update appointments set hold_expires_at = ? where id = ?', [new Date(Date.now() - 60_000).toISOString(), appt.id])
     await page.goto(`/hi/pay/${appt.ref}`)
     const card = page.getByTestId('pay-expired')
     await expect(card).toBeVisible()

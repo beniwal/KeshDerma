@@ -1,7 +1,9 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db, appointments, payments } from '@/lib/db'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import { audit } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
 import { finalizeCapturedPayment } from './capture'
@@ -25,17 +27,20 @@ export async function recordDeskPayment(input: { ref: string; amountPaise: numbe
   if (!['confirmed', 'completed'].includes(appt.status)) {
     throw new PaymentError('invalid', `This booking is ${appt.status}; desk payments are for confirmed or completed visits.`)
   }
-  const paid = db
-    .select({ id: payments.id })
-    .from(payments)
-    .where(and(eq(payments.appointment_id, appt.id), inArray(payments.status, ['captured', 'partially_refunded', 'authorized'])))
-    .get()
-  if (paid) throw new PaymentError('already_paid', 'This booking already has a payment recorded.')
-
   const purpose = appt.service ? tx(appt.service.name, 'en') : 'Consultation'
-  const row = db
-    .insert(payments)
-    .values({
+  // Lock the appointment so two desk payments for the same booking queue: the second one sees the
+  // first one's payment and is refused instead of recording the money twice.
+  const row = await withTx(db, async (t) => {
+    await t.select({ id: appointments.id }).from(appointments).where(eq(appointments.id, appt.id)).for('update')
+    const [paid] = await t
+      .select({ id: payments.id })
+      .from(payments)
+      .where(and(eq(payments.appointment_id, appt.id), inArray(payments.status, ['captured', 'partially_refunded', 'authorized'])))
+      .limit(1)
+    if (paid) throw new PaymentError('already_paid', 'This booking already has a payment recorded.')
+    const id = randomUUID()
+    await t.insert(payments).values({
+      id,
       appointment_id: appt.id,
       patient_id: appt.patient_id,
       purpose: input.note ? `${purpose} (${input.note.slice(0, 80)})` : purpose,
@@ -47,8 +52,10 @@ export async function recordDeskPayment(input: { ref: string; amountPaise: numbe
       paid_at: iso(),
       created_by: actor.id,
     })
-    .returning()
-    .get()
+    const [inserted] = await t.select().from(payments).where(eq(payments.id, id))
+    if (!inserted) throw new Error(`payments row ${id} not found after insert`)
+    return inserted
+  })
   await audit(actor, 'payment.record_desk', 'payment', row.id, {
     after: { ref: appt.ref, amount_paise: input.amountPaise, method: input.method, provider: row.provider },
   })

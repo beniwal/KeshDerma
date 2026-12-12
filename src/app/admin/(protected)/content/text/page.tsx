@@ -13,8 +13,7 @@ export default async function WebsiteTextIndex({ searchParams }: PageProps<'/adm
   await requireRole('content')
   const sp = await searchParams
   const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 80) : ''
-  const counts = editedCounts()
-  const hits = q.length >= 2 ? searchText(TEXT_SECTIONS, q) : []
+  const [counts, hits] = await Promise.all([editedCounts(), q.length >= 2 ? searchText(TEXT_SECTIONS, q) : []])
 
   return (
     <>

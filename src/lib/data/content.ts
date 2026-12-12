@@ -62,7 +62,7 @@ const CARD_COLUMNS = {
   icon: content_pages.icon,
   hero_image: content_pages.hero_image,
   sort: content_pages.sort,
-  alternate_name: sql<string | null>`json_extract(${content_pages.body}, '$.alternateName')`,
+  alternate_name: sql<string | null>`${content_pages.body} ->> '$.alternateName'`,
 }
 
 // The public site only ever reads published pages: every query below filters on this.
@@ -76,7 +76,7 @@ export async function listContent(type: PageType, locale: Locale, brand?: Brand)
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.contentPages)
-  const rows: ContentCard[] = db
+  const rows: ContentCard[] = await db
     .select(CARD_COLUMNS)
     .from(content_pages)
     .where(
@@ -88,7 +88,6 @@ export async function listContent(type: PageType, locale: Locale, brand?: Brand)
       ),
     )
     .orderBy(asc(content_pages.sort), asc(content_pages.title))
-    .all()
   const bySlug = new Map<string, ContentCard>()
   for (const row of rows) {
     const existing = bySlug.get(row.slug)
@@ -109,11 +108,10 @@ export async function getContentPage(
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.contentPages, TAGS.contentPage(type, slug))
-  const data = db
+  const data = await db
     .select()
     .from(content_pages)
     .where(and(eq(content_pages.type, type), eq(content_pages.slug, slug), published))
-    .all()
   if (!data.length) return null
   const rows = data as unknown as ContentPage[]
   const exact = rows.find((r) => r.locale === locale)
@@ -128,11 +126,10 @@ export async function listContentSlugs(type: PageType): Promise<string[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.contentPages)
-  const data = db
+  const data = await db
     .selectDistinct({ slug: content_pages.slug })
     .from(content_pages)
     .where(and(eq(content_pages.type, type), published))
-    .all()
   return data.map((r) => r.slug)
 }
 

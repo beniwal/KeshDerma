@@ -9,17 +9,17 @@ export const instant = false
 
 export default async function GoogleSettingsPage() {
   await requireRole('settings')
-  const plain = readStoredIntegration('google') ?? envIntegration('google')
-  const config = getGoogleConfig()
+  const plain = (await readStoredIntegration('google')) ?? envIntegration('google')
+  const config = await getGoogleConfig()
   return (
     <>
       <BackLink />
       <GoogleForm
         values={{ serviceAccountEmail: plain.serviceAccountEmail }}
-        secrets={secretStatus('google')}
+        secrets={await secretStatus('google')}
         source={config.source}
-        calendarActive={googleCalendarConfigured(config)}
-        placesActive={googlePlacesConfigured(config)}
+        calendarActive={await googleCalendarConfigured(config)}
+        placesActive={await googlePlacesConfigured(config)}
       />
     </>
   )

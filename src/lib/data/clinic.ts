@@ -13,7 +13,7 @@ export async function getDoctors(): Promise<DoctorRow[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.doctors)
-  return db.select().from(doctors).where(eq(doctors.active, true)).orderBy(asc(doctors.sort)).all()
+  return await db.select().from(doctors).where(eq(doctors.active, true)).orderBy(asc(doctors.sort))
 }
 
 /** The lead doctor (first by sort order) used for author boxes and the profile page. */
@@ -33,10 +33,9 @@ export async function getServices(): Promise<ServiceRow[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.services)
-  return db
+  return await db
     .select()
     .from(services)
     .where(and(eq(services.active, true), eq(services.show_online, true)))
     .orderBy(asc(services.sort))
-    .all()
 }

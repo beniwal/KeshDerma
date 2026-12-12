@@ -15,7 +15,7 @@ export const instant = false
 export default async function BlogCategoriesPage({ searchParams }: PageProps<'/admin/content/blog/categories'>) {
   await requireRole('content')
   const [categories, sp] = await Promise.all([loadCategories(), searchParams])
-  const links = db.select({ category_id: blog_post_categories.category_id, n: count() }).from(blog_post_categories).groupBy(blog_post_categories.category_id).all()
+  const links = await db.select({ category_id: blog_post_categories.category_id, n: count() }).from(blog_post_categories).groupBy(blog_post_categories.category_id)
   const counts = new Map(links.map((l) => [l.category_id, l.n]))
   const nextSort = categories.reduce((m, c) => Math.max(m, c.sort), 0) + 1
 

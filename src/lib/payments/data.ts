@@ -67,7 +67,8 @@ export async function loadAppointment(where: { id: string } | { ref: string }) {
 export type LoadedAppointment = NonNullable<Awaited<ReturnType<typeof loadAppointment>>>
 
 export async function loadPayment(id: string): Promise<PaymentRow | null> {
-  return db.select().from(payments).where(eq(payments.id, id)).get() ?? null
+  const [row] = await db.select().from(payments).where(eq(payments.id, id))
+  return row ?? null
 }
 
 /** Everything needed to describe a payment to the patient: who, what, which language. */

@@ -5,8 +5,9 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { TAGS } from '@/lib/cache-tags'
 import { db as appDb, settings } from '@/lib/db'
-import type { DB } from '@/lib/db/connection'
+import type { Conn } from '@/lib/db/connection'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import type { Json } from '@/lib/db/types'
 import { env } from '@/lib/env'
 import { openSecret, sealSecret } from '@/lib/security/secret-box'
@@ -98,9 +99,13 @@ export function envIntegration<K extends IntegrationKey>(key: K): Record<Field<K
 
 // ----------------------------------------------------------------------------- reading
 
-export function readStoredIntegration<K extends IntegrationKey>(key: K, db: DB = appDb): StoredIntegration<K> | null {
-  const row = db.select({ value: settings.value }).from(settings).where(eq(settings.key, settingKey(key))).get()
-  const parsed = schemaFor(key).safeParse(row?.value)
+export async function readStoredIntegration<K extends IntegrationKey>(key: K, db: Conn = appDb): Promise<StoredIntegration<K> | null> {
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, settingKey(key)))
+  return parseStored(key, row?.value)
+}
+
+function parseStored<K extends IntegrationKey>(key: K, value: unknown): StoredIntegration<K> | null {
+  const parsed = schemaFor(key).safeParse(value)
   return parsed.success ? (parsed.data as StoredIntegration<K>) : null
 }
 
@@ -118,16 +123,19 @@ function configFromStored<K extends IntegrationKey>(key: K, stored: StoredIntegr
 }
 
 /** The settings in use: saved in admin, or else the environment variables. */
-export function getIntegrationConfig<K extends IntegrationKey>(key: K, db: DB = appDb): IntegrationConfig<K> {
-  const stored = readStoredIntegration(key, db)
+export async function getIntegrationConfig<K extends IntegrationKey>(key: K, db: Conn = appDb): Promise<IntegrationConfig<K>> {
+  return configFrom(key, await readStoredIntegration(key, db))
+}
+
+function configFrom<K extends IntegrationKey>(key: K, stored: StoredIntegration<K> | null): IntegrationConfig<K> {
   if (stored) return configFromStored(key, stored)
   return { ...envIntegration(key), source: 'env', unreadable: [] }
 }
 
-export function secretStatus<K extends IntegrationKey>(key: K, db: DB = appDb): Record<SecretField<K>, SecretStatus> {
-  const stored = readStoredIntegration(key, db)
+export async function secretStatus<K extends IntegrationKey>(key: K, db: Conn = appDb): Promise<Record<SecretField<K>, SecretStatus>> {
+  const stored = await readStoredIntegration(key, db)
   const fromEnv = envIntegration(key)
-  const config = getIntegrationConfig(key, db)
+  const config = configFrom(key, stored)
   const out = {} as Record<SecretField<K>, SecretStatus>
   for (const f of secretsOf(key)) {
     if (!stored) out[f] = fromEnv[f] ? 'env' : 'none'
@@ -143,30 +151,35 @@ export type WhatsAppConfig = IntegrationConfig<'whatsapp'>
 export type GoogleConfig = IntegrationConfig<'google'>
 export type TurnstileConfig = IntegrationConfig<'turnstile'>
 
-export const getWhatsAppConfig = (db: DB = appDb) => getIntegrationConfig('whatsapp', db)
-export const getGoogleConfig = (db: DB = appDb) => getIntegrationConfig('google', db)
-export const getTurnstileConfig = (db: DB = appDb) => getIntegrationConfig('turnstile', db)
+export const getWhatsAppConfig = (db: Conn = appDb): Promise<WhatsAppConfig> => getIntegrationConfig('whatsapp', db)
+export const getGoogleConfig = (db: Conn = appDb): Promise<GoogleConfig> => getIntegrationConfig('google', db)
+export const getTurnstileConfig = (db: Conn = appDb): Promise<TurnstileConfig> => getIntegrationConfig('turnstile', db)
 
 /** WhatsApp messages are sent with an access token and a phone number ID; otherwise logged as "skipped". */
-export function whatsappConfigured(c: WhatsAppConfig = getWhatsAppConfig()): boolean {
+export async function whatsappConfigured(c?: WhatsAppConfig): Promise<boolean> {
+  c ??= await getWhatsAppConfig()
   return Boolean(c.token && c.phoneNumberId)
 }
 
 /** The language code of the English templates ("en" or "en_US"), as created in WhatsApp Manager. */
-export function whatsappTemplateLang(c: WhatsAppConfig = getWhatsAppConfig()): string {
+export async function whatsappTemplateLang(c?: WhatsAppConfig): Promise<string> {
+  c ??= await getWhatsAppConfig()
   return c.templateLang || 'en'
 }
 
 /** Reception's WhatsApp number for staff alerts, or null (callers fall back to the clinic number). */
-export function receptionWhatsapp(c: WhatsAppConfig = getWhatsAppConfig()): string | null {
+export async function receptionWhatsapp(c?: WhatsAppConfig): Promise<string | null> {
+  c ??= await getWhatsAppConfig()
   return c.receptionNumber || null
 }
 
-export function googleCalendarConfigured(c: GoogleConfig = getGoogleConfig()): boolean {
+export async function googleCalendarConfigured(c?: GoogleConfig): Promise<boolean> {
+  c ??= await getGoogleConfig()
   return Boolean(c.serviceAccountEmail && c.serviceAccountKey)
 }
 
-export function googlePlacesConfigured(c: GoogleConfig = getGoogleConfig()): boolean {
+export async function googlePlacesConfigured(c?: GoogleConfig): Promise<boolean> {
+  c ??= await getGoogleConfig()
   return Boolean(c.placesKey)
 }
 
@@ -174,7 +187,8 @@ export function googlePlacesConfigured(c: GoogleConfig = getGoogleConfig()): boo
  * Turnstile is checked only when both keys are set: with the secret alone, forms would show no
  * widget and every submission would fail the check.
  */
-export function turnstileConfigured(c: TurnstileConfig = getTurnstileConfig()): boolean {
+export async function turnstileConfigured(c?: TurnstileConfig): Promise<boolean> {
+  c ??= await getTurnstileConfig()
   return Boolean(c.siteKey && c.secretKey)
 }
 
@@ -187,7 +201,7 @@ export async function getTurnstileSiteKey(): Promise<string | null> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const stored = readStoredIntegration('turnstile')
+  const stored = await readStoredIntegration('turnstile')
   if (stored) return stored.siteKey && stored.secretKey ? stored.siteKey : null
   return env.turnstile.siteKey && env.turnstile.secretKey ? env.turnstile.siteKey : null
 }
@@ -251,18 +265,29 @@ export function redactIntegration<K extends IntegrationKey>(key: K, s: StoredInt
   return out
 }
 
-export function saveIntegration<K extends IntegrationKey>(
+/**
+ * Saves the integration. The saved row is locked while the new value is built from it, so two
+ * saves at once can't both keep (or drop) a secret based on a stale read.
+ */
+export async function saveIntegration<K extends IntegrationKey>(
   key: K,
   input: IntegrationInput<K>,
   userId: string | null,
-  db: DB = appDb,
-): { before: StoredIntegration<K> | null; after: StoredIntegration<K> } {
-  const before = readStoredIntegration(key, db)
-  const after = buildStoredIntegration(key, input, before)
-  const set = { value: after as unknown as Json, updated_by: userId, updated_at: iso() }
-  db.insert(settings)
-    .values({ key: settingKey(key), ...set })
-    .onConflictDoUpdate({ target: settings.key, set })
-    .run()
-  return { before, after }
+  db: Conn = appDb,
+): Promise<{ before: StoredIntegration<K> | null; after: StoredIntegration<K> }> {
+  return withTx(db, async (tx) => {
+    const [row] = await tx
+      .select({ value: settings.value })
+      .from(settings)
+      .where(eq(settings.key, settingKey(key)))
+      .for('update')
+    const before = parseStored(key, row?.value)
+    const after = buildStoredIntegration(key, input, before)
+    const set = { value: after as unknown as Json, updated_by: userId, updated_at: iso() }
+    await tx
+      .insert(settings)
+      .values({ key: settingKey(key), ...set })
+      .onDuplicateKeyUpdate({ set })
+    return { before, after }
+  })
 }

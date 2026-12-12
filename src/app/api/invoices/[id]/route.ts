@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<'/api/invoices
     await requireRole('payments')
   }
 
-  const invoice = db.select().from(invoices).where(eq(invoices.id, id)).get()
+  const [invoice] = await db.select().from(invoices).where(eq(invoices.id, id))
   if (!invoice) return new Response('Not found', { status: 404 })
   const bytes = await getInvoicePdf(invoice)
   const download = request.nextUrl.searchParams.get('download') === '1'

@@ -124,7 +124,7 @@ export async function getBlogCategories(): Promise<BlogCategory[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.blogCategories)
-  return db
+  return await db
     .select({
       id: blog_categories.id,
       slug: blog_categories.slug,
@@ -135,7 +135,6 @@ export async function getBlogCategories(): Promise<BlogCategory[]> {
     })
     .from(blog_categories)
     .orderBy(asc(blog_categories.sort), asc(blog_categories.slug))
-    .all()
 }
 
 export async function getBlogCategory(slug: string): Promise<BlogCategory | null> {

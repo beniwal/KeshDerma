@@ -132,7 +132,7 @@ export async function queryAppointments(
   const filter = and(...where)
   const paged = !opts.all && !opts.range
 
-  const rows: AdminApptRow[] = db
+  const rows: AdminApptRow[] = await db
     .select({
       id: appointments.id,
       ref: appointments.ref,
@@ -158,13 +158,11 @@ export async function queryAppointments(
     .orderBy(order)
     .limit(paged ? pageSize : 2000)
     .offset(paged ? (f.page - 1) * pageSize : 0)
-    .all()
-  const total = db
+  const [total] = await db
     .select({ n: count() })
     .from(appointments)
     .innerJoin(patients, eq(patients.id, appointments.patient_id))
     .where(filter)
-    .get()
   return { rows, count: total?.n ?? 0, pageSize }
 }
 

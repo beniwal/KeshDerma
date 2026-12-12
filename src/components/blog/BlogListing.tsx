@@ -65,8 +65,8 @@ export function ListingSkeleton() {
   )
 }
 
-function EmptyListing({ locale, showAll }: { locale: Locale; showAll: boolean }) {
-  const t = dictionaryFor(locale).blog.list
+async function EmptyListing({ locale, showAll }: { locale: Locale; showAll: boolean }) {
+  const t = (await dictionaryFor(locale)).blog.list
   return (
     <div className="rounded-[var(--radius-card)] border border-dashed border-line-strong bg-paper px-6 py-16 text-center">
       <p className="font-display text-2xl text-green-950">{t.empty}</p>
@@ -89,7 +89,7 @@ export async function PostListing({ locale, category, page, basePath }: { locale
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.blog, TAGS.blogCategories)
-  const t = dictionaryFor(locale).blog.list
+  const t = (await dictionaryFor(locale)).blog.list
   const data = await listPosts({ locale, category, page })
   if (data.total === 0) return <EmptyListing locale={locale} showAll={Boolean(category)} />
   return (
@@ -113,7 +113,7 @@ export async function PostListing({ locale, category, page, basePath }: { locale
 
 /** Search results for `q`. Request-time: render inside <Suspense>. */
 export async function SearchResults({ locale, q }: { locale: Locale; q: string }) {
-  const t = dictionaryFor(locale).blog.search
+  const t = (await dictionaryFor(locale)).blog.search
   const query = q.trim()
   if (query.length < 2) return <p className="text-muted">{t.prompt}</p>
   const { posts } = await searchPosts(query, locale)

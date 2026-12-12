@@ -46,7 +46,7 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 /** Send with the email settings in use (Admin → Settings → Email, or else SMTP_* variables). */
 export async function sendEmail(to: string, message: Message): Promise<{ ok: boolean; id?: string; error?: string }> {
-  const c = getEmailConfig()
+  const c = await getEmailConfig()
   try {
     return { ok: true, id: await send(transport(c), c.from, to, message) }
   } catch (err) {

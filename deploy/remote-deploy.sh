@@ -3,9 +3,8 @@
 # (plus its .env.production) to releases/<id>.tgz and pipes this script in over SSH, so the server
 # only needs bash, tar, curl, node (with corepack) and pm2: no git checkout, no GitHub tokens.
 #
-# The build runs here rather than on GitHub: public pages are prerendered from the live SQLite
-# database, migrations must run against it, and better-sqlite3 is a native module tied to this
-# server's Node.
+# The build runs here rather than on GitHub: public pages are prerendered from the live MySQL
+# database, which only this server can reach, and migrations must run against it.
 #
 # Usage: remote-deploy.sh <deploy_path> <environment> <release_id> <pm2_app_name> <app_port> [keep_releases]
 set -euo pipefail
@@ -72,14 +71,14 @@ live=0
 abandon() {
   [ "$live" = 1 ] && return
   rm -rf "$release"
-  if [ -f "backups/keshderma-$release_id.db" ]; then
-    echo "::warning::$release_id's migrations may already have run. If the live site can't read the database, restore backups/keshderma-$release_id.db (deploy/README.md, Rolling back)."
+  if [ -f "backups/keshderma-$release_id.sql.gz" ]; then
+    echo "::warning::$release_id's migrations may already have run. If the live site can't read the database, restore backups/keshderma-$release_id.sql.gz (deploy/README.md, Rolling back)."
   fi
 }
 trap abandon EXIT
 
-# The database, uploads and private documents outlive releases. The build applies migrations to the
-# database and prerenders public pages from it.
+# Uploads and private documents outlive releases (the database is MySQL, from DATABASE_URL in
+# .env.production). The build applies migrations to the database and prerenders public pages from it.
 export DATA_DIR="$data_dir" NEXT_TELEMETRY_DISABLED=1
 
 (
@@ -92,12 +91,18 @@ export DATA_DIR="$data_dir" NEXT_TELEMETRY_DISABLED=1
   # pnpm skips when NODE_ENV is production.
   NODE_ENV=development pnpm install --frozen-lockfile --reporter=append-only
 
-  # SQLite's backup API gives a consistent copy even while the live site writes.
+  # A consistent dump of the live database before this release's migrations (mysqldump
+  # --single-transaction, while the site keeps writing). The script reads DATABASE_URL from this
+  # release's .env.production.
+  mkdir -p "$deploy_path/backups"
+  node_modules/.bin/tsx scripts/backup.ts --db-only "$deploy_path/backups/keshderma-$release_id.sql.gz"
+
+  # Until the move to MySQL is finished: the old SQLite database is still here, and the build may
+  # import it (IMPORT_SQLITE=1). Keep a copy with SQLite's backup API, as before.
   if [ -f "$data_dir/keshderma.db" ]; then
-    mkdir -p "$deploy_path/backups"
     node -e 'require("better-sqlite3")(process.argv[1], { readonly: true }).backup(process.argv[2]).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); })' \
       "$data_dir/keshderma.db" "$deploy_path/backups/keshderma-$release_id.db"
-    echo "Database backed up to backups/keshderma-$release_id.db"
+    echo "SQLite database backed up to backups/keshderma-$release_id.db"
   fi
 
   pnpm build
@@ -111,7 +116,7 @@ module.exports = {
     cwd: "$deploy_path/current",
     script: "$deploy_path/current/node_modules/next/dist/bin/next",
     args: "start",
-    // better-sqlite3 was compiled for the Node that ran the install.
+    // The Node that ran the install and the build.
     interpreter: "$node_bin",
     env: { NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: "$app_port", DATA_DIR: "$data_dir", NEXT_TELEMETRY_DISABLED: "1" },
   }],
@@ -164,8 +169,8 @@ if [ -n "$previous" ] && [ -d "$previous" ]; then
   else
     echo "::error::Rollback to ${previous#releases/} is not serving either"
   fi
-  if [ -f "backups/keshderma-$release_id.db" ]; then
-    echo "::warning::$release_id's migrations have already run. If the previous release can't read the database, restore backups/keshderma-$release_id.db (deploy/README.md, Rolling back)."
+  if [ -f "backups/keshderma-$release_id.sql.gz" ]; then
+    echo "::warning::$release_id's migrations have already run. If the previous release can't read the database, restore backups/keshderma-$release_id.sql.gz (deploy/README.md, Rolling back)."
   fi
 fi
 exit 1

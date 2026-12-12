@@ -5,7 +5,7 @@ This is the working agreement for anyone changing the code. Read it before addin
 ## Stack
 
 - **Framework:** Next.js 16.4 App Router, React 19.3, TypeScript, Tailwind CSS v4, pnpm. The dev server runs on port **3100**.
-- **Database and storage:** SQLite through better-sqlite3 and Drizzle ORM, one file at `data/keshderma.db`. Uploaded files sit next to it in `data/uploads/` (public) and `data/private/`. The same stack as rnch.org.
+- **Database and storage:** MySQL 8 through mysql2 and Drizzle ORM (`DATABASE_URL`; on the server a Plesk-managed database). Every query is async. Rules that span rows (no double booking, refunds never above the payment, gapless invoice numbers, rate limits) live in `src/lib/db/procedures.ts`, which locks the rows it depends on (`SELECT … FOR UPDATE`) inside transactions (`withTx`, retried on deadlock); connections run in strict mode and READ COMMITTED. Timestamps are ISO strings and JSON is stored as text, so rows look exactly as they did on SQLite (before December 2026). Uploaded files sit in `data/uploads/` (public) and `data/private/`.
 - **Cache Components is on** (`cacheComponents: true`), and so is Partial Prefetching. The bundled docs in `node_modules/next/dist/docs/` are the reference. Several older Next.js habits no longer apply; the rules below cover them.
 
 ## Next.js 16 rules that bite

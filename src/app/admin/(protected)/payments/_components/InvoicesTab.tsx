@@ -67,8 +67,8 @@ export async function queryInvoices(f: InvoiceFilters, range?: { from: number; t
     .from(invoices)
     .where(where)
     .orderBy(desc(invoices.issued_at))
-  const rows = range ? q.limit(range.to - range.from + 1).offset(range.from).all() : q.all()
-  const total = db.select({ n: count() }).from(invoices).where(where).get()!.n
+  const rows = await (range ? q.limit(range.to - range.from + 1).offset(range.from) : q)
+  const [{ n: total }] = await db.select({ n: count() }).from(invoices).where(where)
   return { rows, count: total }
 }
 

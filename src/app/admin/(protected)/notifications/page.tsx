@@ -26,7 +26,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
   const template = f.template ?? ''
   const q = f.q
   const page = Math.max(1, Number(one(sp.page)) || 1)
-  const { rows, count: total, failedThisWeek: failed } = listNotifications(f, page, PAGE_SIZE)
+  const [{ rows, count: total, failedThisWeek: failed }, whatsappOn, emailOn] = await Promise.all([listNotifications(f, page, PAGE_SIZE), whatsappConfigured(), emailConfigured()])
   const canRetry = canRetryNotifications(user)
   const params = { ...(channel ? { channel } : {}), ...(status ? { status } : {}), ...(template ? { template } : {}), ...(q ? { q } : {}) }
 
@@ -36,10 +36,10 @@ export default async function NotificationsPage({ searchParams }: PageProps<'/ad
         title="Messages log"
         description="Every WhatsApp, email and app push the system sent: confirmations, reminders, receipts and alerts. Delivery updates arrive from WhatsApp and Expo automatically."
       />
-      {(!whatsappConfigured() || !emailConfigured()) && (
+      {(!whatsappOn || !emailOn) && (
         <p className="mb-4 rounded-xl border border-gold-200 bg-gold-50 px-4 py-2.5 text-sm text-gold-800">
-          {!whatsappConfigured() && 'WhatsApp is not configured, so messages are logged as “skipped”. '}
-          {!emailConfigured() && 'Email is not configured, so emails are logged as “skipped”.'}
+          {!whatsappOn && 'WhatsApp is not configured, so messages are logged as “skipped”. '}
+          {!emailOn && 'Email is not configured, so emails are logged as “skipped”.'}
         </p>
       )}
       {failed > 0 && !status && (

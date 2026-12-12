@@ -53,11 +53,10 @@ export function blankEditorPage(type: PageType, locale: 'en' | 'hi'): EditorPage
 
 /** Every page (English title preferred) for the "Related pages" picker. */
 export async function relatedOptions(): Promise<RelatedOption[]> {
-  const rows = db
+  const rows = await db
     .select({ type: content_pages.type, slug: content_pages.slug, title: content_pages.title, locale: content_pages.locale })
     .from(content_pages)
     .orderBy(pageTypeOrder, asc(content_pages.sort), asc(content_pages.slug))
-    .all()
   const bySlug = new Map<string, RelatedOption>()
   for (const r of rows) {
     const key = `${r.type}:${r.slug}`

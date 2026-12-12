@@ -14,7 +14,7 @@ export type CheckoutConfirmation =
 
 async function refFor(appointmentId: string | null): Promise<string | null> {
   if (!appointmentId) return null
-  const row = db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, appointmentId)).get()
+  const [row] = await db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, appointmentId))
   return row?.ref ?? null
 }
 
@@ -32,7 +32,7 @@ export async function confirmCheckout(
 ): Promise<CheckoutConfirmation> {
   if (razorpayMode() !== 'live') return { ok: false, error: 'invalid', ref: null }
   if (!verifyCheckoutSignature(orderId, paymentId, signature, keySecret())) return { ok: false, error: 'invalid', ref: null }
-  const row = db.select().from(payments).where(eq(payments.razorpay_order_id, orderId)).get()
+  const [row] = await db.select().from(payments).where(eq(payments.razorpay_order_id, orderId))
   if (!row) return { ok: false, error: 'not_found', ref: null }
   const ref = await refFor(row.appointment_id)
 

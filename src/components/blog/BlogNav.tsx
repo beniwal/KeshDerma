@@ -15,8 +15,8 @@ const chip =
  * Horizontal category chips. Each chip is a real link (/blog/category/<slug>, "All" goes to /blog),
  * so filtering works without JavaScript and every category has its own indexable URL.
  */
-export function CategoryChips({ categories, active, locale }: { categories: BlogCategory[]; active: string | null; locale: Locale }) {
-  const t = dictionaryFor(locale).blog.list
+export async function CategoryChips({ categories, active, locale }: { categories: BlogCategory[]; active: string | null; locale: Locale }) {
+  const t = (await dictionaryFor(locale)).blog.list
   const items = [
     { key: 'all', label: t.all, href: href(locale, '/blog'), dot: null as string | null },
     ...categories.map((c) => ({ key: c.slug, label: tx(c.name, locale), href: href(locale, `/blog/category/${c.slug}`), dot: brandAccent[c.brand].dot })),
@@ -49,9 +49,9 @@ export function CategoryChips({ categories, active, locale }: { categories: Blog
 }
 
 /** Link-based pagination (/blog/page/2): plain links, so it works without JavaScript and is crawlable. */
-export function BlogPagination({ page, pages, basePath, locale }: { page: number; pages: number; basePath: string; locale: Locale }) {
+export async function BlogPagination({ page, pages, basePath, locale }: { page: number; pages: number; basePath: string; locale: Locale }) {
   if (pages <= 1) return null
-  const t = dictionaryFor(locale).blog.list
+  const t = (await dictionaryFor(locale)).blog.list
   const link = (p: number) => (p <= 1 ? basePath : `${basePath}/page/${p}`)
   const btn = 'inline-flex h-11 items-center gap-1.5 rounded-full border px-5 text-sm font-semibold transition-colors'
   return (
@@ -96,8 +96,8 @@ export function BlogPagination({ page, pages, basePath, locale }: { page: number
 }
 
 /** GET search form (/blog/search?q=…). Plain HTML form: no JavaScript needed. */
-export function BlogSearchForm({ locale, defaultValue, className }: { locale: Locale; defaultValue?: string; className?: string }) {
-  const t = dictionaryFor(locale).blog.search
+export async function BlogSearchForm({ locale, defaultValue, className }: { locale: Locale; defaultValue?: string; className?: string }) {
+  const t = (await dictionaryFor(locale)).blog.search
   return (
     <form action={href(locale, '/blog/search')} method="get" role="search" className={cn('relative w-full max-w-md', className)}>
       <label htmlFor="blog-q" className="sr-only">

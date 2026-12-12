@@ -18,7 +18,7 @@ export const instant = false
 export default async function DoctorProfilePage() {
   await requireRole('content')
   // The practice has one doctor: the first by sort order, as on the public site.
-  const doctor = db.select().from(doctors).orderBy(asc(doctors.sort)).limit(1).get()
+  const [doctor] = await db.select().from(doctors).orderBy(asc(doctors.sort)).limit(1)
   if (!doctor) {
     return (
       <>
@@ -29,7 +29,7 @@ export default async function DoctorProfilePage() {
   }
 
   const units = DOCTOR_TEXT_KEYS.map((key) => SITE_TEXT_UNITS.get(key)!).filter(Boolean)
-  const { initial, originals } = valuesFor(units)
+  const { initial, originals } = await valuesFor(units)
   const values: DoctorFormValues = {
     name_en: doctor.name.en,
     name_hi: doctor.name.hi ?? '',

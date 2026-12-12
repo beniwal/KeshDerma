@@ -1,8 +1,10 @@
 import 'server-only'
 import { count, desc, eq } from 'drizzle-orm'
 import { db, testimonials } from '@/lib/db'
+import type { Tx } from '@/lib/db/connection'
 import { isCheckViolation } from '@/lib/db/errors'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import type { NewRow } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import type { StaffUser } from '@/lib/auth/staff-core'
@@ -15,8 +17,8 @@ import type { StaffUser } from '@/lib/auth/staff-core'
 export const TESTIMONIAL_STATUSES = ['pending', 'approved', 'rejected'] as const
 export type TestimonialStatus = (typeof TESTIMONIAL_STATUSES)[number]
 
-export function testimonialCounts(): Record<TestimonialStatus, number> {
-  const rows = db.select({ status: testimonials.status, n: count() }).from(testimonials).groupBy(testimonials.status).all()
+export async function testimonialCounts(): Promise<Record<TestimonialStatus, number>> {
+  const rows = await db.select({ status: testimonials.status, n: count() }).from(testimonials).groupBy(testimonials.status)
   const counts = { pending: 0, approved: 0, rejected: 0 }
   for (const r of rows) if (r.status in counts) counts[r.status as TestimonialStatus] = r.n
   return counts
@@ -45,7 +47,7 @@ export async function listTestimonials(status: TestimonialStatus, page: number, 
     },
     with: { appointment: { columns: { id: true, ref: true } } },
     where: eq(testimonials.status, status),
-    orderBy: [desc(status === 'approved' ? testimonials.featured : testimonials.created_at), desc(testimonials.created_at)],
+    orderBy: [desc(status === 'approved' ? testimonials.featured : testimonials.created_at), desc(testimonials.created_at), desc(testimonials.id)],
     limit: pageSize,
     offset: (page - 1) * pageSize,
   })
@@ -86,42 +88,63 @@ export type ModerationResult = { ok: true; message: string } | { ok: false; code
 
 /** Approve, reject, back to pending, feature on the home page, or delete. */
 export async function moderateTestimonial(user: Pick<StaffUser, 'id' | 'email'>, id: string, op: ModerationOp): Promise<ModerationResult> {
-  const before = db.select(TESTIMONIAL_AUDIT_COLUMNS).from(testimonials).where(eq(testimonials.id, id)).get()
-  if (!before) return { ok: false, code: 'not_found', error: 'This testimonial no longer exists.' }
-
-  if (op === 'delete') {
-    db.delete(testimonials).where(eq(testimonials.id, id)).run()
-    await audit(user, 'testimonial.delete', 'testimonial', id, { before })
-    return { ok: true, message: DONE.delete }
-  }
-
-  let patch: Partial<NewRow<'testimonials'>>
-  switch (op) {
-    case 'approve':
-      if (!before.publish_consent) return { ok: false, code: 'no_consent', error: 'This patient did not agree to publication, so it cannot be approved.' }
-      patch = { status: 'approved', approved_by: user.id, approved_at: iso() }
-      break
-    case 'reject':
-      patch = { status: 'rejected', featured: false, approved_by: null, approved_at: null }
-      break
-    case 'pending':
-      patch = { status: 'pending', featured: false, approved_by: null, approved_at: null }
-      break
-    case 'feature':
-      if (before.status !== 'approved') return { ok: false, code: 'not_approved', error: 'Approve the testimonial before featuring it.' }
-      patch = { featured: true }
-      break
-    case 'unfeature':
-      patch = { featured: false }
-      break
-  }
+  type Outcome =
+    | { done: false; result: ModerationResult }
+    | { done: true; before: Awaited<ReturnType<typeof lockTestimonial>> & {}; patch: Partial<NewRow<'testimonials'>> | null }
+  // The row is locked while its state is checked and changed, so the checks (consent, approved
+  // before featuring) still hold when the update lands.
+  let outcome: Outcome
   try {
-    db.update(testimonials).set(patch).where(eq(testimonials.id, id)).run()
+    outcome = await withTx(db, async (t): Promise<Outcome> => {
+      const before = await lockTestimonial(t, id)
+      if (!before) return { done: false, result: { ok: false, code: 'not_found', error: 'This testimonial no longer exists.' } }
+
+      if (op === 'delete') {
+        await t.delete(testimonials).where(eq(testimonials.id, id))
+        return { done: true, before, patch: null }
+      }
+
+      let patch: Partial<NewRow<'testimonials'>>
+      switch (op) {
+        case 'approve':
+          if (!before.publish_consent) {
+            return { done: false, result: { ok: false, code: 'no_consent', error: 'This patient did not agree to publication, so it cannot be approved.' } }
+          }
+          patch = { status: 'approved', approved_by: user.id, approved_at: iso() }
+          break
+        case 'reject':
+          patch = { status: 'rejected', featured: false, approved_by: null, approved_at: null }
+          break
+        case 'pending':
+          patch = { status: 'pending', featured: false, approved_by: null, approved_at: null }
+          break
+        case 'feature':
+          if (before.status !== 'approved') return { done: false, result: { ok: false, code: 'not_approved', error: 'Approve the testimonial before featuring it.' } }
+          patch = { featured: true }
+          break
+        case 'unfeature':
+          patch = { featured: false }
+          break
+      }
+      await t.update(testimonials).set(patch).where(eq(testimonials.id, id))
+      return { done: true, before, patch }
+    })
   } catch (e) {
     // The database refuses an approved testimonial without publish consent.
     if (isCheckViolation(e, 'testimonials_approved_requires_consent')) return { ok: false, code: 'no_consent', error: 'Publishing needs the patient’s consent.' }
     throw e
   }
+  if (!outcome.done) return outcome.result
+  const { before, patch } = outcome
+  if (!patch) {
+    await audit(user, 'testimonial.delete', 'testimonial', id, { before })
+    return { ok: true, message: DONE.delete }
+  }
   await audit(user, `testimonial.${op}`, 'testimonial', id, { before: { status: before.status, featured: before.featured }, after: patch })
   return { ok: true, message: DONE[op] }
+}
+
+async function lockTestimonial(conn: Tx, id: string) {
+  const [row] = await conn.select(TESTIMONIAL_AUDIT_COLUMNS).from(testimonials).where(eq(testimonials.id, id)).for('update')
+  return row
 }

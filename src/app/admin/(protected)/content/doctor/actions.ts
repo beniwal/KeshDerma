@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
 import { db, doctors, settings } from '@/lib/db'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import type { Json } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
@@ -44,7 +45,7 @@ function i18n(en: string, hi: string) {
 /** Saves the doctor's record and the profile text shown on the Doctor page. */
 export async function saveDoctorProfile(doctorId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('content')
-  const doctor = db.select().from(doctors).where(eq(doctors.id, doctorId)).get()
+  const [doctor] = await db.select().from(doctors).where(eq(doctors.id, doctorId))
   if (!doctor) return failure('This doctor profile no longer exists. Reload the page.')
 
   let qualifications: unknown = []
@@ -78,7 +79,7 @@ export async function saveDoctorProfile(doctorId: string, _prev: ActionState, fd
     for (const key of DOCTOR_TEXT_KEYS) if (key in values) edits.push({ locale, key, value: (values as Record<string, unknown>)[key] })
   }
   // The record is already valid; the text is checked in full before any of it is written.
-  const textResult = saveSiteText(edits, user.id)
+  const textResult = await saveSiteText(edits, user.id)
   if (!textResult.ok) return failure('Some text needs correcting. See the highlighted fields.', textResult.errors)
 
   const after = {
@@ -91,18 +92,21 @@ export async function saveDoctorProfile(doctorId: string, _prev: ActionState, fd
     languages: p.languages,
     photo_url: p.photo_url || null,
   }
-  db.update(doctors).set({ ...after, updated_at: iso() }).where(eq(doctors.id, doctor.id)).run()
+  await db.update(doctors).set({ ...after, updated_at: iso() }).where(eq(doctors.id, doctor.id))
 
   // The clinic's doctor name (used where no doctor record is loaded, e.g. the patient app) follows.
-  const clinic = db.select({ value: settings.value }).from(settings).where(eq(settings.key, 'clinic')).get()
-  const clinicValue = (clinic?.value ?? null) as { doctorName?: unknown } | null
-  if (clinicValue && JSON.stringify(clinicValue.doctorName) !== JSON.stringify(after.name)) {
-    db.update(settings)
+  // The clinic settings row is locked so a settings save running at the same time is not overwritten.
+  const clinicChanged = await withTx(db, async (tx) => {
+    const [clinic] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, 'clinic')).for('update')
+    const clinicValue = (clinic?.value ?? null) as { doctorName?: unknown } | null
+    if (!clinicValue || JSON.stringify(clinicValue.doctorName) === JSON.stringify(after.name)) return false
+    await tx
+      .update(settings)
       .set({ value: { ...clinicValue, doctorName: after.name } as Json, updated_by: user.id, updated_at: iso() })
       .where(eq(settings.key, 'clinic'))
-      .run()
-    updateTag(TAGS.settings)
-  }
+    return true
+  })
+  if (clinicChanged) updateTag(TAGS.settings)
 
   const before = {
     name: doctor.name,

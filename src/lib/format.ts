@@ -55,6 +55,17 @@ export function formatPhone(e164: string): string {
   return e164
 }
 
+/** "Jaipur, Rajasthan 302001", skipping any part that is empty. */
+export function cityLine(a: { city: string; state?: string; pincode?: string }): string {
+  const place = [a.city, a.state].map((p) => p?.trim()).filter(Boolean).join(', ')
+  return [place, a.pincode?.trim()].filter(Boolean).join(' ')
+}
+
+/** The postal address as lines, skipping empty parts. */
+export function addressLines(a: { line1: string; line2?: string; city: string; state?: string; pincode?: string }): string[] {
+  return [a.line1, a.line2, cityLine(a)].map((l) => l?.trim() ?? '').filter(Boolean)
+}
+
 export function formatNumber(n: number, locale: Locale = 'en'): string {
   return new Intl.NumberFormat(localeLabels[locale].intl).format(n)
 }

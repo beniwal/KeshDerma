@@ -1,52 +1,363 @@
 {
-  "version": "6",
-  "dialect": "sqlite",
-  "id": "4cc1aa92-25a5-48fe-9195-f9290ae5a04d",
+  "version": "5",
+  "dialect": "mysql",
+  "id": "6fc09c38-875d-4e8e-8c38-fe6cf4b5a55d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
+    "api_idempotency": {
+      "name": "api_idempotency",
+      "columns": {
+        "subject": {
+          "name": "subject",
+          "type": "varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "request_hash": {
+          "name": "request_hash",
+          "type": "varchar(128) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "response": {
+          "name": "response",
+          "type": "longtext",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
+        }
+      },
+      "indexes": {
+        "api_idempotency_created_idx": {
+          "name": "api_idempotency_created_idx",
+          "columns": [
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "api_idempotency_subject_key_pk": {
+          "name": "api_idempotency_subject_key_pk",
+          "columns": [
+            "subject",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "app_sessions": {
+      "name": "app_sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(uuid())"
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "patient_id": {
+          "name": "patient_id",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "aal": {
+          "name": "aal",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'aal1'"
+        },
+        "refresh_hash": {
+          "name": "refresh_hash",
+          "type": "varchar(128) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "prev_refresh_hash": {
+          "name": "prev_refresh_hash",
+          "type": "varchar(128) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "refreshed_at": {
+          "name": "refreshed_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
+        },
+        "app": {
+          "name": "app",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "install_id": {
+          "name": "install_id",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "device_name": {
+          "name": "device_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "platform": {
+          "name": "platform",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "app_version": {
+          "name": "app_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "push_token": {
+          "name": "push_token",
+          "type": "varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "push_enabled": {
+          "name": "push_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "push_prefs": {
+          "name": "push_prefs",
+          "type": "longtext",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "('{}')"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "revoked_reason": {
+          "name": "revoked_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "app_sessions_user_idx": {
+          "name": "app_sessions_user_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": false
+        },
+        "app_sessions_patient_idx": {
+          "name": "app_sessions_patient_idx",
+          "columns": [
+            "patient_id"
+          ],
+          "isUnique": false
+        },
+        "app_sessions_prev_refresh_idx": {
+          "name": "app_sessions_prev_refresh_idx",
+          "columns": [
+            "prev_refresh_hash"
+          ],
+          "isUnique": false
+        },
+        "app_sessions_install_live": {
+          "name": "app_sessions_install_live",
+          "columns": [
+            "app",
+            "(case when revoked_at is null then install_id end)"
+          ],
+          "isUnique": true
+        },
+        "app_sessions_push_token_live": {
+          "name": "app_sessions_push_token_live",
+          "columns": [
+            "(case when revoked_at is null then push_token end)"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "app_sessions_user_id_users_id_fk": {
+          "name": "app_sessions_user_id_users_id_fk",
+          "tableFrom": "app_sessions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "app_sessions_patient_id_patients_id_fk": {
+          "name": "app_sessions_patient_id_patients_id_fk",
+          "tableFrom": "app_sessions",
+          "tableTo": "patients",
+          "columnsFrom": [
+            "patient_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "app_sessions_id": {
+          "name": "app_sessions_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "app_sessions_refresh_hash_unique": {
+          "name": "app_sessions_refresh_hash_unique",
+          "columns": [
+            "refresh_hash"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
     "appointments": {
       "name": "appointments",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
-        },
-        "ref": {
-          "name": "ref",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(upper(hex(randomblob(4))))"
+          "default": "(uuid())"
+        },
+        "ref": {
+          "name": "ref",
+          "type": "varchar(16) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(upper(hex(random_bytes(4))))"
         },
         "doctor_id": {
           "name": "doctor_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "service_id": {
           "name": "service_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "patient_id": {
           "name": "patient_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "mode": {
           "name": "mode",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -54,28 +365,28 @@
         },
         "start_at": {
           "name": "start_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "end_at": {
           "name": "end_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "block_end": {
           "name": "block_end",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -83,14 +394,14 @@
         },
         "hold_expires_at": {
           "name": "hold_expires_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "source": {
           "name": "source",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -98,7 +409,7 @@
         },
         "payment_mode": {
           "name": "payment_mode",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -106,7 +417,7 @@
         },
         "fee_paise": {
           "name": "fee_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -119,6 +430,21 @@
           "notNull": false,
           "autoincrement": false
         },
+        "previous_treatment": {
+          "name": "previous_treatment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "intake_photos": {
+          "name": "intake_photos",
+          "type": "longtext",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "('[]')"
+        },
         "internal_notes": {
           "name": "internal_notes",
           "type": "text",
@@ -128,7 +454,7 @@
         },
         "manage_token_hash": {
           "name": "manage_token_hash",
-          "type": "text",
+          "type": "varchar(128) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -142,56 +468,56 @@
         },
         "reminder_24h_sent_at": {
           "name": "reminder_24h_sent_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "reminder_2h_sent_at": {
           "name": "reminder_2h_sent_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "feedback_requested_at": {
           "name": "feedback_requested_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "rescheduled_from": {
           "name": "rescheduled_from",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "arrived_at": {
           "name": "arrived_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "completed_at": {
           "name": "completed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "cancelled_at": {
           "name": "cancelled_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "cancelled_by": {
           "name": "cancelled_by",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -205,7 +531,7 @@
         },
         "locale": {
           "name": "locale",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -213,43 +539,29 @@
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
-        "appointments_ref_unique": {
-          "name": "appointments_ref_unique",
-          "columns": [
-            "ref"
-          ],
-          "isUnique": true
-        },
-        "appointments_manage_token_hash_unique": {
-          "name": "appointments_manage_token_hash_unique",
-          "columns": [
-            "manage_token_hash"
-          ],
-          "isUnique": true
-        },
         "appointments_start_idx": {
           "name": "appointments_start_idx",
           "columns": [
@@ -335,12 +647,32 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "compositePrimaryKeys": {
+        "appointments_id": {
+          "name": "appointments_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "appointments_ref_unique": {
+          "name": "appointments_ref_unique",
+          "columns": [
+            "ref"
+          ]
+        },
+        "appointments_manage_token_hash_unique": {
+          "name": "appointments_manage_token_hash_unique",
+          "columns": [
+            "manage_token_hash"
+          ]
+        }
+      },
+      "checkConstraint": {
         "appointments_order": {
           "name": "appointments_order",
-          "value": "\"appointments\".\"end_at\" > \"appointments\".\"start_at\" and \"appointments\".\"block_end\" >= \"appointments\".\"end_at\""
+          "value": "`appointments`.`end_at` > `appointments`.`start_at` and `appointments`.`block_end` >= `appointments`.`end_at`"
         }
       }
     },
@@ -349,14 +681,14 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "integer",
-          "primaryKey": true,
+          "type": "int",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": true
         },
         "actor_id": {
           "name": "actor_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -377,39 +709,39 @@
         },
         "entity": {
           "name": "entity",
-          "type": "text",
+          "type": "varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "entity_id": {
           "name": "entity_id",
-          "type": "text",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "before": {
           "name": "before",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "after": {
           "name": "after",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -444,74 +776,73 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "audit_log_id": {
+          "name": "audit_log_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "auth_tokens": {
       "name": "auth_tokens",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "user_id": {
           "name": "user_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "purpose": {
           "name": "purpose",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "token_hash": {
           "name": "token_hash",
-          "type": "text",
+          "type": "varchar(128) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "expires_at": {
           "name": "expires_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "used_at": {
           "name": "used_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
-        "auth_tokens_token_hash_unique": {
-          "name": "auth_tokens_token_hash_unique",
-          "columns": [
-            "token_hash"
-          ],
-          "isUnique": true
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "auth_tokens_user_id_users_id_fk": {
           "name": "auth_tokens_user_id_users_id_fk",
@@ -527,52 +858,66 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
+      "compositePrimaryKeys": {
+        "auth_tokens_id": {
+          "name": "auth_tokens_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "auth_tokens_token_hash_unique": {
+          "name": "auth_tokens_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "checkConstraint": {}
     },
     "availability_rules": {
       "name": "availability_rules",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "doctor_id": {
           "name": "doctor_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "weekday": {
           "name": "weekday",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "start_time": {
           "name": "start_time",
-          "type": "text",
+          "type": "varchar(8) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "end_time": {
           "name": "end_time",
-          "type": "text",
+          "type": "varchar(8) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "slot_minutes": {
           "name": "slot_minutes",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -580,7 +925,7 @@
         },
         "active": {
           "name": "active",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -588,11 +933,11 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -620,16 +965,23 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "availability_rules_id": {
+          "name": "availability_rules_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "availability_rules_order": {
           "name": "availability_rules_order",
-          "value": "\"availability_rules\".\"end_time\" > \"availability_rules\".\"start_time\""
+          "value": "`availability_rules`.`end_time` > `availability_rules`.`start_time`"
         },
         "availability_rules_limits": {
           "name": "availability_rules_limits",
-          "value": "\"availability_rules\".\"weekday\" between 0 and 6 and \"availability_rules\".\"slot_minutes\" between 5 and 240"
+          "value": "`availability_rules`.`weekday` between 0 and 6 and `availability_rules`.`slot_minutes` between 5 and 240"
         }
       }
     },
@@ -638,36 +990,36 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "slug": {
           "name": "slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "name": {
           "name": "name",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "description": {
           "name": "description",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "brand": {
           "name": "brand",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -675,7 +1027,7 @@
         },
         "sort": {
           "name": "sort",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -683,29 +1035,35 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "blog_categories_id": {
+          "name": "blog_categories_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
         "blog_categories_slug_unique": {
           "name": "blog_categories_slug_unique",
           "columns": [
             "slug"
-          ],
-          "isUnique": true
+          ]
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "blog_categories_slug": {
           "name": "blog_categories_slug",
-          "value": "\"blog_categories\".\"slug\" <> '' and \"blog_categories\".\"slug\" not glob '*[^a-z0-9-]*' and \"blog_categories\".\"slug\" not like '-%' and \"blog_categories\".\"slug\" not like '%-' and \"blog_categories\".\"slug\" not like '%--%'"
+          "value": "regexp_like(`blog_categories`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')"
         }
       }
     },
@@ -714,14 +1072,14 @@
       "columns": {
         "post_id": {
           "name": "post_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "category_id": {
           "name": "category_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -758,48 +1116,48 @@
       },
       "compositePrimaryKeys": {
         "blog_post_categories_post_id_category_id_pk": {
+          "name": "blog_post_categories_post_id_category_id_pk",
           "columns": [
             "post_id",
             "category_id"
-          ],
-          "name": "blog_post_categories_post_id_category_id_pk"
+          ]
         }
       },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "blog_posts": {
       "name": "blog_posts",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "slug": {
           "name": "slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "locale": {
           "name": "locale",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "translation_group": {
           "name": "translation_group",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "title": {
           "name": "title",
@@ -831,44 +1189,44 @@
         },
         "content": {
           "name": "content",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "content_html": {
           "name": "content_html",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "content_text": {
           "name": "content_text",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "toc": {
           "name": "toc",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "faqs": {
           "name": "faqs",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "reading_minutes": {
           "name": "reading_minutes",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -876,28 +1234,28 @@
         },
         "author_id": {
           "name": "author_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "reviewed_by": {
           "name": "reviewed_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "reviewed_at": {
           "name": "reviewed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -905,7 +1263,7 @@
         },
         "published_at": {
           "name": "published_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -924,36 +1282,43 @@
           "notNull": false,
           "autoincrement": false
         },
+        "seo_keywords": {
+          "name": "seo_keywords",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "tags": {
           "name": "tags",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -1016,12 +1381,19 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "blog_posts_id": {
+          "name": "blog_posts_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "blog_posts_slug": {
           "name": "blog_posts_slug",
-          "value": "\"blog_posts\".\"slug\" <> '' and \"blog_posts\".\"slug\" not glob '*[^a-z0-9-]*' and \"blog_posts\".\"slug\" not like '-%' and \"blog_posts\".\"slug\" not like '%-' and \"blog_posts\".\"slug\" not like '%--%'"
+          "value": "regexp_like(`blog_posts`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')"
         }
       }
     },
@@ -1030,44 +1402,44 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "type": {
           "name": "type",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "slug": {
           "name": "slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "locale": {
           "name": "locale",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "translation_group": {
           "name": "translation_group",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "brand": {
           "name": "brand",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1096,11 +1468,11 @@
         },
         "body": {
           "name": "body",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'{}'"
+          "default": "('{}')"
         },
         "icon": {
           "name": "icon",
@@ -1118,11 +1490,11 @@
         },
         "related_slugs": {
           "name": "related_slugs",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "seo_title": {
           "name": "seo_title",
@@ -1138,9 +1510,16 @@
           "notNull": false,
           "autoincrement": false
         },
+        "seo_keywords": {
+          "name": "seo_keywords",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1148,7 +1527,7 @@
         },
         "needs_review": {
           "name": "needs_review",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1156,21 +1535,21 @@
         },
         "reviewed_by": {
           "name": "reviewed_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "reviewed_at": {
           "name": "reviewed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "sort": {
           "name": "sort",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1178,19 +1557,19 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -1219,12 +1598,19 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "content_pages_id": {
+          "name": "content_pages_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "content_pages_slug": {
           "name": "content_pages_slug",
-          "value": "\"content_pages\".\"slug\" <> '' and \"content_pages\".\"slug\" not glob '*[^a-z0-9-]*' and \"content_pages\".\"slug\" not like '-%' and \"content_pages\".\"slug\" not like '%-' and \"content_pages\".\"slug\" not like '%--%'"
+          "value": "regexp_like(`content_pages`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')"
         }
       }
     },
@@ -1233,47 +1619,47 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "slug": {
           "name": "slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "name": {
           "name": "name",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "title": {
           "name": "title",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "bio": {
           "name": "bio",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "qualifications": {
           "name": "qualifications",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "registration_no": {
           "name": "registration_no",
@@ -1291,18 +1677,18 @@
         },
         "years_experience": {
           "name": "years_experience",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "languages": {
           "name": "languages",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[\"English\",\"Hindi\"]'"
+          "default": "('[\"English\",\"Hindi\"]')"
         },
         "google_calendar_id": {
           "name": "google_calendar_id",
@@ -1313,7 +1699,7 @@
         },
         "buffer_min": {
           "name": "buffer_min",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1321,7 +1707,7 @@
         },
         "lead_time_min": {
           "name": "lead_time_min",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1329,7 +1715,7 @@
         },
         "horizon_days": {
           "name": "horizon_days",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1337,14 +1723,14 @@
         },
         "daily_cap": {
           "name": "daily_cap",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "active": {
           "name": "active",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1352,7 +1738,7 @@
         },
         "sort": {
           "name": "sort",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1360,37 +1746,43 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "doctors_id": {
+          "name": "doctors_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
         "doctors_slug_unique": {
           "name": "doctors_slug_unique",
           "columns": [
             "slug"
-          ],
-          "isUnique": true
+          ]
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "doctors_booking_limits": {
           "name": "doctors_booking_limits",
-          "value": "\"doctors\".\"buffer_min\" >= 0 and \"doctors\".\"lead_time_min\" >= 0 and \"doctors\".\"horizon_days\" between 1 and 180 and (\"doctors\".\"daily_cap\" is null or \"doctors\".\"daily_cap\" > 0)"
+          "value": "`doctors`.`buffer_min` >= 0 and `doctors`.`lead_time_min` >= 0 and `doctors`.`horizon_days` between 1 and 180 and (`doctors`.`daily_cap` is null or `doctors`.`daily_cap` > 0)"
         }
       }
     },
@@ -1399,21 +1791,21 @@
       "columns": {
         "series": {
           "name": "series",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "fy": {
           "name": "fy",
-          "type": "text",
+          "type": "varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "last_no": {
           "name": "last_no",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1424,26 +1816,34 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "document_counters_series_fy_pk": {
+          "name": "document_counters_series_fy_pk",
           "columns": [
             "series",
             "fy"
-          ],
-          "name": "document_counters_series_fy_pk"
+          ]
         }
       },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "enquiries": {
       "name": "enquiries",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'callback'"
         },
         "name": {
           "name": "name",
@@ -1480,6 +1880,28 @@
           "notNull": false,
           "autoincrement": false
         },
+        "previous_treatment": {
+          "name": "previous_treatment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "intake_photos": {
+          "name": "intake_photos",
+          "type": "longtext",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "('[]')"
+        },
+        "followup_alerted_at": {
+          "name": "followup_alerted_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "preferred_time": {
           "name": "preferred_time",
           "type": "text",
@@ -1496,7 +1918,7 @@
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1504,7 +1926,7 @@
         },
         "assigned_to": {
           "name": "assigned_to",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -1518,14 +1940,14 @@
         },
         "appointment_id": {
           "name": "appointment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "consent": {
           "name": "consent",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1533,7 +1955,7 @@
         },
         "locale": {
           "name": "locale",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1541,19 +1963,19 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -1562,6 +1984,13 @@
           "columns": [
             "status",
             "created_at"
+          ],
+          "isUnique": false
+        },
+        "enquiries_appointment_idx": {
+          "name": "enquiries_appointment_idx",
+          "columns": [
+            "appointment_id"
           ],
           "isUnique": false
         }
@@ -1594,49 +2023,56 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "enquiries_id": {
+          "name": "enquiries_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "google_review_snapshots": {
       "name": "google_review_snapshots",
       "columns": {
         "id": {
           "name": "id",
-          "type": "integer",
-          "primaryKey": true,
+          "type": "int",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": true
         },
         "fetched_at": {
           "name": "fetched_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "rating": {
           "name": "rating",
-          "type": "real",
+          "type": "double",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "total": {
           "name": "total",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "reviews": {
           "name": "reviews",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "place_url": {
           "name": "place_url",
@@ -1655,52 +2091,59 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "google_review_snapshots_id": {
+          "name": "google_review_snapshots_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "invoices": {
       "name": "invoices",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "number": {
           "name": "number",
-          "type": "text",
+          "type": "varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "series": {
           "name": "series",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "fy": {
           "name": "fy",
-          "type": "text",
+          "type": "varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "seq": {
           "name": "seq",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "kind": {
           "name": "kind",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1708,49 +2151,49 @@
         },
         "original_invoice_id": {
           "name": "original_invoice_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "payment_id": {
           "name": "payment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "refund_id": {
           "name": "refund_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "appointment_id": {
           "name": "appointment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "patient_id": {
           "name": "patient_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "seller": {
           "name": "seller",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "bill_to": {
           "name": "bill_to",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -1764,21 +2207,21 @@
         },
         "line_items": {
           "name": "line_items",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "subtotal_paise": {
           "name": "subtotal_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "cgst_paise": {
           "name": "cgst_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1786,7 +2229,7 @@
         },
         "sgst_paise": {
           "name": "sgst_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1794,7 +2237,7 @@
         },
         "igst_paise": {
           "name": "igst_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1802,7 +2245,7 @@
         },
         "total_paise": {
           "name": "total_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -1816,21 +2259,14 @@
         },
         "issued_at": {
           "name": "issued_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
-        "invoices_number_unique": {
-          "name": "invoices_number_unique",
-          "columns": [
-            "number"
-          ],
-          "isUnique": true
-        },
         "invoices_series_seq": {
           "name": "invoices_series_seq",
           "columns": [
@@ -1850,18 +2286,16 @@
         "invoices_one_per_payment": {
           "name": "invoices_one_per_payment",
           "columns": [
-            "payment_id"
+            "(case when kind = 'invoice' then payment_id end)"
           ],
-          "isUnique": true,
-          "where": "kind = 'invoice' and payment_id is not null"
+          "isUnique": true
         },
         "invoices_one_per_refund": {
           "name": "invoices_one_per_refund",
           "columns": [
-            "refund_id"
+            "(case when kind = 'credit_note' then refund_id end)"
           ],
-          "isUnique": true,
-          "where": "kind = 'credit_note' and refund_id is not null"
+          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -1918,24 +2352,38 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
+      "compositePrimaryKeys": {
+        "invoices_id": {
+          "name": "invoices_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "invoices_number_unique": {
+          "name": "invoices_number_unique",
+          "columns": [
+            "number"
+          ]
+        }
+      },
+      "checkConstraint": {}
     },
     "media": {
       "name": "media",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "path": {
           "name": "path",
-          "type": "text",
+          "type": "varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -1949,37 +2397,37 @@
         },
         "width": {
           "name": "width",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "height": {
           "name": "height",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "alt": {
           "name": "alt",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'{}'"
+          "default": "('{}')"
         },
         "caption": {
           "name": "caption",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'{}'"
+          "default": "('{}')"
         },
         "album": {
           "name": "album",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1987,7 +2435,7 @@
         },
         "in_gallery": {
           "name": "in_gallery",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -1995,7 +2443,7 @@
         },
         "sort": {
           "name": "sort",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2003,29 +2451,21 @@
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
-        "media_path_unique": {
-          "name": "media_path_unique",
-          "columns": [
-            "path"
-          ],
-          "isUnique": true
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "media_created_by_users_id_fk": {
           "name": "media_created_by_users_id_fk",
@@ -2041,24 +2481,38 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
+      "compositePrimaryKeys": {
+        "media_id": {
+          "name": "media_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "media_path_unique": {
+          "name": "media_path_unique",
+          "columns": [
+            "path"
+          ]
+        }
+      },
+      "checkConstraint": {}
     },
     "notification_log": {
       "name": "notification_log",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "channel": {
           "name": "channel",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -2079,21 +2533,21 @@
         },
         "appointment_id": {
           "name": "appointment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "payment_id": {
           "name": "payment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2101,7 +2555,7 @@
         },
         "provider_message_id": {
           "name": "provider_message_id",
-          "type": "text",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2115,15 +2569,15 @@
         },
         "payload": {
           "name": "payload",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'{}'"
+          "default": "('{}')"
         },
         "attempts": {
           "name": "attempts",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2131,29 +2585,22 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
-        "notification_log_provider_message_id_unique": {
-          "name": "notification_log_provider_message_id_unique",
-          "columns": [
-            "provider_message_id"
-          ],
-          "isUnique": true
-        },
         "notification_log_created_idx": {
           "name": "notification_log_created_idx",
           "columns": [
@@ -2197,24 +2644,123 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "notification_log_id": {
+          "name": "notification_log_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "notification_log_provider_message_id_unique": {
+          "name": "notification_log_provider_message_id_unique",
+          "columns": [
+            "provider_message_id"
+          ]
+        }
+      },
+      "checkConstraint": {}
+    },
+    "otp_challenges": {
+      "name": "otp_challenges",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(uuid())"
+        },
+        "phone": {
+          "name": "phone",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "varchar(128) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "install_id": {
+          "name": "install_id",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
+        }
+      },
+      "indexes": {
+        "otp_challenges_phone_idx": {
+          "name": "otp_challenges_phone_idx",
+          "columns": [
+            "phone",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "otp_challenges_id": {
+          "name": "otp_challenges_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "patients": {
       "name": "patients",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "phone": {
           "name": "phone",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -2242,45 +2788,58 @@
         },
         "locale": {
           "name": "locale",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
           "default": "'en'"
         },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "patients_id": {
+          "name": "patients_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
         "patients_phone_unique": {
           "name": "patients_phone_unique",
           "columns": [
             "phone"
-          ],
-          "isUnique": true
+          ]
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "patients_phone_e164": {
           "name": "patients_phone_e164",
-          "value": "\"patients\".\"phone\" glob '+[1-9]*' and substr(\"patients\".\"phone\", 2) not glob '*[^0-9]*' and length(\"patients\".\"phone\") between 9 and 16"
+          "value": "regexp_like(`patients`.`phone`, '^[+][1-9][0-9]{7,14}$', 'c')"
         }
       }
     },
@@ -2289,36 +2848,36 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "event": {
           "name": "event",
-          "type": "text",
+          "type": "varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "payload": {
           "name": "payload",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "received_at": {
           "name": "received_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "processed_at": {
           "name": "processed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2333,38 +2892,45 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "payment_events_id": {
+          "name": "payment_events_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "payments": {
       "name": "payments",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "appointment_id": {
           "name": "appointment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "patient_id": {
           "name": "patient_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "purpose": {
           "name": "purpose",
-          "type": "text",
+          "type": "varchar(255)",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2372,14 +2938,14 @@
         },
         "amount_paise": {
           "name": "amount_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "currency": {
           "name": "currency",
-          "type": "text",
+          "type": "varchar(8) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2387,7 +2953,7 @@
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2402,7 +2968,7 @@
         },
         "provider": {
           "name": "provider",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2410,21 +2976,21 @@
         },
         "razorpay_order_id": {
           "name": "razorpay_order_id",
-          "type": "text",
+          "type": "varchar(64) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "razorpay_payment_id": {
           "name": "razorpay_payment_id",
-          "type": "text",
+          "type": "varchar(64) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "razorpay_payment_link_id": {
           "name": "razorpay_payment_link_id",
-          "type": "text",
+          "type": "varchar(64) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2438,7 +3004,7 @@
         },
         "refunded_paise": {
           "name": "refunded_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2453,7 +3019,7 @@
         },
         "attempts": {
           "name": "attempts",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2461,71 +3027,50 @@
         },
         "paid_at": {
           "name": "paid_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "receipt_sent_at": {
           "name": "receipt_sent_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "link_expires_at": {
           "name": "link_expires_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
-        "payments_razorpay_order_id_unique": {
-          "name": "payments_razorpay_order_id_unique",
-          "columns": [
-            "razorpay_order_id"
-          ],
-          "isUnique": true
-        },
-        "payments_razorpay_payment_id_unique": {
-          "name": "payments_razorpay_payment_id_unique",
-          "columns": [
-            "razorpay_payment_id"
-          ],
-          "isUnique": true
-        },
-        "payments_razorpay_payment_link_id_unique": {
-          "name": "payments_razorpay_payment_link_id_unique",
-          "columns": [
-            "razorpay_payment_link_id"
-          ],
-          "isUnique": true
-        },
         "payments_appointment_idx": {
           "name": "payments_appointment_idx",
           "columns": [
@@ -2597,12 +3142,38 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "compositePrimaryKeys": {
+        "payments_id": {
+          "name": "payments_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "payments_razorpay_order_id_unique": {
+          "name": "payments_razorpay_order_id_unique",
+          "columns": [
+            "razorpay_order_id"
+          ]
+        },
+        "payments_razorpay_payment_id_unique": {
+          "name": "payments_razorpay_payment_id_unique",
+          "columns": [
+            "razorpay_payment_id"
+          ]
+        },
+        "payments_razorpay_payment_link_id_unique": {
+          "name": "payments_razorpay_payment_link_id_unique",
+          "columns": [
+            "razorpay_payment_link_id"
+          ]
+        }
+      },
+      "checkConstraint": {
         "payments_amount": {
           "name": "payments_amount",
-          "value": "\"payments\".\"amount_paise\" > 0 and \"payments\".\"refunded_paise\" >= 0"
+          "value": "`payments`.`amount_paise` > 0 and `payments`.`refunded_paise` >= 0"
         }
       }
     },
@@ -2611,22 +3182,22 @@
       "columns": {
         "key": {
           "name": "key",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "window_start": {
           "name": "window_start",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "hits": {
           "name": "hits",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2635,45 +3206,52 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "rate_limits_key": {
+          "name": "rate_limits_key",
+          "columns": [
+            "key"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "refunds": {
       "name": "refunds",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "payment_id": {
           "name": "payment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "amount_paise": {
           "name": "amount_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "razorpay_refund_id": {
           "name": "razorpay_refund_id",
-          "type": "text",
+          "type": "varchar(64) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2688,42 +3266,35 @@
         },
         "processed_at": {
           "name": "processed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "notified_at": {
           "name": "notified_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
-        "refunds_razorpay_refund_id_unique": {
-          "name": "refunds_razorpay_refund_id_unique",
-          "columns": [
-            "razorpay_refund_id"
-          ],
-          "isUnique": true
-        },
         "refunds_payment_idx": {
           "name": "refunds_payment_idx",
           "columns": [
@@ -2767,12 +3338,26 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "compositePrimaryKeys": {
+        "refunds_id": {
+          "name": "refunds_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "refunds_razorpay_refund_id_unique": {
+          "name": "refunds_razorpay_refund_id_unique",
+          "columns": [
+            "razorpay_refund_id"
+          ]
+        }
+      },
+      "checkConstraint": {
         "refunds_amount": {
           "name": "refunds_amount",
-          "value": "\"refunds\".\"amount_paise\" > 0"
+          "value": "`refunds`.`amount_paise` > 0"
         }
       }
     },
@@ -2781,44 +3366,44 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "brand": {
           "name": "brand",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "condition_slug": {
           "name": "condition_slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "title": {
           "name": "title",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "summary": {
           "name": "summary",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'{}'"
+          "default": "('{}')"
         },
         "duration_weeks": {
           "name": "duration_weeks",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -2853,7 +3438,7 @@
         },
         "consent_on_file": {
           "name": "consent_on_file",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2861,18 +3446,18 @@
         },
         "consent_date": {
           "name": "consent_date",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "consent_scope": {
           "name": "consent_scope",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[]'"
+          "default": "('[]')"
         },
         "consent_doc_path": {
           "name": "consent_doc_path",
@@ -2883,14 +3468,14 @@
         },
         "consent_withdrawn_at": {
           "name": "consent_withdrawn_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "published": {
           "name": "published",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2898,14 +3483,14 @@
         },
         "published_at": {
           "name": "published_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "sort": {
           "name": "sort",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -2913,26 +3498,26 @@
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {},
@@ -2951,16 +3536,23 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "results_cases_id": {
+          "name": "results_cases_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "results_duration": {
           "name": "results_duration",
-          "value": "\"results_cases\".\"duration_weeks\" is null or \"results_cases\".\"duration_weeks\" > 0"
+          "value": "`results_cases`.`duration_weeks` is null or `results_cases`.`duration_weeks` > 0"
         },
         "results_publish_requires_consent": {
           "name": "results_publish_requires_consent",
-          "value": "not \"results_cases\".\"published\" or (\n        \"results_cases\".\"consent_on_file\"\n        and \"results_cases\".\"consent_date\" is not null\n        and \"results_cases\".\"consent_doc_path\" is not null\n        and \"results_cases\".\"consent_withdrawn_at\" is null\n        and instr(\"results_cases\".\"consent_scope\", '\"website\"') > 0\n        and \"results_cases\".\"before_public_url\" is not null\n        and \"results_cases\".\"after_public_url\" is not null\n      )"
+          "value": "not `results_cases`.`published` or (\n        `results_cases`.`consent_on_file`\n        and `results_cases`.`consent_date` is not null\n        and `results_cases`.`consent_doc_path` is not null\n        and `results_cases`.`consent_withdrawn_at` is null\n        and instr(`results_cases`.`consent_scope`, '\"website\"') > 0\n        and `results_cases`.`before_public_url` is not null\n        and `results_cases`.`after_public_url` is not null\n      )"
         }
       }
     },
@@ -2969,36 +3561,36 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "slug": {
           "name": "slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "name": {
           "name": "name",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "description": {
           "name": "description",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "duration_min": {
           "name": "duration_min",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3006,7 +3598,7 @@
         },
         "fee_paise": {
           "name": "fee_paise",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3014,15 +3606,15 @@
         },
         "modes": {
           "name": "modes",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'[\"in_clinic\"]'"
+          "default": "('[\"in_clinic\"]')"
         },
         "payment_options": {
           "name": "payment_options",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3030,7 +3622,7 @@
         },
         "sac_code": {
           "name": "sac_code",
-          "type": "text",
+          "type": "varchar(16) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3038,7 +3630,7 @@
         },
         "gst_rate": {
           "name": "gst_rate",
-          "type": "real",
+          "type": "double",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3046,7 +3638,7 @@
         },
         "brand": {
           "name": "brand",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3054,7 +3646,7 @@
         },
         "show_online": {
           "name": "show_online",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3062,7 +3654,7 @@
         },
         "active": {
           "name": "active",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3070,7 +3662,7 @@
         },
         "sort": {
           "name": "sort",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3078,37 +3670,43 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "services_id": {
+          "name": "services_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
         "services_slug_unique": {
           "name": "services_slug_unique",
           "columns": [
             "slug"
-          ],
-          "isUnique": true
+          ]
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "services_limits": {
           "name": "services_limits",
-          "value": "\"services\".\"duration_min\" between 5 and 240 and \"services\".\"fee_paise\" >= 0 and \"services\".\"gst_rate\" between 0 and 28"
+          "value": "`services`.`duration_min` between 5 and 240 and `services`.`fee_paise` >= 0 and `services`.`gst_rate` between 0 and 28"
         }
       }
     },
@@ -3117,32 +3715,32 @@
       "columns": {
         "key": {
           "name": "key",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "value": {
           "name": "value",
-          "type": "text",
+          "type": "longtext",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "updated_by": {
           "name": "updated_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {},
@@ -3161,17 +3759,92 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "settings_key": {
+          "name": "settings_key",
+          "columns": [
+            "key"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
+    },
+    "site_text": {
+      "name": "site_text",
+      "columns": {
+        "locale": {
+          "name": "locale",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "longtext",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "site_text_updated_by_users_id_fk": {
+          "name": "site_text_updated_by_users_id_fk",
+          "tableFrom": "site_text",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "site_text_locale_key_pk": {
+          "name": "site_text_locale_key_pk",
+          "columns": [
+            "locale",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
     },
     "staff": {
       "name": "staff",
       "columns": {
         "user_id": {
           "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -3191,21 +3864,21 @@
         },
         "role": {
           "name": "role",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "doctor_id": {
           "name": "doctor_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "active": {
           "name": "active",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3213,19 +3886,19 @@
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {},
@@ -3257,20 +3930,27 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "staff_user_id": {
+          "name": "staff_user_id",
+          "columns": [
+            "user_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     },
     "testimonials": {
       "name": "testimonials",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "patient_name": {
           "name": "patient_name",
@@ -3295,7 +3975,7 @@
         },
         "rating": {
           "name": "rating",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -3309,7 +3989,7 @@
         },
         "locale": {
           "name": "locale",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3317,21 +3997,21 @@
         },
         "youtube_id": {
           "name": "youtube_id",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "condition_slug": {
           "name": "condition_slug",
-          "type": "text",
+          "type": "varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "brand": {
           "name": "brand",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3339,7 +4019,7 @@
         },
         "source": {
           "name": "source",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3347,7 +4027,7 @@
         },
         "publish_consent": {
           "name": "publish_consent",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3355,7 +4035,7 @@
         },
         "status": {
           "name": "status",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3363,7 +4043,7 @@
         },
         "featured": {
           "name": "featured",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3371,7 +4051,7 @@
         },
         "is_sample": {
           "name": "is_sample",
-          "type": "integer",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
@@ -3379,39 +4059,39 @@
         },
         "patient_id": {
           "name": "patient_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "appointment_id": {
           "name": "appointment_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "approved_by": {
           "name": "approved_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "approved_at": {
           "name": "approved_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -3465,24 +4145,31 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "testimonials_id": {
+          "name": "testimonials_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "testimonials_approved_requires_consent": {
           "name": "testimonials_approved_requires_consent",
-          "value": "\"testimonials\".\"status\" <> 'approved' or \"testimonials\".\"publish_consent\""
+          "value": "`testimonials`.`status` <> 'approved' or `testimonials`.`publish_consent`"
         },
         "testimonials_has_content": {
           "name": "testimonials_has_content",
-          "value": "\"testimonials\".\"body\" is not null or \"testimonials\".\"youtube_id\" is not null or \"testimonials\".\"rating\" is not null"
+          "value": "`testimonials`.`body` is not null or `testimonials`.`youtube_id` is not null or `testimonials`.`rating` is not null"
         },
         "testimonials_rating": {
           "name": "testimonials_rating",
-          "value": "\"testimonials\".\"rating\" is null or \"testimonials\".\"rating\" between 1 and 5"
+          "value": "`testimonials`.`rating` is null or `testimonials`.`rating` between 1 and 5"
         },
         "testimonials_youtube_id": {
           "name": "testimonials_youtube_id",
-          "value": "\"testimonials\".\"youtube_id\" is null or (length(\"testimonials\".\"youtube_id\") = 11 and \"testimonials\".\"youtube_id\" not glob '*[^A-Za-z0-9_-]*')"
+          "value": "`testimonials`.`youtube_id` is null or regexp_like(`testimonials`.`youtube_id`, '^[A-Za-z0-9_-]{11}$', 'c')"
         }
       }
     },
@@ -3491,29 +4178,29 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "doctor_id": {
           "name": "doctor_id",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "starts_at": {
           "name": "starts_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
         "ends_at": {
           "name": "ends_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -3527,18 +4214,18 @@
         },
         "created_by": {
           "name": "created_by",
-          "type": "text",
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
       "indexes": {
@@ -3579,12 +4266,19 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "time_off_id": {
+          "name": "time_off_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {
+      "checkConstraint": {
         "time_off_order": {
           "name": "time_off_order",
-          "value": "\"time_off\".\"ends_at\" > \"time_off\".\"starts_at\""
+          "value": "`time_off`.`ends_at` > `time_off`.`starts_at`"
         }
       }
     },
@@ -3593,15 +4287,15 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
-          "primaryKey": true,
+          "type": "varchar(36) CHARACTER SET ascii COLLATE ascii_bin",
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-' || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))))"
+          "default": "(uuid())"
         },
         "email": {
           "name": "email",
-          "type": "text",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -3615,7 +4309,7 @@
         },
         "password_changed_at": {
           "name": "password_changed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -3636,65 +4330,100 @@
         },
         "totp_confirmed_at": {
           "name": "totp_confirmed_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "totp_last_step": {
           "name": "totp_last_step",
-          "type": "integer",
+          "type": "int",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "last_sign_in_at": {
           "name": "last_sign_in_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
         "created_at": {
           "name": "created_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         },
         "updated_at": {
           "name": "updated_at",
-          "type": "text",
+          "type": "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))"
+          "default": "(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))"
         }
       },
-      "indexes": {
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "users_id": {
+          "name": "users_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
           "columns": [
             "email"
-          ],
-          "isUnique": true
+          ]
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraint": {}
     }
   },
   "views": {},
-  "enums": {},
   "_meta": {
     "schemas": {},
     "tables": {},
     "columns": {}
   },
   "internal": {
-    "indexes": {}
+    "tables": {},
+    "indexes": {
+      "app_sessions_install_live": {
+        "columns": {
+          "(case when revoked_at is null then install_id end)": {
+            "isExpression": true
+          }
+        }
+      },
+      "app_sessions_push_token_live": {
+        "columns": {
+          "(case when revoked_at is null then push_token end)": {
+            "isExpression": true
+          }
+        }
+      },
+      "invoices_one_per_payment": {
+        "columns": {
+          "(case when kind = 'invoice' then payment_id end)": {
+            "isExpression": true
+          }
+        }
+      },
+      "invoices_one_per_refund": {
+        "columns": {
+          "(case when kind = 'credit_note' then refund_id end)": {
+            "isExpression": true
+          }
+        }
+      }
+    }
   }
 }

@@ -32,22 +32,22 @@ export async function authenticateStaff(h: Headers, permission: Permission | und
   if (claims === 'expired') throw new ApiError(401, 'token_expired', 'Your session needs refreshing.')
   if (!claims || claims.st !== 'staff') throw new ApiError(401, 'unauthenticated', 'Sign in to continue.')
 
-  const session = getAppSession(claims.sid)
+  const session = await getAppSession(claims.sid)
   if (!session || session.user_id !== claims.sub || sessionEndReason(session)) throw signedOut()
-  const staff = staffForSession(session)
+  const staff = await staffForSession(session)
   if (!staff) throw signedOut()
   // E.g. two-factor was set up on the website after this phone signed in: sign in again to verify.
   if (await needsMfa(staff)) throw new ApiError(403, 'mfa_required', 'Sign in again to confirm with your authenticator app.')
   if (permission && !can(staff, permission)) throw new ApiError(403, 'forbidden', 'Your role does not allow this.')
 
-  touchAppSession(session, appVersion)
+  await touchAppSession(session, appVersion)
   return { staff, session }
 }
 
 /** The staff member a two-factor ticket was issued to, if the ticket is valid and the login still is. */
 export async function staffFromMfaTicket(ticket: string): Promise<LoadedStaff> {
   const claims = await verifyMfaTicket(ticket)
-  const staff = claims && loadStaff(claims.userId, { aal: 'aal1', issuedAt: claims.issuedAt })
+  const staff = claims && (await loadStaff(claims.userId, { aal: 'aal1', issuedAt: claims.issuedAt }))
   if (!staff) throw new ApiError(401, 'mfa_ticket_invalid', 'This sign-in has expired. Enter your email and password again.')
   return staff
 }
@@ -58,7 +58,7 @@ export function staffProfile(user: StaffUser): StaffProfile {
 
 /** Signs this install in to the admin app. */
 export async function issueStaffSession(user: StaffUser, aal: 'aal1' | 'aal2', device: Device, appVersion: string | null): Promise<{ tokens: TokenPair; user: StaffProfile }> {
-  const { session, refreshToken } = startAppSession(
+  const { session, refreshToken } = await startAppSession(
     { type: 'staff', userId: user.id, aal },
     'admin',
     { installId: device.install_id, name: device.name, platform: device.platform, appVersion },
@@ -77,11 +77,11 @@ export async function authenticatePatient(h: Headers, appVersion: string | null)
   const claims = await verifyAccessToken(token)
   if (claims === 'expired') throw new ApiError(401, 'token_expired', 'Your session needs refreshing.')
   if (!claims || claims.st !== 'patient') throw new ApiError(401, 'unauthenticated', 'Sign in to continue.')
-  const session = getAppSession(claims.sid)
+  const session = await getAppSession(claims.sid)
   if (!session || session.patient_id !== claims.sub || sessionEndReason(session)) throw signedOut()
-  const patient = db.select().from(patients).where(eq(patients.id, claims.sub)).get()
+  const [patient] = await db.select().from(patients).where(eq(patients.id, claims.sub))
   if (!patient || patient.deleted_at) throw signedOut()
-  touchAppSession(session, appVersion)
+  await touchAppSession(session, appVersion)
   return { patient, session }
 }
 
@@ -91,7 +91,7 @@ export function patientProfile(p: PatientRow): PatientProfile {
 
 /** Signs this install in to the patient app. */
 export async function issuePatientSession(patient: PatientRow, device: Device, appVersion: string | null): Promise<{ tokens: TokenPair; patient: PatientProfile }> {
-  const { session, refreshToken } = startAppSession(
+  const { session, refreshToken } = await startAppSession(
     { type: 'patient', patientId: patient.id },
     'patient',
     { installId: device.install_id, name: device.name, platform: device.platform, appVersion },

@@ -32,9 +32,9 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: '12mb' },
     globalNotFound: true,
   },
-  // PDF rendering uses Node APIs and native font handling, and better-sqlite3 is a native module:
-  // keep both out of the bundle.
-  serverExternalPackages: ['@react-pdf/renderer', 'better-sqlite3'],
+  // PDF rendering uses Node APIs and native font handling, and the MySQL driver keeps its own
+  // connection pool: keep both out of the bundle.
+  serverExternalPackages: ['@react-pdf/renderer', 'mysql2'],
   // Files read with fs at request time (invoice PDFs, social preview images).
   outputFileTracingIncludes: {
     '/**': ['src/lib/invoices/fonts/*.ttf', 'src/lib/blog/og/fonts/*.ttf', 'public/brand/emblem-128.png'],

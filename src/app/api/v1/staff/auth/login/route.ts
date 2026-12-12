@@ -15,7 +15,7 @@ export const POST = withApi({ auth: 'none' }, async ({ body, client }) => {
     throw new ApiError(result.code === 'no_access' ? 403 : 401, result.code, result.message)
   }
 
-  const user = loadStaff(result.userId, { aal: 'aal1', issuedAt: Math.floor(Date.now() / 1000) })
+  const user = await loadStaff(result.userId, { aal: 'aal1', issuedAt: Math.floor(Date.now() / 1000) })
   if (!user) throw new ApiError(403, 'no_access', 'This account does not have admin access.')
   const mfa = await needsMfa(user)
   const response: StaffLoginResponse = mfa

@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { locale as localeParam } from 'next/root-params'
 import { notFound } from 'next/navigation'
 import { isLocale, type Locale } from './config'
@@ -21,8 +22,6 @@ export async function getDictionary(): Promise<Dictionary> {
 
 /**
  * Dictionary for an explicit locale, with text edited in admin. Use in Server Actions, Route
- * Handlers and cached functions.
+ * Handlers and cached functions. Within one request the edits are read from the database once.
  */
-export function dictionaryFor(locale: Locale): Dictionary {
-  return siteTextDictionary(locale)
-}
+export const dictionaryFor: (locale: Locale) => Promise<Dictionary> = cache((locale: Locale) => siteTextDictionary(locale))

@@ -25,7 +25,7 @@ export function parseNotificationFilters(input: Record<string, unknown>): Notifi
   }
 }
 
-export function listNotifications(f: NotificationFilters, page: number, pageSize: number) {
+export async function listNotifications(f: NotificationFilters, page: number, pageSize: number) {
   const t = notification_log
   const where = and(
     f.channel ? eq(t.channel, f.channel) : undefined,
@@ -33,7 +33,7 @@ export function listNotifications(f: NotificationFilters, page: number, pageSize
     f.template ? eq(t.template, f.template) : undefined,
     f.q ? contains(t.recipient, f.q) : undefined,
   )
-  const rows = db
+  const rows = await db
     .select({
       id: t.id,
       channel: t.channel,
@@ -53,17 +53,14 @@ export function listNotifications(f: NotificationFilters, page: number, pageSize
     .orderBy(desc(t.created_at))
     .limit(pageSize)
     .offset((page - 1) * pageSize)
-    .all()
-  const total = db.select({ n: count() }).from(t).where(where).get()?.n ?? 0
-  const failedThisWeek =
-    db
-      .select({ n: count() })
-      .from(t)
-      .where(and(eq(t.status, 'failed'), gte(t.created_at, iso(Date.now() - 7 * 86_400_000))))
-      .get()?.n ?? 0
-  return { rows, count: total, failedThisWeek }
+  const [totalRow] = await db.select({ n: count() }).from(t).where(where)
+  const [failedRow] = await db
+    .select({ n: count() })
+    .from(t)
+    .where(and(eq(t.status, 'failed'), gte(t.created_at, iso(Date.now() - 7 * 86_400_000))))
+  return { rows, count: totalRow?.n ?? 0, failedThisWeek: failedRow?.n ?? 0 }
 }
-export type NotificationRow = ReturnType<typeof listNotifications>['rows'][number]
+export type NotificationRow = Awaited<ReturnType<typeof listNotifications>>['rows'][number]
 
 /** Bearer values in stored payloads (manage-link tokens) are masked before showing them. */
 export function maskPayload(payload: unknown): Record<string, unknown> {

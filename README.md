@@ -15,7 +15,7 @@ Conventions and architecture are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Layer | Choice |
 |---|---|
 | App | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4 |
-| Data | SQLite (better-sqlite3 + Drizzle ORM), files on disk, staff sign-in with two-factor, scheduled jobs in the app: the same stack as rnch.org |
+| Data | MySQL 8 (mysql2 + Drizzle ORM), files on disk, staff sign-in with two-factor, scheduled jobs in the app |
 | Payments | Razorpay: Checkout with UPI intent, hosted fallback, Payment Links, refunds |
 | Messages | WhatsApp Cloud API (Meta) and email over SMTP |
 | Other | Google Calendar sync, Google reviews via Places API (New), Cloudflare Turnstile |
@@ -31,13 +31,23 @@ You need Node 22+ and pnpm 10.
    pnpm install
    ```
 
-2. Create the local env file. Every value is optional in development.
+2. Have a MySQL 8 server running locally (e.g. `brew install mysql@8.4 && brew services start mysql@8.4`) and create a database and a user that may also create `keshderma_t_*` databases (the tests make throwaway ones):
+
+   ```sql
+   CREATE DATABASE keshderma CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   CREATE USER 'keshderma'@'localhost' IDENTIFIED BY 'keshderma-dev';
+   CREATE USER 'keshderma'@'127.0.0.1' IDENTIFIED BY 'keshderma-dev';
+   GRANT ALL ON `keshderma`.* TO 'keshderma'@'localhost', 'keshderma'@'127.0.0.1';
+   GRANT ALL ON `keshderma\_t\_%`.* TO 'keshderma'@'localhost', 'keshderma'@'127.0.0.1';
+   ```
+
+3. Create the local env file and set `DATABASE_URL` (e.g. `mysql://keshderma:keshderma-dev@127.0.0.1:3306/keshderma`). Every other value is optional in development.
 
    ```bash
    cp .env.example .env.local
    ```
 
-3. Start the dev server. It runs at http://localhost:3100. The first run creates `data/keshderma.db` with the starter content and the local staff logins.
+4. Start the dev server. It runs at http://localhost:3100. The first run creates the tables with the starter content and the local staff logins.
 
    ```bash
    pnpm dev
@@ -67,12 +77,13 @@ Without API keys, WhatsApp, email, Razorpay, Google and Turnstile run in develop
 | `pnpm build` / `pnpm start` | Production build (applies migrations first) and server |
 | `pnpm typecheck` | Generate route types and run TypeScript |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Unit tests and database tests (Vitest; the database tests use a throwaway SQLite file) |
+| `pnpm test` | Unit tests and database tests (Vitest; each test file uses throwaway `keshderma_t_*` MySQL databases on the `DATABASE_URL` server) |
 | `pnpm test:e2e` | Playwright end-to-end tests on phone and desktop viewports |
-| `pnpm db:reset` | Delete the local database and recreate it with the starter content and staff logins |
+| `pnpm db:reset` | Empty the local database (localhost only) and recreate it with the starter content and staff logins |
 | `pnpm db:generate` | Write a migration in `drizzle/` after changing `src/lib/db/schema.ts` |
 | `pnpm create-admin <email> <password>` | Create an owner account, or reset an account's password and make it an owner |
-| `pnpm backup` | Archive the database and files into `nightly-backups/` |
+| `pnpm backup` | Archive a database dump (`mysqldump`) and the files into `nightly-backups/` |
+| `pnpm db:import-sqlite <file>` | One-off: copy a SQLite database from before the move to MySQL into an empty database (see [deploy/MYSQL-CUTOVER.md](deploy/MYSQL-CUTOVER.md)) |
 | `pnpm brand` | Regenerate logo, emblem and icons from `assets/brand/keshderma-logo-source.png` |
 
 ## Testing notes
@@ -150,6 +161,6 @@ These are not legal advice. Have the clinic's advisers confirm them.
 - **Personal data:** patient data falls under India's Digital Personal Data Protection Act 2023.
   - Forms ask for consent.
   - The privacy policy lists the data processors.
-  - Patient data is stored on the clinic's web server (in the UK), in `data/` next to the site. Back it up nightly (see [deploy/README.md](deploy/README.md#data-and-backups)).
+  - Patient data is stored on the clinic's web server (in the UK), in its MySQL database and in `data/` next to the site. Back it up nightly (see [deploy/README.md](deploy/README.md#data-and-backups)).
   - The admin panel stores only what the front desk needs. It holds no clinical notes or prescriptions.
 - **GST:** invoices support CGST, SGST and IGST. Consultation services default to 0% as exempt healthcare. Confirm the treatment of each service with the clinic's accountant.

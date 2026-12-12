@@ -34,13 +34,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function latestInChain(appointmentId: string): Promise<string> {
   let current = appointmentId
   for (let i = 0; i < 10; i++) {
-    const next = db
+    const [next] = await db
       .select({ id: appointments.id })
       .from(appointments)
       .where(eq(appointments.rescheduled_from, current))
       .orderBy(desc(appointments.created_at))
       .limit(1)
-      .get()
     if (!next) break
     current = next.id
   }
@@ -58,7 +57,7 @@ export async function appointmentIdForToken(token: string): Promise<string | nul
     return latestInChain(id)
   }
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return null
-  const row = db.select({ id: appointments.id }).from(appointments).where(eq(appointments.manage_token_hash, sha256(token))).get()
+  const [row] = await db.select({ id: appointments.id }).from(appointments).where(eq(appointments.manage_token_hash, sha256(token)))
   return row?.id ?? null
 }
 

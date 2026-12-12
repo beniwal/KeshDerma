@@ -14,12 +14,12 @@ import { emailLayout } from '@/lib/notify/email'
  */
 type EmailMessage = { subject: string; html: string; text: string }
 
-function t(locale: Locale) {
-  return dictionaryFor(locale).payments
+async function t(locale: Locale) {
+  return (await dictionaryFor(locale)).payments
 }
 
-export function methodLabel(method: string | null | undefined, locale: Locale): string {
-  const labels = t(locale).methods
+export async function methodLabel(method: string | null | undefined, locale: Locale): Promise<string> {
+  const labels = (await t(locale)).methods
   if (!method) return labels.other
   return (labels as Record<string, string>)[method] ?? method
 }
@@ -30,11 +30,11 @@ export function paymentLinkWhatsAppParams(locale: Locale, v: { name: string; amo
   return [v.name, formatINR(v.amountPaise, locale), v.purpose]
 }
 
-export function paymentLinkEmail(
+export async function paymentLinkEmail(
   locale: Locale,
   v: { name: string; amountPaise: number; purpose: string; url: string; expiresAt: string | null },
-): EmailMessage {
-  const m = t(locale).notify
+): Promise<EmailMessage> {
+  const m = (await t(locale)).notify
   const amount = formatINR(v.amountPaise, locale)
   const rows: [string, string][] = [
     [m.link.amount, amount],
@@ -62,7 +62,7 @@ export function paymentReceivedWhatsAppParams(
   return [v.name, formatINR(v.amountPaise, locale), v.receiptNumber]
 }
 
-export function paymentReceivedEmail(
+export async function paymentReceivedEmail(
   locale: Locale,
   v: {
     name: string
@@ -74,8 +74,8 @@ export function paymentReceivedEmail(
     providerPaymentId?: string | null
     invoiceUrl?: string | null
   },
-): EmailMessage {
-  const m = t(locale).notify
+): Promise<EmailMessage> {
+  const m = (await t(locale)).notify
   const amount = formatINR(v.amountPaise, locale)
   const rows: [string, string][] = [
     [m.receipt.amount, amount],
@@ -83,7 +83,7 @@ export function paymentReceivedEmail(
     [m.receipt.purpose, v.purpose],
   ]
   if (v.appointmentAt) rows.push([m.receipt.date, formatDate(v.appointmentAt, 'dateTime', locale)])
-  if (v.method) rows.push([m.receipt.method, methodLabel(v.method, locale)])
+  if (v.method) rows.push([m.receipt.method, await methodLabel(v.method, locale)])
   if (v.providerPaymentId) rows.push([m.receipt.paymentId, v.providerPaymentId])
   const { html, text } = emailLayout({
     preheader: format(m.receipt.preheader, { amount }),
@@ -99,11 +99,11 @@ export function paymentReceivedEmail(
 
 // ----------------------------------------------------------------------------- refunds
 
-export function refundNoticeEmail(
+export async function refundNoticeEmail(
   locale: Locale,
   v: { name: string; amountPaise: number; reason?: string | null; creditNoteNumber?: string | null; providerPaymentId?: string | null },
-): EmailMessage {
-  const m = t(locale).notify
+): Promise<EmailMessage> {
+  const m = (await t(locale)).notify
   const amount = formatINR(v.amountPaise, locale)
   const rows: [string, string][] = [[m.refund.amount, amount]]
   if (v.reason) rows.push([m.refund.reason, v.reason])
@@ -121,15 +121,15 @@ export function refundNoticeEmail(
 }
 
 /** Refund note for the "cancelled" WhatsApp template ({{3}}) when a paid slot was no longer free. */
-export function conflictRefundNote(locale: Locale, amountPaise: number): string {
-  return format(t(locale).notify.conflict.refundNote, { amount: formatINR(amountPaise, locale) })
+export async function conflictRefundNote(locale: Locale, amountPaise: number): Promise<string> {
+  return format((await t(locale)).notify.conflict.refundNote, { amount: formatINR(amountPaise, locale) })
 }
 
-export function slotConflictEmail(locale: Locale, v: { name: string; amountPaise: number; rebookUrl: string }): EmailMessage {
-  const m = t(locale).notify
+export async function slotConflictEmail(locale: Locale, v: { name: string; amountPaise: number; rebookUrl: string }): Promise<EmailMessage> {
+  const m = (await t(locale)).notify
   const amount = formatINR(v.amountPaise, locale)
   const { html, text } = emailLayout({
-    preheader: conflictRefundNote(locale, v.amountPaise),
+    preheader: await conflictRefundNote(locale, v.amountPaise),
     heading: m.conflict.heading,
     intro: format(m.conflict.intro, { name: v.name, amount }),
     cta: { label: m.conflict.cta, url: v.rebookUrl },

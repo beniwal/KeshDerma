@@ -1,8 +1,9 @@
 import 'server-only'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db, appointments } from '@/lib/db'
-import { rescheduleAppointment as rescheduleInDb } from '@/lib/db/procedures'
+import { confirmAppointmentRow, rescheduleAppointment as rescheduleInDb } from '@/lib/db/procedures'
 import { DbError, isSlotTaken } from '@/lib/db/errors'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso } from '@/lib/db/time'
 import { getBookingSettingsFresh } from '@/lib/settings'
 import { markLeadBooked } from './lead'
@@ -57,25 +58,19 @@ const snapshot = (a: Pick<AppointmentRow, 'status' | 'start_at' | 'ref' | 'payme
  * Returns 'conflict' when the slot was taken after the hold expired (payments then refunds).
  */
 export async function confirmAppointmentAfterPayment(appointmentId: string): Promise<'confirmed' | 'already' | 'conflict' | 'not_found'> {
-  const row = db
+  const [row] = await db
     .select({ id: appointments.id, status: appointments.status, ref: appointments.ref })
     .from(appointments)
     .where(eq(appointments.id, appointmentId))
-    .get()
   if (!row) return 'not_found'
   if (row.status === 'confirmed' || row.status === 'completed' || row.status === 'no_show') return 'already'
   if (row.status === 'cancelled') return 'conflict'
 
   // held or expired → confirmed. If the hold expired and someone else took the time,
-  // the no-overlap trigger rejects the update.
-  let updated: { id: string } | undefined
+  // confirmAppointmentRow refuses (slot taken).
+  let updated: boolean
   try {
-    updated = db
-      .update(appointments)
-      .set({ status: 'confirmed', hold_expires_at: null })
-      .where(and(eq(appointments.id, appointmentId), inArray(appointments.status, ['held', 'expired'])))
-      .returning({ id: appointments.id })
-      .get()
+    updated = await confirmAppointmentRow({ id: appointmentId, from: ['held', 'expired'] })
   } catch (e) {
     if (!isSlotTaken(e)) throw e
     await audit(null, 'appointment.payment_conflict', 'appointment', appointmentId, { before: { status: row.status } })
@@ -87,13 +82,13 @@ export async function confirmAppointmentAfterPayment(appointmentId: string): Pro
   }
   if (!updated) {
     // Lost a race with another confirmation (webhook + checkout verification arriving together).
-    const again = db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, appointmentId)).get()
+    const [again] = await db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, appointmentId))
     if (!again) return 'not_found'
     return again.status === 'confirmed' || again.status === 'completed' ? 'already' : 'conflict'
   }
 
   await audit(null, 'appointment.confirm_payment', 'appointment', appointmentId, { before: { status: row.status }, after: { status: 'confirmed' } })
-  markLeadBooked(appointmentId)
+  await markLeadBooked(appointmentId)
   runAfter('payment-confirmed', async () => {
     const ctx = await loadAppointment(appointmentId)
     if (!ctx) return
@@ -132,18 +127,18 @@ export async function cancelAppointment(
   if (ctx.appt.status !== 'held' && ctx.appt.status !== 'confirmed') return { ok: false, error: 'not_cancellable' }
 
   const now = new Date()
-  const updated = db
-    .update(appointments)
-    .set({
-      status: 'cancelled',
-      cancelled_at: iso(now),
-      cancelled_by: by,
-      cancel_reason: reason?.slice(0, 500) || null,
-      hold_expires_at: null,
-    })
-    .where(and(eq(appointments.id, id), inArray(appointments.status, ['held', 'confirmed'])))
-    .returning({ id: appointments.id })
-    .get()
+  const updated = affectedRows(
+    await db
+      .update(appointments)
+      .set({
+        status: 'cancelled',
+        cancelled_at: iso(now),
+        cancelled_by: by,
+        cancel_reason: reason?.slice(0, 500) || null,
+        hold_expires_at: null,
+      })
+      .where(and(eq(appointments.id, id), inArray(appointments.status, ['held', 'confirmed']))),
+  )
   if (!updated) return { ok: false, error: 'not_cancellable' }
 
   const { paid } = await paidPaiseFor(id)
@@ -175,7 +170,7 @@ export async function cancelAppointment(
 
   runAfter('cancelled', async () => {
     await deleteEvent(ctx.doctor.google_calendar_id, ctx.appt.google_event_id)
-    if (ctx.appt.google_event_id) db.update(appointments).set({ google_event_id: null }).where(eq(appointments.id, id)).run()
+    if (ctx.appt.google_event_id) await db.update(appointments).set({ google_event_id: null }).where(eq(appointments.id, id))
     if (opts.notify !== false) {
       await sendPatientNotice('cancelled', ctx, { refund: { paidPaise: paid, refundedPaise, refundFailed } })
     }
@@ -213,7 +208,7 @@ export async function rescheduleAppointment(id: string, newStartISO: string, act
   const settings = await getBookingSettingsFresh()
   let fresh: AppointmentRow
   try {
-    fresh = rescheduleInDb({
+    fresh = await rescheduleInDb({
       appointmentId: id,
       newStart: slot.start,
       holdMinutes: settings.holdMinutes,
@@ -221,7 +216,7 @@ export async function rescheduleAppointment(id: string, newStartISO: string, act
       actor: actor?.id,
     })
   } catch (e) {
-    // A concurrent booking for the same time won the race (no-overlap trigger).
+    // A concurrent booking for the same time won the race (no-overlap check).
     if (isSlotTaken(e)) return { ok: false, error: 'slot_taken' }
     if (e instanceof DbError) return { ok: false, error: e.message === 'hold_expired' ? 'hold_expired' : 'not_reschedulable' }
     throw e
@@ -256,20 +251,15 @@ export async function confirmByStaff(id: string, actor: Actor): Promise<SimpleRe
   if (ctx.appt.status === 'confirmed') return { ok: true }
   if (ctx.appt.status !== 'held' && ctx.appt.status !== 'expired') return { ok: false, error: `A ${ctx.appt.status} appointment cannot be confirmed.` }
   const { paid } = await paidPaiseFor(id)
-  let data: { id: string } | undefined
+  let data: boolean
   try {
-    data = db
-      .update(appointments)
-      .set({ status: 'confirmed', hold_expires_at: null, ...(paid > 0 ? {} : { payment_mode: 'at_clinic' as const }) })
-      .where(and(eq(appointments.id, id), inArray(appointments.status, ['held', 'expired'])))
-      .returning({ id: appointments.id })
-      .get()
+    data = await confirmAppointmentRow({ id, from: ['held', 'expired'], set: paid > 0 ? {} : { payment_mode: 'at_clinic' } })
   } catch (e) {
     if (isSlotTaken(e)) return { ok: false, error: 'That time has been taken by another booking. Reschedule instead.' }
     throw e
   }
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
-  markLeadBooked(id)
+  await markLeadBooked(id)
   await audit(actor ?? null, 'appointment.confirm_staff', 'appointment', id, {
     before: snapshot(ctx.appt),
     after: { status: 'confirmed', payment_mode: paid > 0 ? ctx.appt.payment_mode : 'at_clinic' },
@@ -284,19 +274,18 @@ export async function confirmByStaff(id: string, actor: Actor): Promise<SimpleRe
 }
 
 export async function markArrived(id: string, actor: Actor): Promise<SimpleResult> {
-  const before = db
+  const [before] = await db
     .select({ status: appointments.status, arrived_at: appointments.arrived_at })
     .from(appointments)
     .where(eq(appointments.id, id))
-    .get()
   if (!before) return { ok: false, error: 'Appointment not found.' }
   if (before.status !== 'confirmed') return { ok: false, error: 'Only confirmed appointments can be marked arrived.' }
   if (before.arrived_at) return { ok: true }
   const at = iso()
-  db.update(appointments)
+  await db
+    .update(appointments)
     .set({ arrived_at: at })
     .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed')))
-    .run()
   await audit(actor ?? null, 'appointment.arrived', 'appointment', id, { before: { arrived_at: null }, after: { arrived_at: at } })
   return { ok: true }
 }
@@ -309,17 +298,17 @@ export async function markCompleted(id: string, actor: Actor, opts: { requestFee
   if (ctx.appt.status !== 'confirmed') return { ok: false, error: 'Only confirmed appointments can be completed.' }
   const at = iso()
   const askFeedback = opts.requestFeedback !== false && !ctx.appt.feedback_requested_at
-  const data = db
-    .update(appointments)
-    .set({
-      status: 'completed',
-      completed_at: at,
-      arrived_at: ctx.appt.arrived_at ?? at,
-      ...(askFeedback ? { feedback_requested_at: at } : {}),
-    })
-    .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed')))
-    .returning({ id: appointments.id })
-    .get()
+  const data = affectedRows(
+    await db
+      .update(appointments)
+      .set({
+        status: 'completed',
+        completed_at: at,
+        arrived_at: ctx.appt.arrived_at ?? at,
+        ...(askFeedback ? { feedback_requested_at: at } : {}),
+      })
+      .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed'))),
+  )
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
   await audit(actor ?? null, 'appointment.complete', 'appointment', id, { before: snapshot(ctx.appt), after: { status: 'completed', feedback_requested: askFeedback } })
   if (askFeedback) runAfter('feedback-request', () => sendPatientNotice('feedback', ctx))
@@ -330,12 +319,7 @@ export async function markNoShow(id: string, actor: Actor): Promise<SimpleResult
   const ctx = await loadAppointment(id)
   if (!ctx) return { ok: false, error: 'Appointment not found.' }
   if (ctx.appt.status !== 'confirmed') return { ok: false, error: 'Only confirmed appointments can be marked as no-show.' }
-  const data = db
-    .update(appointments)
-    .set({ status: 'no_show' })
-    .where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed')))
-    .returning({ id: appointments.id })
-    .get()
+  const data = affectedRows(await db.update(appointments).set({ status: 'no_show' }).where(and(eq(appointments.id, id), eq(appointments.status, 'confirmed'))))
   if (!data) return { ok: false, error: 'The appointment changed meanwhile. Reload and try again.' }
   await audit(actor ?? null, 'appointment.no_show', 'appointment', id, { before: snapshot(ctx.appt), after: { status: 'no_show' } })
   return { ok: true }

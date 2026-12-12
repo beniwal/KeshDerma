@@ -79,7 +79,7 @@ function savedDetails(lead: BookingLead | null) {
  */
 export async function BookingFlow({ locale, searchParams }: { locale: Locale; searchParams: Promise<Search> }) {
   const sp = await searchParams
-  const d = dictionaryFor(locale).booking
+  const d = (await dictionaryFor(locale)).booking
   const steps = [d.steps.details, d.steps.time, d.steps.payment, d.steps.done]
   const stepper = (current: number) => <Stepper steps={steps} current={current} label={d.steps.label} stepOf={d.steps.stepOf} />
   const [services, clinic, lead, turnstileSiteKey] = await Promise.all([getServices(), getClinic(), leadFromCookie(), getTurnstileSiteKey()])

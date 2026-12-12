@@ -24,6 +24,12 @@ const place = (type: string | undefined, locale: string) => (type === 'treatment
 // Honest lines such as "there is no cure" or "results are not guaranteed" are fine; promises are not.
 const NO_CLAIMS = /\b(guaranteed? (cure|results?)|permanent(ly)? cured?|100% (cure|results?|safe)|miracle|no side effects?|will cure|cures? (it|your))\b/i
 
+// Two databases with the earlier releases applied: one only read, one the release is applied to.
+const beforeRelease = await createTestDb()
+await applyContentReleases(beforeRelease, earlier)
+const db = await createTestDb()
+await applyContentReleases(db, earlier)
+
 describe('SEO release content', () => {
   it('has updates, additions, pages and posts', () => {
     expect(release.fieldUpdates?.length).toBeGreaterThan(100)
@@ -94,14 +100,12 @@ describe('SEO release content', () => {
     }
   })
 
-  it('starts every SEO update from the text the earlier releases left', () => {
-    const db = createTestDb()
-    applyContentReleases(db, earlier)
+  it('starts every SEO update from the text the earlier releases left', async () => {
     for (const u of release.fieldUpdates ?? []) {
-      const row =
+      const [row] =
         u.table === 'content_pages'
-          ? db.select().from(content_pages).where(and(eq(content_pages.type, u.type!), eq(content_pages.slug, u.slug), eq(content_pages.locale, u.locale))).get()
-          : db.select().from(blog_posts).where(and(eq(blog_posts.slug, u.slug), eq(blog_posts.locale, u.locale))).get()
+          ? await beforeRelease.select().from(content_pages).where(and(eq(content_pages.type, u.type!), eq(content_pages.slug, u.slug), eq(content_pages.locale, u.locale)))
+          : await beforeRelease.select().from(blog_posts).where(and(eq(blog_posts.slug, u.slug), eq(blog_posts.locale, u.locale)))
       expect(row, `${u.slug}/${u.locale}`).toBeTruthy()
       expect((row as Record<string, unknown>)[u.field] ?? null, `${u.slug}/${u.locale} ${u.field}`).toEqual(u.from)
     }
@@ -109,45 +113,43 @@ describe('SEO release content', () => {
 })
 
 describe('applying the SEO release', () => {
-  const db = createTestDb()
-  applyContentReleases(db, earlier)
-  const page = (slug: string, locale: 'en' | 'hi' = 'en') => db.select().from(content_pages).where(and(eq(content_pages.slug, slug), eq(content_pages.locale, locale))).get()!
+  const page = async (slug: string, locale: 'en' | 'hi' = 'en') =>
+    (await db.select().from(content_pages).where(and(eq(content_pages.slug, slug), eq(content_pages.locale, locale))))[0]!
 
-  it('updates SEO fields once, adds content once and keeps staff edits', () => {
+  it('updates SEO fields once, adds content once and keeps staff edits', async () => {
     // A staff edit made before the release reaches the site.
-    db.update(content_pages).set({ seo_title: 'Acne care by our doctor' }).where(and(eq(content_pages.slug, 'acne'), eq(content_pages.locale, 'en'))).run()
-    const wartsFaqs = (page('warts').body as { faqs: unknown[] }).faqs.length
+    await db.update(content_pages).set({ seo_title: 'Acne care by our doctor' }).where(and(eq(content_pages.slug, 'acne'), eq(content_pages.locale, 'en')))
+    const wartsFaqs = ((await page('warts')).body as { faqs: unknown[] }).faqs.length
 
-    expect(applyContentReleases(db)).toEqual([release.id])
-    expect(applyContentReleases(db)).toEqual([])
+    expect(await applyContentReleases(db)).toEqual([release.id])
+    expect(await applyContentReleases(db)).toEqual([])
 
-    expect(page('acne').seo_title).toBe('Acne care by our doctor')
-    expect(page('acne').seo_keywords).toBeTruthy()
+    expect((await page('acne')).seo_title).toBe('Acne care by our doctor')
+    expect((await page('acne')).seo_keywords).toBeTruthy()
     const hairFall = release.fieldUpdates!.find((u) => u.slug === 'hair-fall' && u.locale === 'en' && u.field === 'seo_title')!
-    expect(page('hair-fall').seo_title).toBe(hairFall.to)
+    expect((await page('hair-fall')).seo_title).toBe(hairFall.to)
 
     const added = release.bodyAdditions!.find((b) => b.slug === 'warts' && b.locale === 'en')
-    if (added?.faqs?.length) expect((page('warts').body as { faqs: unknown[] }).faqs.length).toBe(wartsFaqs + added.faqs.length)
+    if (added?.faqs?.length) expect(((await page('warts')).body as { faqs: unknown[] }).faqs.length).toBe(wartsFaqs + added.faqs.length)
 
     for (const slug of ['vitiligo', 'ringworm', 'hair-loss-in-women', 'male-pattern-baldness']) {
-      expect(db.select().from(content_pages).where(eq(content_pages.slug, slug)).all().map((r) => r.locale).sort()).toEqual(['en', 'hi'])
+      expect((await db.select().from(content_pages).where(eq(content_pages.slug, slug))).map((r) => r.locale).sort()).toEqual(['en', 'hi'])
     }
 
-    const posts = db.select().from(blog_posts).where(eq(blog_posts.slug, 'ayurvedic-diet-for-hair-fall')).all()
+    const posts = await db.select().from(blog_posts).where(eq(blog_posts.slug, 'ayurvedic-diet-for-hair-fall'))
     expect(posts.map((p) => p.locale).sort()).toEqual(['en', 'hi'])
     for (const p of posts) {
       expect([p.status, p.reviewed_by]).toEqual(['published', null])
       expect(Date.parse(p.published_at!)).toBeLessThanOrEqual(Date.now())
       expect(p.author_id).toBeTruthy()
-      const cats = db
+      const cats = await db
         .select({ slug: blog_categories.slug })
         .from(blog_post_categories)
         .innerJoin(blog_categories, eq(blog_categories.id, blog_post_categories.category_id))
         .where(eq(blog_post_categories.post_id, p.id))
-        .all()
       expect(cats.map((c) => c.slug).sort()).toEqual(['diet-nutrition', 'hair-care'])
     }
 
-    expect(db.select().from(settings).where(eq(settings.key, 'content_releases')).get()?.value).toContain(release.id)
+    expect((await db.select().from(settings).where(eq(settings.key, 'content_releases')))[0]?.value).toContain(release.id)
   })
 })

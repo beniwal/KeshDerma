@@ -1,5 +1,9 @@
 # Chat handover: auto-deploy and the move to SQLite
 
+> **Since December 2026 the database is MySQL 8, not SQLite** (branch `mysql`; see
+> [deploy/MYSQL-CUTOVER.md](../deploy/MYSQL-CUTOVER.md) and [ARCHITECTURE.md](ARCHITECTURE.md)). The
+> SQLite details below are kept as a record of that time.
+
 Written 14 Nov 2026 at the end of the chat that set up deployment. Read this first if you're
 picking the project up in a new chat. For the build itself, see [HANDOVER.md](HANDOVER.md). For the
 server and GitHub setup, see [deploy/README.md](../deploy/README.md).

@@ -12,6 +12,7 @@
  */
 import { eq, inArray } from 'drizzle-orm'
 import { SignJWT } from 'jose'
+import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { can, doctorScope, needsMfa, PERMISSIONS, type Permission, type StaffRole, type StaffUser } from '@/lib/auth/staff'
 import { readSession, sessionKey } from '@/lib/auth/session'
@@ -19,7 +20,7 @@ import { appointments, doctors, patients, payments, STAFF_ROLES } from '@/lib/db
 import { isoIn } from '@/lib/db/time'
 import { createTestDb } from '../support/db'
 
-const db = createTestDb()
+const db = await createTestDb()
 const DOCTOR_ID = '11111111-1111-4111-8111-111111111111'
 const FOLLOW_UP = '22222222-0000-4000-8000-000000000006'
 
@@ -37,6 +38,36 @@ const reception = staffUser('reception')
 const editor = staffUser('editor')
 
 const ALL = Object.keys(PERMISSIONS) as Permission[]
+
+// Two doctors, each with one patient, appointment and payment; plus a patient with no appointment.
+async function insertFixture() {
+  const otherId = randomUUID()
+  await db.insert(doctors).values({ id: otherId, slug: 'authz-other-doctor', name: { en: 'Other Doctor' }, active: false })
+  const rows: { patient: string; appointment: string; payment: string }[] = []
+  for (const [i, doctorId] of [DOCTOR_ID, otherId].entries()) {
+    const ids = { patient: randomUUID(), appointment: randomUUID(), payment: randomUUID() }
+    await db.insert(patients).values({ id: ids.patient, phone: `+91981110000${i}`, name: `Patient ${i}` })
+    await db.insert(appointments).values({
+      id: ids.appointment,
+      doctor_id: doctorId,
+      service_id: FOLLOW_UP,
+      patient_id: ids.patient,
+      start_at: isoIn(0, Date.UTC(2031, 0, 6, 5)),
+      end_at: isoIn(15, Date.UTC(2031, 0, 6, 5)),
+      block_end: isoIn(20, Date.UTC(2031, 0, 6, 5)),
+      status: 'confirmed',
+    })
+    await db.insert(payments).values({ id: ids.payment, appointment_id: ids.appointment, patient_id: ids.patient, amount_paise: 30000, status: 'captured' })
+    rows.push(ids)
+  }
+  const walkInId = randomUUID()
+  await db.insert(patients).values({ id: walkInId, phone: '+919811100009', name: 'No appointment yet' })
+  return { fixture: rows, walkIn: { id: walkInId } }
+}
+const {
+  fixture: [own, others],
+  walkIn,
+} = await insertFixture()
 
 describe('permission matrix', () => {
   // The full table, so any change to who can open what is deliberate.
@@ -90,56 +121,33 @@ describe('doctorScope', () => {
     expect(doctorScope(editor)).toBeNull()
   })
 
-  // Two doctors, each with one patient, appointment and payment; plus a patient with no appointment.
-  const other = db.insert(doctors).values({ slug: 'authz-other-doctor', name: { en: 'Other Doctor' }, active: false }).returning().get()
-  const fixture = [DOCTOR_ID, other.id].map((doctorId, i) => {
-    const patient = db.insert(patients).values({ phone: `+91981110000${i}`, name: `Patient ${i}` }).returning().get()
-    const appt = db
-      .insert(appointments)
-      .values({
-        doctor_id: doctorId,
-        service_id: FOLLOW_UP,
-        patient_id: patient.id,
-        start_at: isoIn(0, Date.UTC(2031, 0, 6, 5)),
-        end_at: isoIn(15, Date.UTC(2031, 0, 6, 5)),
-        block_end: isoIn(20, Date.UTC(2031, 0, 6, 5)),
-        status: 'confirmed',
-      })
-      .returning()
-      .get()
-    const pay = db.insert(payments).values({ appointment_id: appt.id, patient_id: patient.id, amount_paise: 30000, status: 'captured' }).returning().get()
-    return { patient: patient.id, appointment: appt.id, payment: pay.id }
-  })
-  const walkIn = db.insert(patients).values({ phone: '+919811100009', name: 'No appointment yet' }).returning().get()
-  const [own, others] = fixture
-
   // The list queries apply the scope like this (appointments by doctor; patients and payments through them).
-  function visible(user: Pick<StaffUser, 'role' | 'doctorId'>) {
+  async function visible(user: Pick<StaffUser, 'role' | 'doctorId'>) {
     const scope = doctorScope(user)
     const theirs = scope && db.select({ id: appointments.id }).from(appointments).where(eq(appointments.doctor_id, scope.doctorId))
     const theirPatients = scope && db.select({ id: appointments.patient_id }).from(appointments).where(eq(appointments.doctor_id, scope.doctorId))
     return {
-      appointments: db.select({ id: appointments.id }).from(appointments).where(theirs ? inArray(appointments.id, theirs) : undefined).all().map((r) => r.id),
-      patients: db.select({ id: patients.id }).from(patients).where(theirPatients ? inArray(patients.id, theirPatients) : undefined).all().map((r) => r.id),
-      payments: db.select({ id: payments.id }).from(payments).where(theirs ? inArray(payments.appointment_id, theirs) : undefined).all().map((r) => r.id),
+      appointments: (await db.select({ id: appointments.id }).from(appointments).where(theirs ? inArray(appointments.id, theirs) : undefined)).map((r) => r.id),
+      patients: (await db.select({ id: patients.id }).from(patients).where(theirPatients ? inArray(patients.id, theirPatients) : undefined)).map((r) => r.id),
+      payments: (await db.select({ id: payments.id }).from(payments).where(theirs ? inArray(payments.appointment_id, theirs) : undefined)).map((r) => r.id),
     }
   }
 
-  it('a doctor sees only their own appointments, patients and payments', () => {
-    expect(visible(doctor)).toEqual({ appointments: [own.appointment], patients: [own.patient], payments: [own.payment] })
+  it('a doctor sees only their own appointments, patients and payments', async () => {
+    expect(await visible(doctor)).toEqual({ appointments: [own.appointment], patients: [own.patient], payments: [own.payment] })
   })
 
-  it('reception (and the owner) see every doctor’s records', () => {
+  it('reception (and the owner) see every doctor’s records', async () => {
     for (const user of [reception, owner]) {
-      const v = visible(user)
+      const v = await visible(user)
       expect(v.appointments).toEqual(expect.arrayContaining([own.appointment, others.appointment]))
       expect(v.patients).toEqual(expect.arrayContaining([own.patient, others.patient, walkIn.id]))
       expect(v.payments).toEqual(expect.arrayContaining([own.payment, others.payment]))
     }
   })
 
-  it('a doctor login without a linked doctor profile sees nothing', () => {
-    expect(visible(staffUser('doctor', null))).toEqual({ appointments: [], patients: [], payments: [] })
+  it('a doctor login without a linked doctor profile sees nothing', async () => {
+    expect(await visible(staffUser('doctor', null))).toEqual({ appointments: [], patients: [], payments: [] })
   })
 })
 

@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, desc, eq, gt, ne } from 'drizzle-orm'
 import { db, appointments, services, doctors } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso } from '@/lib/db/time'
 import { audit, type PatientActor } from '@/lib/audit'
 import { tx } from '@/lib/i18n-text'
@@ -18,7 +19,7 @@ import { markLeadBooked } from './lead'
  */
 
 /** The patient's appointments, newest first. Unpaid holds that ran out are left out. */
-export function listPatientAppointments(patientId: string) {
+export async function listPatientAppointments(patientId: string) {
   return db
     .select({
       id: appointments.id,
@@ -39,7 +40,6 @@ export function listPatientAppointments(patientId: string) {
     .where(and(eq(appointments.patient_id, patientId), ne(appointments.status, 'expired')))
     .orderBy(desc(appointments.start_at))
     .limit(200)
-    .all()
 }
 
 /** One of the patient's own appointments, or null (someone else's looks the same as a missing one). */
@@ -60,14 +60,15 @@ export function patientRescheduleAvailability(ctx: AppointmentContext, from: ISO
  */
 export async function switchHeldToClinic(ctx: AppointmentContext, opts: { manageToken?: string | null; actor?: PatientActor | null } = {}): Promise<boolean> {
   if (ctx.appt.status !== 'held' || !allowedPaymentModes(ctx.service, ctx.appt.mode).includes('at_clinic')) return false
-  const data = db
-    .update(appointments)
-    .set({ status: 'confirmed', payment_mode: 'at_clinic', hold_expires_at: null })
-    .where(and(eq(appointments.id, ctx.appt.id), eq(appointments.status, 'held'), gt(appointments.hold_expires_at, iso())))
-    .returning({ id: appointments.id })
-    .get()
+  // A hold that is still live occupies its slot, so confirming it needs no overlap check.
+  const data = affectedRows(
+    await db
+      .update(appointments)
+      .set({ status: 'confirmed', payment_mode: 'at_clinic', hold_expires_at: null })
+      .where(and(eq(appointments.id, ctx.appt.id), eq(appointments.status, 'held'), gt(appointments.hold_expires_at, iso()))),
+  )
   if (!data) return false
-  markLeadBooked(ctx.appt.id)
+  await markLeadBooked(ctx.appt.id)
   await audit(opts.actor ?? null, 'appointment.switch_to_clinic_payment', 'appointment', ctx.appt.id, {
     before: { status: 'held', payment_mode: 'online' },
     after: { status: 'confirmed', payment_mode: 'at_clinic' },

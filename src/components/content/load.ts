@@ -24,7 +24,7 @@ export async function loadContentPage(type: PageType, slug: string, locale: Loca
   // A Hindi URL showing English copy uses English labels too, so the content area reads in one language.
   const contentLocale: Locale = fallback ? 'en' : locale
   const city = placeOf(clinic, type === 'treatment' ? 'therapy' : 'consult', contentLocale)
-  const t = dictionaryFor(contentLocale)
+  const t = await dictionaryFor(contentLocale)
   const path = contentPath(type, slug)
   const title = page.title
   const heading = withCity(page.headline || page.title, city)

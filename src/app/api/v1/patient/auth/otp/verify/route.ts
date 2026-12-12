@@ -19,7 +19,7 @@ export const POST = withApi({ auth: 'none' }, async ({ body, client }) => {
     if (res.code === 'code_expired') throw new ApiError(400, 'code_expired', 'That code has expired. Ask for a new one.', { code: 'Expired' })
     throw new ApiError(400, 'invalid_code', 'That code is not right. Check the SMS and try again.', { code: 'Not right' })
   }
-  const patient = db.select().from(patients).where(and(eq(patients.phone, phone), isNull(patients.deleted_at))).get()
+  const [patient] = await db.select().from(patients).where(and(eq(patients.phone, phone), isNull(patients.deleted_at))).limit(1)
   const response: OtpVerifyResponse = patient
     ? { status: 'ok', ...(await issuePatientSession(patient, input.device, client.version)) }
     : { status: 'register', registration_ticket: await signRegistrationTicket(phone) }

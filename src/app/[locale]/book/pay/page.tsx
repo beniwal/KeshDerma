@@ -41,7 +41,7 @@ export default async function PayStepPage({ searchParams }: PageProps<'/[locale]
 async function PayContent({ locale, searchParams }: { locale: Locale; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams
   const ref = typeof sp.ref === 'string' ? sp.ref.toUpperCase() : ''
-  const d = dictionaryFor(locale).booking
+  const d = (await dictionaryFor(locale)).booking
   const found = await bookingFromCookie(ref)
 
   if (!found) {

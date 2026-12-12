@@ -7,7 +7,7 @@ import { tx } from '@/lib/i18n-text'
 
 /** Every service, including ones hidden from the website (the desk can still book them). */
 export const GET = withApi({ auth: 'staff', permission: 'appointments' }, async () => {
-  const rows = db.select().from(services).orderBy(asc(services.sort)).all()
+  const rows = await db.select().from(services).orderBy(asc(services.sort))
   const items: ServiceOption[] = rows.map((s) => ({
     id: s.id,
     slug: s.slug,

@@ -31,7 +31,7 @@ export async function getGalleryMedia(): Promise<GalleryMedia[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.media)
-  const data = db
+  const data = await db
     .select({
       id: media.id,
       url: media.url,
@@ -45,7 +45,6 @@ export async function getGalleryMedia(): Promise<GalleryMedia[]> {
     .from(media)
     .where(eq(media.in_gallery, true))
     .orderBy(asc(media.sort), desc(media.created_at))
-    .all()
   return data.map((m) => ({
     id: m.id,
     url: m.url,

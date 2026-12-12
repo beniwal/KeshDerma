@@ -1,6 +1,6 @@
 import 'server-only'
 import { and, asc, count, eq, gt, gte, inArray, lt, type SQL } from 'drizzle-orm'
-import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
+import type { MySqlTable } from 'drizzle-orm/mysql-core'
 import { db, appointments, content_pages, enquiries, notification_log, payments, testimonials } from '@/lib/db'
 import { iso } from '@/lib/db/time'
 import { can, doctorScope, type StaffUser } from '@/lib/auth/staff-core'
@@ -20,8 +20,9 @@ export type DashboardAlert = {
   href: string
 }
 
-function countWhere(table: SQLiteTable, where: SQL | undefined): number {
-  return db.select({ n: count() }).from(table).where(where).get()?.n ?? 0
+async function countWhere(table: MySqlTable, where: SQL | undefined): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(table).where(where)
+  return Number(row?.n ?? 0)
 }
 
 export async function getDashboard(user: StaffUser) {
@@ -52,34 +53,32 @@ export async function getDashboard(user: StaffUser) {
   const money = showMoney
     ? {
         today_paise: sum(
-          db
+          await db
             .select(paid)
             .from(payments)
-            .where(and(eq(payments.status, 'captured'), gte(payments.paid_at, iso(start)), lt(payments.paid_at, iso(end))))
-            .all(),
+            .where(and(eq(payments.status, 'captured'), gte(payments.paid_at, iso(start)), lt(payments.paid_at, iso(end)))),
         ),
         month_paise: sum(
-          db
+          await db
             .select(paid)
             .from(payments)
-            .where(and(inArray(payments.status, ['captured', 'partially_refunded']), gte(payments.paid_at, iso(monthStart))))
-            .all(),
+            .where(and(inArray(payments.status, ['captured', 'partially_refunded']), gte(payments.paid_at, iso(monthStart)))),
         ),
       }
     : null
 
-  const newEnquiries = can(user, 'enquiries') ? countWhere(enquiries, eq(enquiries.status, 'new')) : null
-  const pendingFeedback = can(user, 'feedback') ? countWhere(testimonials, eq(testimonials.status, 'pending')) : null
-  const failedPayments = showMoney ? countWhere(payments, and(eq(payments.status, 'failed'), gte(payments.created_at, weekAgo))) : 0
+  const newEnquiries = can(user, 'enquiries') ? await countWhere(enquiries, eq(enquiries.status, 'new')) : null
+  const pendingFeedback = can(user, 'feedback') ? await countWhere(testimonials, eq(testimonials.status, 'pending')) : null
+  const failedPayments = showMoney ? await countWhere(payments, and(eq(payments.status, 'failed'), gte(payments.created_at, weekAgo))) : 0
   const failedMessages = can(user, 'notifications')
-    ? countWhere(notification_log, and(eq(notification_log.status, 'failed'), gte(notification_log.created_at, weekAgo)))
+    ? await countWhere(notification_log, and(eq(notification_log.status, 'failed'), gte(notification_log.created_at, weekAgo)))
     : 0
-  const expiringHolds = countWhere(
+  const expiringHolds = await countWhere(
     appointments,
     and(eq(appointments.status, 'held'), lt(appointments.hold_expires_at, soon), gt(appointments.hold_expires_at, now), mine),
   )
-  const needsReview = can(user, 'content') ? countWhere(content_pages, eq(content_pages.needs_review, true)) : 0
-  const samples = can(user, 'feedback') ? countWhere(testimonials, and(eq(testimonials.is_sample, true), eq(testimonials.status, 'approved'))) : 0
+  const needsReview = can(user, 'content') ? await countWhere(content_pages, eq(content_pages.needs_review, true)) : 0
+  const samples = can(user, 'feedback') ? await countWhere(testimonials, and(eq(testimonials.is_sample, true), eq(testimonials.status, 'approved'))) : 0
   const clinic = user.role === 'owner' ? await getClinicFresh() : null
 
   const alerts: DashboardAlert[] = []

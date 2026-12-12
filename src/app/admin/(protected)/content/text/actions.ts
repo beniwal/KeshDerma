@@ -29,7 +29,7 @@ export async function saveTextSection(group: string, name: string, _prev: Action
     for (const [key, value] of Object.entries(values)) if (keys.has(key)) edits.push({ locale, key, value })
   }
 
-  const result = saveSiteText(edits, user.id)
+  const result = await saveSiteText(edits, user.id)
   if (!result.ok) return failure('Some text needs correcting. See the highlighted fields.', result.errors)
   if (result.changes.length === 0) return success('No changes to save.')
   await audit(user, 'site_text.update', 'site_text', section.id, {

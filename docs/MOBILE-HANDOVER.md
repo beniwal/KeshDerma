@@ -153,7 +153,7 @@ The full plan is at `/Users/admin/.claude/plans/review-a-possibility-of-peppy-sh
 - **Migration `drizzle/0002_app_sessions.sql`** only adds tables, so it is safe for live:
   - `app_sessions`: signed-in phones;
   - `api_idempotency`: replay protection.
-  - It is already applied to the local `data/keshderma.db`.
+  - (Since the move to MySQL, all of these are part of the single baseline migration `drizzle/0000_init.sql`.)
 - **Staff rules without cookies:** `src/lib/auth/staff-core.ts` (`loadStaff`, `PERMISSIONS`, `can`, `doctorScope`, `needsMfa`). `src/lib/auth/staff.ts` keeps the cookie and redirect wrappers and re-exports these.
 - **Shared sign-in pieces:** `src/lib/auth/sign-in.ts` (`verifyStaffPassword`) and `src/lib/auth/mfa.ts` (`beginMfaEnrollment`, `checkMfaCode`), used by both the website and the API.
 - **App sessions:** `src/lib/auth/app-sessions.ts`.
@@ -412,18 +412,18 @@ The runbook for the rest, with store text, privacy answers and review notes, is 
 4. **Port 3100 here is `npm run start`** (a local production server the owner started), not `next dev`.
    - A `pnpm build` replaces the `.next` folder under it.
    - It needs a restart to serve new routes.
-   - For tests, start a separate server on another port with `DATA_DIR` pointing at a copy of `data/`:
+   - For tests, start a separate server on another port against a copy of the local MySQL database:
      ```bash
-     sqlite3 data/keshderma.db ".backup '/path/copy/keshderma.db'"
-     DATA_DIR=/path/copy ADMIN_REQUIRE_OWNER_MFA=true DISABLE_SCHEDULER=1 pnpm exec next dev --port 3198
+     mysql -e 'create database keshderma_copy' && mysqldump keshderma | mysql keshderma_copy
+     DATABASE_URL=mysql://…/keshderma_copy ADMIN_REQUIRE_OWNER_MFA=true DISABLE_SCHEDULER=1 pnpm exec next dev --port 3198
      ```
-     Then run `E2E_BASE_URL=http://localhost:3198 DATA_DIR=/path/copy pnpm exec playwright test`.
+     Then run `E2E_BASE_URL=http://localhost:3198 DATABASE_URL=mysql://…/keshderma_copy pnpm exec playwright test`.
 5. **Admin sign-in is rate limited:** 8 attempts per IP and email in 15 minutes, counting successful sign-ins. Repeated e2e runs on the same database trip it. Clear the `rate_limits` table in the copy between runs.
 6. **E2E on another port:**
    - Invoice links use `NEXT_PUBLIC_SITE_URL` (`localhost:3100` in `.env.local`), so start the test server with `NEXT_PUBLIC_SITE_URL=http://localhost:<port>`.
    - Open one page first: the first dev compile of `/en/pay/…` can miss the 10-second wait in `payments.spec.ts`.
 7. **Under `next start`, forbidden admin pages return HTTP 200** (with the "no access" page shown) instead of 403. Under `next dev` they return 403. This was already the case; access is still denied.
-8. **Starting `next dev` directly skips migrations** (`pnpm dev` and `pnpm build` run `scripts/db-setup.ts` first). For a copied data folder, run `DATA_DIR=<copy> pnpm db:setup` before starting the server.
+8. **Starting `next dev` directly skips migrations** (`pnpm dev` and `pnpm build` run `scripts/db-setup.ts` first). For a copied database, run `DATABASE_URL=<copy url> pnpm db:setup` before starting the server.
 9. **Python scripts with Hindi text fail when piped through a heredoc** (they aren't read as UTF-8). Write the script to a file with `# -*- coding: utf-8 -*-`.
 10. **`git mv -k` silently skips untracked files.** Use plain `mv` for new files. (This once overwrote `ui.tsx`; it was recreated in `packages/ui`.)
 11. **Expo SDK 58 expects TypeScript 6** (`~6.0.3`); `expo-doctor` flags 5.x.
@@ -435,7 +435,7 @@ The runbook for the rest, with store text, privacy answers and review notes, is 
     cd mobile/apps && rsync -a --exclude node_modules admin/ _pb-admin/ && ln -s ../admin/node_modules _pb-admin/node_modules
     (cd _pb-admin && CI=1 npx expo prebuild --no-install --platform all) && rm -rf _pb-admin   # look before removing
     ```
-16. **The local `data/keshderma.db` has migrations up to `0002` only;** the next `pnpm dev` or `pnpm build` applies `0003`. Copies for test servers need `DATA_DIR=<copy> pnpm db:setup` (item 8).
+16. **Database copies for test servers need `DATABASE_URL=<copy url> pnpm db:setup`** (item 8) so their migrations are current.
 17. **expo-router's `Stack.Protected` fallback ignores the order of your screens.** When a guarded screen is closed off, it goes to the anchor (`index`), or else to the available route with the *shortest name*. So the first admin APK opened on `mfa` instead of `sign-in`. Always give `Stack.Protected` a `redirectTo`, and guard step screens (like `mfa`) by their own state.
 
 ## Useful commands
@@ -448,7 +448,7 @@ cd mobile/apps/admin && pnpm bundle:check && npx expo-doctor     # full iOS + An
 cd mobile/apps/patient && pnpm bundle:check && npx expo-doctor
 cd mobile/apps/admin && npx expo start                         # Expo Go on a phone (push and Face ID need a real build)
 node scripts/app-icons.mjs                                     # app icons, splash and store graphics from the logo
-DATA_DIR=<staging data> pnpm demo-data --staging               # demo clinic on an empty staging database
+DATABASE_URL=<staging db url> pnpm demo-data --staging          # demo clinic on an empty staging database
 # Try the API locally (local logins use the password KeshDerma!2026):
 curl -s -X POST localhost:3100/api/v1/staff/auth/login -H 'content-type: application/json' \
   -d '{"email":"reception@keshderma.local","password":"KeshDerma!2026","device":{"install_id":"curl-test-1","platform":"other"}}'

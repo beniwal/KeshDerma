@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, eq, isNull } from 'drizzle-orm'
 import { db, invoices, payments, refunds } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso } from '@/lib/db/time'
 import { env } from '@/lib/env'
 import { receptionWhatsapp } from '@/lib/integration-settings'
@@ -27,7 +28,7 @@ import { loadPaymentContext } from './data'
 export async function alertStaff(text: string): Promise<void> {
   console.warn(`[payments:alert] ${text}`)
   await pushToStaff({ kind: 'payment_issue', body: text })
-  const reception = receptionWhatsapp()
+  const reception = await receptionWhatsapp()
   if (reception) {
     await notifyWhatsApp(reception, 'staff_alert', [text.slice(0, 900)]).catch(() => undefined)
   }
@@ -39,12 +40,12 @@ export async function alertStaff(text: string): Promise<void> {
  * The receipt_sent_at claim makes concurrent webhook + checkout paths send it only once.
  */
 export async function sendPaymentReceipt(paymentId: string): Promise<boolean> {
-  const claimed = db
-    .update(payments)
-    .set({ receipt_sent_at: iso() })
-    .where(and(eq(payments.id, paymentId), isNull(payments.receipt_sent_at)))
-    .returning({ id: payments.id })
-    .get()
+  const claimed = affectedRows(
+    await db
+      .update(payments)
+      .set({ receipt_sent_at: iso() })
+      .where(and(eq(payments.id, paymentId), isNull(payments.receipt_sent_at))),
+  )
   if (!claimed) return false
   try {
     const ctx = await loadPaymentContext(paymentId)
@@ -52,7 +53,7 @@ export async function sendPaymentReceipt(paymentId: string): Promise<boolean> {
     return await deliverReceipt(paymentId)
   } catch (err) {
     // Release the claim so a webhook retry can send it.
-    db.update(payments).set({ receipt_sent_at: null }).where(eq(payments.id, paymentId)).run()
+    await db.update(payments).set({ receipt_sent_at: null }).where(eq(payments.id, paymentId))
     throw err
   }
 }
@@ -60,7 +61,7 @@ export async function sendPaymentReceipt(paymentId: string): Promise<boolean> {
 /** Staff "resend receipt / invoice": sends again regardless of the once-only claim. */
 export async function resendPaymentReceipt(paymentId: string): Promise<boolean> {
   const sent = await deliverReceipt(paymentId)
-  if (sent) db.update(payments).set({ receipt_sent_at: iso() }).where(eq(payments.id, paymentId)).run()
+  if (sent) await db.update(payments).set({ receipt_sent_at: iso() }).where(eq(payments.id, paymentId))
   return sent
 }
 
@@ -68,11 +69,11 @@ async function deliverReceipt(paymentId: string): Promise<boolean> {
   const ctx = await loadPaymentContext(paymentId)
   if (!ctx?.patient) return false
   const { payment, patient, appointment, service, locale } = ctx
-  const invoice = db
+  const [invoice] = await db
     .select()
     .from(invoices)
     .where(and(eq(invoices.payment_id, paymentId), eq(invoices.kind, 'invoice')))
-    .get()
+    .limit(1)
   const number = invoice?.number ?? `KD-${payment.id.slice(0, 8).toUpperCase()}`
   const links = { appointmentId: payment.appointment_id, paymentId }
   await notifyWhatsApp(
@@ -83,7 +84,7 @@ async function deliverReceipt(paymentId: string): Promise<boolean> {
     { language: locale },
   )
   if (patient.email) {
-    const msg = paymentReceivedEmail(locale, {
+    const msg = await paymentReceivedEmail(locale, {
       name: patient.name,
       amountPaise: payment.amount_paise,
       invoiceNumber: number,
@@ -103,18 +104,20 @@ async function deliverReceipt(paymentId: string): Promise<boolean> {
 
 /** Refund notice by email (once per refund, claimed with refunds.notified_at). */
 export async function sendRefundNotice(refundId: string): Promise<boolean> {
-  const refund = db
-    .update(refunds)
-    .set({ notified_at: iso() })
-    .where(and(eq(refunds.id, refundId), isNull(refunds.notified_at)))
-    .returning()
-    .get()
+  const claimed = affectedRows(
+    await db
+      .update(refunds)
+      .set({ notified_at: iso() })
+      .where(and(eq(refunds.id, refundId), isNull(refunds.notified_at))),
+  )
+  if (!claimed) return false
+  const [refund] = await db.select().from(refunds).where(eq(refunds.id, refundId))
   if (!refund) return false
   const ctx = await loadPaymentContext(refund.payment_id)
   if (ctx?.patient) await pushToPatient(ctx.patient, 'refund', { appointmentId: ctx.payment.appointment_id, paymentId: ctx.payment.id })
   if (!ctx?.patient?.email || ctx.patient.deleted_at) return false
-  const creditNote = db.select({ number: invoices.number }).from(invoices).where(eq(invoices.refund_id, refundId)).get()
-  const msg = refundNoticeEmail(ctx.locale, {
+  const [creditNote] = await db.select({ number: invoices.number }).from(invoices).where(eq(invoices.refund_id, refundId)).limit(1)
+  const msg = await refundNoticeEmail(ctx.locale, {
     name: ctx.patient.name,
     amountPaise: refund.amount_paise,
     reason: refund.reason,
@@ -132,12 +135,12 @@ export async function notifySlotConflict(paymentId: string, refundedPaise: numbe
   const { patient, appointment, service, locale, payment } = ctx
   const links = { appointmentId: payment.appointment_id, paymentId }
   const when = appointment ? formatDate(appointment.start_at, 'dateTime', locale) : ''
-  await notifyWhatsApp(patient.phone, 'cancelled', [patient.name, when, conflictRefundNote(locale, refundedPaise)], links, {
+  await notifyWhatsApp(patient.phone, 'cancelled', [patient.name, when, await conflictRefundNote(locale, refundedPaise)], links, {
     language: locale,
   })
   if (patient.email) {
     const rebookUrl = `${env.siteUrl}${href(locale, '/book')}${service ? `?service=${encodeURIComponent(service.slug)}` : ''}`
-    await notifyEmail(patient.email, 'slot_conflict_refund', slotConflictEmail(locale, { name: patient.name, amountPaise: refundedPaise, rebookUrl }), links)
+    await notifyEmail(patient.email, 'slot_conflict_refund', await slotConflictEmail(locale, { name: patient.name, amountPaise: refundedPaise, rebookUrl }), links)
   }
   await alertStaff(
     `Paid slot no longer free for booking ${appointment?.ref ?? '?'} (${patient.name}). Full refund of ${formatINR(refundedPaise)} started automatically.`,
@@ -164,7 +167,7 @@ export async function sendPaymentLinkMessages(paymentId: string, locale?: 'en' |
     const res = await notifyEmail(
       patient.email,
       'payment_link',
-      paymentLinkEmail(lang, {
+      await paymentLinkEmail(lang, {
         name: patient.name,
         amountPaise: payment.amount_paise,
         purpose: payment.purpose,

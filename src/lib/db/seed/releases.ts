@@ -11,9 +11,11 @@
  * they still hold the text the release expects (`from`), new FAQs and paragraphs are appended only
  * if missing, and a new blog post is inserted only if its slug and language are free.
  */
+import { randomUUID } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
-import type { DB } from '../connection'
+import type { Conn, Tx } from '../connection'
 import * as s from '../schema'
+import { withTx } from '../tx'
 import onlinePractice from './releases/2026-12-online-practice.json'
 import onlineOnlyWording from './releases/2026-12-online-only-wording.json'
 import seoRelease from './releases/2026-12-seo.json'
@@ -167,52 +169,59 @@ export const PLACEHOLDER_PHONE = '+919000000000'
 const STARTER_DOCTOR_NAME = 'Dr. Devendra'
 const SETTING_KEY = 'content_releases'
 
-function appliedIds(db: DB): string[] {
-  const value = db.select({ value: s.settings.value }).from(s.settings).where(eq(s.settings.key, SETTING_KEY)).get()?.value
+/** The release ids already applied. `lock` (inside a transaction) holds the row until it commits. */
+async function appliedIds(conn: Conn, lock = false): Promise<string[]> {
+  const q = conn.select({ value: s.settings.value }).from(s.settings).where(eq(s.settings.key, SETTING_KEY))
+  const [row] = lock ? await q.for('update') : await q
+  const value = row?.value
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 
-function applyRelease(tx: Tx, r: ContentRelease) {
+/**
+ * Every read below that decides a write locks the rows it read (FOR UPDATE), so an edit saved in
+ * the admin panel while the release runs is either seen by it or waits for it, never overwritten.
+ */
+async function applyRelease(tx: Tx, r: ContentRelease) {
   const now = new Date().toISOString()
 
   // The doctor, while the starter's placeholder is still in place.
-  const doctor = r.doctor ? tx.select().from(s.doctors).orderBy(s.doctors.sort).limit(1).get() : undefined
+  const [doctor] = r.doctor ? await tx.select().from(s.doctors).orderBy(s.doctors.sort).limit(1).for('update') : []
   if (r.doctor && doctor && doctor.name.en === STARTER_DOCTOR_NAME) {
-    tx.update(s.doctors)
+    await tx
+      .update(s.doctors)
       .set({ ...r.doctor, updated_at: now })
       .where(eq(s.doctors.id, doctor.id))
-      .run()
   }
-  const clinic = tx.select({ value: s.settings.value }).from(s.settings).where(eq(s.settings.key, 'clinic')).get()?.value as
-    | { doctorName?: I18n; phone?: string; whatsapp?: string }
-    | undefined
+  const [clinicRow] = await tx.select({ value: s.settings.value }).from(s.settings).where(eq(s.settings.key, 'clinic')).for('update')
+  const clinic = clinicRow?.value as { doctorName?: I18n; phone?: string; whatsapp?: string } | undefined
   if (clinic) {
     const next = { ...clinic }
     if (r.doctor && clinic.doctorName?.en === STARTER_DOCTOR_NAME) next.doctorName = r.doctor.name
     if (r.clinicContact && clinic.phone === PLACEHOLDER_PHONE) next.phone = r.clinicContact.phone
     if (r.clinicContact && clinic.whatsapp === PLACEHOLDER_PHONE) next.whatsapp = r.clinicContact.whatsapp
     if (next.doctorName !== clinic.doctorName || next.phone !== clinic.phone || next.whatsapp !== clinic.whatsapp) {
-      tx.update(s.settings).set({ value: next, updated_at: now }).where(eq(s.settings.key, 'clinic')).run()
+      await tx.update(s.settings).set({ value: next, updated_at: now }).where(eq(s.settings.key, 'clinic'))
     }
   }
 
   for (const [slug, patch] of Object.entries(r.services ?? {})) {
-    tx.update(s.services)
+    await tx
+      .update(s.services)
       .set({ ...patch, updated_at: now })
       .where(eq(s.services.slug, slug))
-      .run()
   }
 
   for (const p of r.newPages ?? []) {
     for (const locale of ['en', 'hi'] as const) {
-      const exists = tx
+      const [exists] = await tx
         .select({ id: s.content_pages.id })
         .from(s.content_pages)
         .where(and(eq(s.content_pages.type, 'condition'), eq(s.content_pages.slug, p.slug), eq(s.content_pages.locale, locale)))
-        .get()
+        .for('update')
       if (exists) continue
       const copy = p[locale]
-      tx.insert(s.content_pages)
+      await tx
+        .insert(s.content_pages)
         .values({
           type: 'condition',
           slug: p.slug,
@@ -232,86 +241,83 @@ function applyRelease(tx: Tx, r: ContentRelease) {
           needs_review: true,
           sort: p.sort,
         })
-        .run()
     }
   }
 
   if (r.textFixes?.length) {
-    for (const row of tx.select().from(s.content_pages).all()) {
+    for (const row of await tx.select().from(s.content_pages).for('update')) {
       const patch = changedColumns(row, ['title', 'headline', 'summary', 'body', 'seo_title', 'seo_description'], r.textFixes)
-      if (Object.keys(patch).length) tx.update(s.content_pages).set({ ...patch, updated_at: now }).where(eq(s.content_pages.id, row.id)).run()
+      if (Object.keys(patch).length) await tx.update(s.content_pages).set({ ...patch, updated_at: now }).where(eq(s.content_pages.id, row.id))
     }
-    for (const row of tx.select().from(s.blog_posts).all()) {
+    for (const row of await tx.select().from(s.blog_posts).for('update')) {
       const patch = changedColumns(
         row,
         ['title', 'excerpt', 'content', 'content_html', 'content_text', 'toc', 'faqs', 'seo_title', 'seo_description'],
         r.textFixes,
       )
-      if (Object.keys(patch).length) tx.update(s.blog_posts).set({ ...patch, updated_at: now }).where(eq(s.blog_posts.id, row.id)).run()
+      if (Object.keys(patch).length) await tx.update(s.blog_posts).set({ ...patch, updated_at: now }).where(eq(s.blog_posts.id, row.id))
     }
   }
 
-  applyFieldUpdates(tx, r.fieldUpdates ?? [], now)
-  applyBodyAdditions(tx, r.bodyAdditions ?? [], now)
-  insertPosts(tx, r.newPosts ?? [], now)
+  await applyFieldUpdates(tx, r.fieldUpdates ?? [], now)
+  await applyBodyAdditions(tx, r.bodyAdditions ?? [], now)
+  await insertPosts(tx, r.newPosts ?? [], now)
 
   for (const [slug, patch] of Object.entries(r.pagePatches ?? {})) {
-    const rows = tx
+    const rows = await tx
       .select()
       .from(s.content_pages)
       .where(and(eq(s.content_pages.type, 'condition'), eq(s.content_pages.slug, slug)))
-      .all()
+      .for('update')
     for (const row of rows) {
       const paragraph = row.locale === 'hi' ? patch.hi : patch.en
       const body = (row.body && typeof row.body === 'object' && !Array.isArray(row.body) ? row.body : {}) as { [key: string]: s.Json }
       const view = Array.isArray(body.ayurvedaView) ? (body.ayurvedaView as string[]) : []
       const related = [...row.related_slugs, ...patch.add_related.filter((x) => !row.related_slugs.includes(x))]
       if (view.includes(paragraph) && related.length === row.related_slugs.length) continue
-      tx.update(s.content_pages)
+      await tx
+        .update(s.content_pages)
         .set({
           body: view.includes(paragraph) ? body : { ...body, ayurvedaView: [...view, paragraph] },
           related_slugs: related,
           updated_at: now,
         })
         .where(eq(s.content_pages.id, row.id))
-        .run()
     }
   }
 }
 
-type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]
-
 const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '') === (b ?? '')
 
-function applyFieldUpdates(tx: Tx, updates: FieldUpdate[], now: string) {
+async function applyFieldUpdates(tx: Tx, updates: FieldUpdate[], now: string) {
   for (const u of updates) {
     if (!FIELD_UPDATE_COLUMNS.includes(u.field)) continue
     if (u.table === 'content_pages') {
       if (u.field === 'excerpt') continue
       const where = and(eq(s.content_pages.type, u.type ?? 'condition'), eq(s.content_pages.slug, u.slug), eq(s.content_pages.locale, u.locale))
-      const row = tx.select().from(s.content_pages).where(where).get()
+      const [row] = await tx.select().from(s.content_pages).where(where).for('update')
       if (!row || !same(row[u.field], u.from) || same(row[u.field], u.to)) continue
-      tx.update(s.content_pages).set({ [u.field]: u.to, updated_at: now }).where(eq(s.content_pages.id, row.id)).run()
+      await tx.update(s.content_pages).set({ [u.field]: u.to, updated_at: now }).where(eq(s.content_pages.id, row.id))
     } else {
       if (u.field === 'headline' || u.field === 'summary') continue
-      const row = tx
+      const [row] = await tx
         .select()
         .from(s.blog_posts)
         .where(and(eq(s.blog_posts.slug, u.slug), eq(s.blog_posts.locale, u.locale)))
-        .get()
+        .for('update')
       if (!row || !same(row[u.field], u.from) || same(row[u.field], u.to)) continue
-      tx.update(s.blog_posts).set({ [u.field]: u.to, updated_at: now }).where(eq(s.blog_posts.id, row.id)).run()
+      await tx.update(s.blog_posts).set({ [u.field]: u.to, updated_at: now }).where(eq(s.blog_posts.id, row.id))
     }
   }
 }
 
-function applyBodyAdditions(tx: Tx, additions: BodyAddition[], now: string) {
+async function applyBodyAdditions(tx: Tx, additions: BodyAddition[], now: string) {
   for (const add of additions) {
-    const row = tx
+    const [row] = await tx
       .select()
       .from(s.content_pages)
       .where(and(eq(s.content_pages.type, add.type), eq(s.content_pages.slug, add.slug), eq(s.content_pages.locale, add.locale)))
-      .get()
+      .for('update')
     if (!row) continue
     const body = (row.body && typeof row.body === 'object' && !Array.isArray(row.body) ? row.body : {}) as { [key: string]: s.Json }
     const overview = Array.isArray(body.overview) ? (body.overview as string[]) : []
@@ -326,28 +332,32 @@ function applyBodyAdditions(tx: Tx, additions: BodyAddition[], now: string) {
       overview: [...overview, ...newOverview].slice(0, Math.max(12, overview.length)),
       faqs: [...faqs, ...newFaqs].slice(0, Math.max(20, faqs.length)),
     }
-    tx.update(s.content_pages).set({ body: next, updated_at: now }).where(eq(s.content_pages.id, row.id)).run()
+    await tx.update(s.content_pages).set({ body: next, updated_at: now }).where(eq(s.content_pages.id, row.id))
   }
 }
 
-function insertPosts(tx: Tx, posts: NewPost[], now: string) {
+async function insertPosts(tx: Tx, posts: NewPost[], now: string) {
   if (!posts.length) return
   // Posts are by the clinic's doctor; review is left to the doctor in the admin panel.
-  const author = tx.select({ id: s.doctors.id }).from(s.doctors).orderBy(s.doctors.sort).limit(1).get()?.id ?? null
-  const categories = new Map(tx.select({ id: s.blog_categories.id, slug: s.blog_categories.slug }).from(s.blog_categories).all().map((c) => [c.slug, c.id]))
+  const [first] = await tx.select({ id: s.doctors.id }).from(s.doctors).orderBy(s.doctors.sort).limit(1)
+  const author = first?.id ?? null
+  const categoryRows = await tx.select({ id: s.blog_categories.id, slug: s.blog_categories.slug }).from(s.blog_categories)
+  const categories = new Map(categoryRows.map((c) => [c.slug, c.id]))
   const slugs = [...new Set(posts.map((p) => p.slug))]
   const publishedAt = (slug: string) => new Date(Date.parse(now) - (slugs.length - slugs.indexOf(slug)) * 60_000).toISOString()
   for (const { categories: categorySlugs, ...p } of posts) {
-    const exists = tx
+    const [exists] = await tx
       .select({ id: s.blog_posts.id })
       .from(s.blog_posts)
       .where(and(eq(s.blog_posts.slug, p.slug), eq(s.blog_posts.locale, p.locale)))
-      .get()
+      .for('update')
     if (exists) continue
-    const created = tx
+    const postId = randomUUID()
+    await tx
       .insert(s.blog_posts)
       .values({
         ...p,
+        id: postId,
         published_at: p.published_at ?? publishedAt(p.slug),
         seo_keywords: p.seo_keywords ?? null,
         author_id: author,
@@ -357,28 +367,33 @@ function insertPosts(tx: Tx, posts: NewPost[], now: string) {
         created_at: now,
         updated_at: now,
       })
-      .returning({ id: s.blog_posts.id })
-      .get()
     const links = categorySlugs.map((slug) => categories.get(slug)).filter((id): id is string => Boolean(id))
-    if (links.length) tx.insert(s.blog_post_categories).values(links.map((category_id) => ({ post_id: created.id, category_id }))).run()
+    if (links.length) await tx.insert(s.blog_post_categories).values(links.map((category_id) => ({ post_id: postId, category_id })))
   }
 }
 
-/** Applies every release not yet recorded, each in its own transaction. Returns the ids applied. */
-export function applyContentReleases(db: DB, releases: ContentRelease[] = RELEASES): string[] {
-  const done = new Set(appliedIds(db))
+/**
+ * Applies every release not yet recorded, each in its own transaction. Returns the ids applied.
+ * Each transaction first locks the list of applied ids and checks it again, so two deploys running
+ * at once apply a release only once.
+ */
+export async function applyContentReleases(db: Conn, releases: ContentRelease[] = RELEASES): Promise<string[]> {
+  const done = new Set(await appliedIds(db))
   const applied: string[] = []
   for (const release of releases) {
     if (done.has(release.id)) continue
-    db.transaction((tx) => {
-      applyRelease(tx, release)
-      const ids = [...done, ...applied, release.id]
-      tx.insert(s.settings)
+    const ran = await withTx(db, async (tx) => {
+      const current = await appliedIds(tx, true)
+      if (current.includes(release.id)) return false
+      await applyRelease(tx, release)
+      const ids = [...new Set([...current, ...done, ...applied, release.id])]
+      await tx
+        .insert(s.settings)
         .values({ key: SETTING_KEY, value: ids })
-        .onConflictDoUpdate({ target: s.settings.key, set: { value: ids, updated_at: new Date().toISOString() } })
-        .run()
+        .onDuplicateKeyUpdate({ set: { value: ids, updated_at: new Date().toISOString() } })
+      return true
     })
-    applied.push(release.id)
+    if (ran) applied.push(release.id)
   }
   return applied
 }

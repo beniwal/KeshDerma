@@ -17,8 +17,8 @@ export function postHref(locale: Locale, slug: string) {
 }
 
 /** Category chip + "English" badge shown above card titles. */
-export function PostBadges({ post, locale, className }: { post: PostCardData; locale: Locale; className?: string }) {
-  const t = dictionaryFor(locale).blog
+export async function PostBadges({ post, locale, className }: { post: PostCardData; locale: Locale; className?: string }) {
+  const t = (await dictionaryFor(locale)).blog
   const primary = post.categories[0]
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
@@ -32,8 +32,8 @@ export function PostBadges({ post, locale, className }: { post: PostCardData; lo
   )
 }
 
-export function PostMeta({ post, locale, className }: { post: PostCardData; locale: Locale; className?: string }) {
-  const common = dictionaryFor(locale).common
+export async function PostMeta({ post, locale, className }: { post: PostCardData; locale: Locale; className?: string }) {
+  const common = (await dictionaryFor(locale)).common
   return (
     <p className={cn('flex flex-wrap items-center gap-x-2 text-[0.82rem] text-subtle', className)}>
       <time dateTime={post.publishedAt}>{formatDate(post.publishedAt, 'date', locale)}</time>
@@ -80,8 +80,8 @@ export function PostCard({ post, locale, headingLevel = 'h3', priority }: { post
 }
 
 /** Large card for the latest post: cover on one side, text on the other. */
-export function FeaturedPostCard({ post, locale }: { post: PostCardData; locale: Locale }) {
-  const t = dictionaryFor(locale).blog
+export async function FeaturedPostCard({ post, locale }: { post: PostCardData; locale: Locale }) {
+  const t = (await dictionaryFor(locale)).blog
   const primary = post.categories[0]
   const lang = post.locale !== locale ? post.locale : undefined
   return (

@@ -3,7 +3,8 @@
  * paying at the clinic instead, cancelling and moving within the policy, privacy between
  * patients, account deletion and the App Review account.
  */
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { app_sessions, appointments, notification_log, otp_challenges, patients, rate_limits } from '@/lib/db'
 import { isoIn } from '@/lib/db/time'
@@ -27,7 +28,7 @@ import { cancelReviewBookings } from '@/lib/api/v1/maintenance'
 import { setupAppDb } from '../support/app-db'
 import { call, device } from '../support/api'
 
-const db = setupAppDb()
+const db = await setupAppDb()
 
 let ipSeq = 0
 const nextIp = () => `203.0.113.${++ipSeq}`
@@ -100,7 +101,7 @@ describe('sign-in by SMS code', () => {
     const code = capture.codes.at(-1)!
     expect(code).toMatch(/^\d{6}$/)
     // The code is never written to the messages log.
-    const logged = db.select().from(notification_log).where(eq(notification_log.recipient, phone)).all().at(-1)!
+    const logged = (await db.select().from(notification_log).where(eq(notification_log.recipient, phone)).orderBy(asc(notification_log.created_at))).at(-1)!
     expect(logged).toMatchObject({ channel: 'sms', template: 'otp', status: 'skipped' })
     expect(JSON.stringify(logged.payload)).not.toContain(code)
 
@@ -119,7 +120,7 @@ describe('sign-in by SMS code', () => {
     const reused = await call(verifyCode, 'POST', '/api/v1/patient/auth/otp/verify', { body: { phone, code, device: device() }, ip: nextIp() })
     expect(reused.error?.code).toBe('code_expired')
     // Next time the number is known. (Codes can be re-sent only every 30 seconds: skip the wait.)
-    db.delete(rate_limits).run()
+    await db.delete(rate_limits)
     expect(await signIn(phone)).toHaveProperty('access_token')
   })
 
@@ -145,7 +146,7 @@ describe('sign-in by SMS code', () => {
   })
 
   it('signs in a patient who already booked on the website without asking for their name', async () => {
-    db.insert(patients).values({ phone: '+919811000004', name: 'Website Patient' }).run()
+    await db.insert(patients).values({ phone: '+919811000004', name: 'Website Patient' })
     const ip = nextIp()
     await call(requestCode, 'POST', '/api/v1/patient/auth/otp/request', { body: { phone: '+919811000004' }, ip })
     const res = await call(verifyCode, 'POST', '/api/v1/patient/auth/otp/verify', { body: { phone: '+919811000004', code: capture.codes.at(-1), device: device() }, ip })
@@ -157,9 +158,9 @@ describe('sign-in by SMS code', () => {
     env.appReview.phone = '+919999900000'
     env.appReview.otp = '424242'
     try {
-      const before = db.select().from(notification_log).all().length
+      const before = (await db.select().from(notification_log)).length
       expect((await call(requestCode, 'POST', '/api/v1/patient/auth/otp/request', { body: { phone: '+919999900000' }, ip: nextIp() })).status).toBe(200)
-      expect(db.select().from(notification_log).all().length).toBe(before)
+      expect((await db.select().from(notification_log)).length).toBe(before)
       const res = await call(verifyCode, 'POST', '/api/v1/patient/auth/otp/verify', { body: { phone: '+919999900000', code: '424242', device: device() }, ip: nextIp() })
       expect(res.data.status).toBe('register')
     } finally {
@@ -169,14 +170,13 @@ describe('sign-in by SMS code', () => {
   })
 
   it('keeps App Review bookings quiet, and cancels them once they are an hour old', async () => {
-    const messagesFor = (appointmentId: string) => db.select().from(notification_log).where(eq(notification_log.appointment_id, appointmentId)).all()
+    const messagesFor = (appointmentId: string) => db.select().from(notification_log).where(eq(notification_log.appointment_id, appointmentId))
     // Side effects run in the background outside a request; give them a moment.
     const settle = () => new Promise((r) => setTimeout(r, 100))
 
     // A normal booking messages the patient and alerts the front desk.
     const normal = await bookFor((await signIn('+919811000009')).access_token, 'at_clinic', 4)
-    await settle()
-    expect(messagesFor(normal.appointment_id).filter((m) => m.channel === 'whatsapp').length).toBeGreaterThanOrEqual(2)
+    await vi.waitFor(async () => expect((await messagesFor(normal.appointment_id)).filter((m) => m.channel === 'whatsapp').length).toBeGreaterThanOrEqual(2), { timeout: 5000 })
 
     env.appReview.phone = '+919999900000'
     env.appReview.otp = '424242'
@@ -190,15 +190,15 @@ describe('sign-in by SMS code', () => {
       })
       const review = await bookFor(signedUp.data.tokens.access_token, 'at_clinic', 5)
       await settle()
-      expect(messagesFor(review.appointment_id).filter((m) => m.channel !== 'push')).toHaveLength(0)
+      expect((await messagesFor(review.appointment_id)).filter((m) => m.channel !== 'push')).toHaveLength(0)
 
       // Too new to cancel; an hour later it goes, without messages.
       expect(await cancelReviewBookings()).toBe(0)
       expect(await cancelReviewBookings(Date.now() + 3_601_000)).toBe(1)
-      expect(db.select().from(appointments).where(eq(appointments.id, review.appointment_id)).get()).toMatchObject({ status: 'cancelled', cancelled_by: 'system' })
-      expect(db.select().from(appointments).where(eq(appointments.id, normal.appointment_id)).get()?.status).toBe('confirmed')
+      expect((await db.select().from(appointments).where(eq(appointments.id, review.appointment_id)))[0]).toMatchObject({ status: 'cancelled', cancelled_by: 'system' })
+      expect((await db.select().from(appointments).where(eq(appointments.id, normal.appointment_id)))[0]?.status).toBe('confirmed')
       await settle()
-      expect(messagesFor(review.appointment_id).filter((m) => m.channel !== 'push')).toHaveLength(0)
+      expect((await messagesFor(review.appointment_id)).filter((m) => m.channel !== 'push')).toHaveLength(0)
     } finally {
       env.appReview.phone = undefined
       env.appReview.otp = undefined
@@ -209,7 +209,7 @@ describe('sign-in by SMS code', () => {
     const tokens = await signIn('+919811000005')
     expect((await call(staffMe, 'GET', '/api/v1/staff/me', { token: tokens.access_token })).status).toBe(401)
     // Patients refresh through the same endpoint as staff.
-    const refreshed = refreshAppSession(tokens.refresh_token)
+    const refreshed = await refreshAppSession(tokens.refresh_token)
     expect(refreshed.ok).toBe(true)
   })
 })
@@ -256,7 +256,7 @@ describe('booking and managing appointments', () => {
     expect((await call(cancel, 'POST', '', { token: other.access_token, params: { id: booked.appointment_id }, body: {} })).status).toBe(404)
 
     const options = await call(moveOptions, 'GET', '', { token: tokens.access_token, params: { id: booked.appointment_id } })
-    const current = db.select({ start_at: appointments.start_at }).from(appointments).where(eq(appointments.id, booked.appointment_id)).get()!.start_at
+    const current = (await db.select({ start_at: appointments.start_at }).from(appointments).where(eq(appointments.id, booked.appointment_id)))[0]!.start_at
     const target = options.data.days.flatMap((d: { slots: { start: string; available: boolean }[] }) => d.slots).find((s: { start: string; available: boolean }) => s.available && s.start !== current && pastCutoffs(s.start))
     const moved = await call(reschedule, 'POST', '', { token: tokens.access_token, params: { id: booked.appointment_id }, body: { start: target.start } })
     expect(moved.status, JSON.stringify(moved.error)).toBe(200)
@@ -267,26 +267,24 @@ describe('booking and managing appointments', () => {
 
   it('refuses online changes after the cutoff', async () => {
     const tokens = await signIn('+919811000013')
-    const patient = db.select().from(patients).where(eq(patients.phone, '+919811000013')).get()!
+    const patient = (await db.select().from(patients).where(eq(patients.phone, '+919811000013')))[0]!
     const start = isoIn(60) // in an hour: past the default cutoffs
-    const row = db
-      .insert(appointments)
-      .values({
-        doctor_id: '11111111-1111-4111-8111-111111111111',
-        service_id: '22222222-0000-4000-8000-000000000001',
-        patient_id: patient.id,
-        mode: 'in_clinic',
-        start_at: start,
-        end_at: isoIn(20, start),
-        block_end: isoIn(25, start),
-        status: 'confirmed',
-        source: 'online',
-        payment_mode: 'at_clinic',
-        fee_paise: 50000,
-        locale: 'en',
-      })
-      .returning({ id: appointments.id })
-      .get()
+    const row = { id: randomUUID() }
+    await db.insert(appointments).values({
+      id: row.id,
+      doctor_id: '11111111-1111-4111-8111-111111111111',
+      service_id: '22222222-0000-4000-8000-000000000001',
+      patient_id: patient.id,
+      mode: 'in_clinic',
+      start_at: start,
+      end_at: isoIn(20, start),
+      block_end: isoIn(25, start),
+      status: 'confirmed',
+      source: 'online',
+      payment_mode: 'at_clinic',
+      fee_paise: 50000,
+      locale: 'en',
+    })
     const res = await call(cancel, 'POST', '', { token: tokens.access_token, params: { id: row.id }, body: {} })
     expect(res.status).toBe(409)
     expect(res.error?.code).toBe('too_late')
@@ -306,22 +304,22 @@ describe('account deletion', () => {
     const phone = '+919811000020'
     const tokens = await signIn(phone, 'Leaving Patient')
     const booked = await bookFor(tokens.access_token, 'at_clinic', 2)
-    const patientId = db.select({ id: patients.id }).from(patients).where(eq(patients.phone, phone)).get()!.id
+    const patientId = (await db.select({ id: patients.id }).from(patients).where(eq(patients.phone, phone)))[0]!.id
 
     const res = await call(deleteMe, 'DELETE', '/api/v1/patient/me', { token: tokens.access_token })
     expect(res.data).toEqual({ deleted: true, cancelled_appointments: 1 })
-    const row = db.select().from(patients).where(eq(patients.id, patientId)).get()!
+    const row = (await db.select().from(patients).where(eq(patients.id, patientId)))[0]!
     expect(row).toMatchObject({ name: 'Deleted patient', email: null })
     expect(row.phone).toMatch(/^\+999\d{12}$/)
     expect(row.deleted_at).toBeTruthy()
     // The visit is kept (cancelled), as the clinic's record.
-    expect(db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, booked.appointment_id)).get()?.status).toBe('cancelled')
+    expect((await db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, booked.appointment_id)))[0]?.status).toBe('cancelled')
     expect((await call(me, 'GET', '/api/v1/patient/me', { token: tokens.access_token })).error?.code).toBe('session_revoked')
-    expect(db.select().from(app_sessions).where(eq(app_sessions.patient_id, patientId)).all().every((s) => s.revoked_reason === 'account_deleted')).toBe(true)
-    expect(db.select().from(otp_challenges).where(eq(otp_challenges.phone, phone)).all()).toHaveLength(0)
+    expect((await db.select().from(app_sessions).where(eq(app_sessions.patient_id, patientId))).every((s) => s.revoked_reason === 'account_deleted')).toBe(true)
+    expect(await db.select().from(otp_challenges).where(eq(otp_challenges.phone, phone))).toHaveLength(0)
 
     // The number can sign up again, as a new patient.
-    db.delete(rate_limits).run()
+    await db.delete(rate_limits)
     const again = await signIn(phone, 'Back Again')
     const profile = await call(me, 'GET', '/api/v1/patient/me', { token: again.access_token })
     expect(profile.data.id).not.toBe(patientId)

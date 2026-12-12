@@ -1,4 +1,5 @@
 'use server'
+import { randomUUID } from 'node:crypto'
 import { redirect } from 'next/navigation'
 import { updateTag } from 'next/cache'
 import { z } from 'zod'
@@ -72,12 +73,13 @@ export async function saveService(id: string | null, _prev: ActionState, fd: For
   if ('error' in p) return p.error!
   try {
     if (id) {
-      const before = db.select().from(services).where(eq(services.id, id)).get()
+      const [before] = await db.select().from(services).where(eq(services.id, id))
       if (!before) return failure('Service not found.')
-      db.update(services).set(p.row).where(eq(services.id, id)).run()
+      await db.update(services).set(p.row).where(eq(services.id, id))
       await audit(user, 'service.update', 'service', id, { before, after: p.row })
     } else {
-      id = db.insert(services).values(p.row).returning({ id: services.id }).get().id
+      id = randomUUID()
+      await db.insert(services).values({ ...p.row, id })
       await audit(user, 'service.create', 'service', id, { after: p.row })
     }
   } catch (e) {

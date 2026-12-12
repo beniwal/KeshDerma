@@ -43,7 +43,7 @@ const pill = 'inline-flex h-12 items-center justify-center gap-2 rounded-full px
 async function Confirmed({ locale, searchParams }: { locale: Locale; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams
   const ref = typeof sp.ref === 'string' ? sp.ref.toUpperCase() : ''
-  const d = dictionaryFor(locale).booking
+  const d = (await dictionaryFor(locale)).booking
   const clinic = await getClinic()
   const waClinic = waLink(clinic.whatsapp, format(d.confirmed.whatsappText, { ref: ref || '—' }))
   const found = await bookingFromCookie(ref)

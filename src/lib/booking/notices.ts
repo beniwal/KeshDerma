@@ -34,10 +34,10 @@ export type AppointmentContext = {
 
 /** Appointment with its patient, service and doctor (no access check: callers authorise). */
 export async function loadAppointment(id: string): Promise<AppointmentContext | null> {
-  const row = db.query.appointments.findFirst({
+  const row = await db.query.appointments.findFirst({
     where: eq(appointments.id, id),
     with: { patient: true, service: true, doctor: true },
-  }).sync()
+  })
   if (!row || !row.patient || !row.service || !row.doctor) return null
   const { patient, service, doctor, ...appt } = row
   return { appt, patient, service, doctor }
@@ -45,11 +45,10 @@ export async function loadAppointment(id: string): Promise<AppointmentContext | 
 
 /** Amount captured online for an appointment (before refunds). */
 export async function paidPaiseFor(appointmentId: string): Promise<{ paid: number; refunded: number }> {
-  const rows = db
+  const rows = await db
     .select({ amount_paise: payments.amount_paise, refunded_paise: payments.refunded_paise })
     .from(payments)
     .where(and(eq(payments.appointment_id, appointmentId), inArray(payments.status, ['captured', 'partially_refunded', 'refunded'])))
-    .all()
   return {
     paid: rows.reduce((s, p) => s + p.amount_paise, 0),
     refunded: rows.reduce((s, p) => s + (p.refunded_paise ?? 0), 0),
@@ -105,13 +104,13 @@ export async function messageInput(
   }
 }
 
-function waLanguage(locale: 'en' | 'hi'): string {
-  return locale === 'hi' ? 'hi' : whatsappTemplateLang()
+async function waLanguage(locale: 'en' | 'hi'): Promise<string> {
+  return locale === 'hi' ? 'hi' : await whatsappTemplateLang()
 }
 
 async function sendWa(to: string, msg: WhatsAppMessage, appointmentId: string | null) {
   return notifyWhatsApp(to, msg.template, msg.params, { appointmentId }, {
-    language: waLanguage(msg.locale),
+    language: await waLanguage(msg.locale),
     ...(msg.buttonUrlSuffix ? { buttonUrlSuffix: msg.buttonUrlSuffix } : {}),
   })
 }
@@ -156,25 +155,24 @@ export async function sendPatientNotice(
 }
 
 /** Whether an appointment was booked by the App Review account (staff are not alerted to those). */
-function isReviewBooking(appointmentId: string): boolean {
+async function isReviewBooking(appointmentId: string): Promise<boolean> {
   if (!env.appReview.phone) return false
-  const row = db
+  const [row] = await db
     .select({ phone: patients.phone })
     .from(appointments)
     .innerJoin(patients, eq(patients.id, appointments.patient_id))
     .where(eq(appointments.id, appointmentId))
-    .get()
   return isAppReviewPhone(row?.phone)
 }
 
 /** Front-desk alert on WhatsApp (reception number, else the clinic WhatsApp), email if configured, and the admin app. */
 export async function sendStaffAlert(text: string, appointmentId: string | null): Promise<void> {
-  if (appointmentId && isReviewBooking(appointmentId)) return
+  if (appointmentId && (await isReviewBooking(appointmentId))) return
   await pushToStaff({ kind: 'booking', body: text, appointmentId })
   const clinic = await getClinicFresh()
-  const to = receptionWhatsapp() ?? clinic.whatsapp
+  const to = (await receptionWhatsapp()) ?? clinic.whatsapp
   await sendWa(to, whatsapp.staffAlert(text), appointmentId)
-  const reception = receptionEmail()
+  const reception = await receptionEmail()
   if (reception) {
     const adminUrl = `${env.siteUrl}/admin/appointments${appointmentId ? `/${appointmentId}` : ''}`
     await notifyEmail(reception, 'staff_alert', staffAlertEmail(text, adminUrl, clinicContact(clinic), env.siteUrl), {
@@ -203,7 +201,7 @@ export async function syncCalendar(ctx: AppointmentContext): Promise<void> {
       adminUrl: `${env.siteUrl}/admin/appointments/${ctx.appt.id}`,
     })
     if (eventId && eventId !== ctx.appt.google_event_id) {
-      db.update(appointments).set({ google_event_id: eventId }).where(eq(appointments.id, ctx.appt.id)).run()
+      await db.update(appointments).set({ google_event_id: eventId }).where(eq(appointments.id, ctx.appt.id))
     }
   } catch (err) {
     console.error('[booking] calendar sync failed', ctx.appt.ref, err instanceof Error ? err.message : err)

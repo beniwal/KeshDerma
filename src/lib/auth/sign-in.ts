@@ -25,15 +25,15 @@ export async function verifyStaffPassword(email: string, password: string, ip: s
     return { ok: false, code: 'rate_limited', message: 'Too many sign-in attempts for this account. Wait an hour, or ask the owner to reset your password.' }
   }
 
-  const user = db.select().from(users).where(eq(users.email, email)).get()
+  const [user] = await db.select().from(users).where(eq(users.email, email))
   if (!checkPassword(password, user?.password_hash) || !user) {
     return { ok: false, code: 'invalid_credentials', message: 'Email or password is incorrect.' }
   }
 
-  const member = db.select({ active: staff.active }).from(staff).where(eq(staff.user_id, user.id)).get()
+  const [member] = await db.select({ active: staff.active }).from(staff).where(eq(staff.user_id, user.id))
   if (!member?.active) return { ok: false, code: 'no_access', message: 'This account does not have admin access.' }
 
-  db.update(users).set({ last_sign_in_at: iso() }).where(eq(users.id, user.id)).run()
+  await db.update(users).set({ last_sign_in_at: iso() }).where(eq(users.id, user.id))
   await audit({ id: user.id, email }, 'auth.sign_in', 'staff', user.id, via === 'app' ? { after: { via } } : {})
   return { ok: true, userId: user.id, email }
 }

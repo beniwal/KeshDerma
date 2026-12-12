@@ -13,19 +13,19 @@ export const instant = false
 export default async function WhatsAppSettingsPage() {
   await requireRole('settings')
   // Before anything is saved here, prefill from the WHATSAPP_* variables (without the secrets).
-  const plain = readStoredIntegration('whatsapp') ?? envIntegration('whatsapp')
-  const config = getWhatsAppConfig()
+  const plain = (await readStoredIntegration('whatsapp')) ?? envIntegration('whatsapp')
+  const config = await getWhatsAppConfig()
   const clinic = await getClinicFresh()
   return (
     <>
       <BackLink />
       <WhatsAppForm
         values={{ phoneNumberId: plain.phoneNumberId, verifyToken: plain.verifyToken, templateLang: plain.templateLang, receptionNumber: plain.receptionNumber }}
-        secrets={secretStatus('whatsapp')}
+        secrets={await secretStatus('whatsapp')}
         webhookUrl={`${env.siteUrl}/api/whatsapp/webhook`}
         clinicWhatsapp={clinic.whatsapp ? formatPhone(clinic.whatsapp) : ''}
         source={config.source}
-        active={whatsappConfigured(config)}
+        active={await whatsappConfigured(config)}
       />
     </>
   )

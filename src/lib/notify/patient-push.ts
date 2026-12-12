@@ -46,7 +46,7 @@ export async function pushToPatient(
 ): Promise<void> {
   if (patient.deleted_at) return
   try {
-    const sessions = db
+    const sessions = await db
       .select({ id: app_sessions.id, push_token: app_sessions.push_token })
       .from(app_sessions)
       .where(
@@ -58,7 +58,6 @@ export async function pushToPatient(
           gt(app_sessions.expires_at, iso()),
         ),
       )
-      .all()
     if (!sessions.length) return
     const locale = patient.locale === 'hi' ? 'hi' : 'en'
     const text = TEXT[locale][kind]

@@ -43,12 +43,11 @@ export async function requestPasswordReset(_prev: ActionState, fd: FormData): Pr
   if (!(await rateLimit('admin-reset', ip, 5, 3600))) return failure('Too many requests. Try again later.')
   // Per address too, so nobody can flood a staff inbox (each email also cancels the last link).
   if (!(await rateLimit('admin-reset-account', email, 3, 3600))) return failure('Too many requests. Try again later.')
-  const member = db
+  const [member] = await db
     .select({ id: users.id, active: staff.active })
     .from(users)
     .innerJoin(staff, eq(staff.user_id, users.id))
     .where(eq(users.email, email))
-    .get()
   // Sent after the response: waiting for the mail server only for real accounts would let the
   // response time reveal which addresses are staff logins.
   if (member?.active) runAfter('password reset email', () => sendPasswordLink(member.id, email, 'reset'))
@@ -61,19 +60,19 @@ export async function setPassword(_prev: ActionState, fd: FormData): Promise<Act
   const token = str(fd, 'token')
   const password = str(fd, 'password')
   const confirm = str(fd, 'confirm')
-  if (!peekAuthLink(token)) return failure('This link has expired or was already used. Ask for a new one.')
+  if (!(await peekAuthLink(token))) return failure('This link has expired or was already used. Ask for a new one.')
   const parsed = passwordSchema.safeParse(password)
   if (!parsed.success) return failure(parsed.error.issues[0].message, { password: parsed.error.issues[0].message })
   if (password !== confirm) return failure('The two passwords do not match.', { confirm: 'Does not match.' })
 
-  const link = consumeAuthLink(token)
+  const link = await consumeAuthLink(token)
   if (!link) return failure('This link has expired or was already used. Ask for a new one.')
-  const user = db.select({ email: users.email }).from(users).where(eq(users.id, link.userId)).get()
+  const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, link.userId))
   if (!user) return failure('This account no longer exists.')
   const now = iso()
-  db.update(users).set({ password_hash: hashPassword(password), password_changed_at: now, last_sign_in_at: now }).where(eq(users.id, link.userId)).run()
+  await db.update(users).set({ password_hash: hashPassword(password), password_changed_at: now, last_sign_in_at: now }).where(eq(users.id, link.userId))
   // Older sessions are refused anyway (password_changed_at); ending them also clears the devices list.
-  revokeStaffAppSessions(link.userId, 'password_changed')
+  await revokeStaffAppSessions(link.userId, 'password_changed')
   await audit({ id: link.userId, email: user.email }, 'auth.set_password', 'staff', link.userId)
   await createSession({ uid: link.userId, aal: 'aal1' })
   redirect('/admin')
@@ -85,7 +84,7 @@ export type MfaEnrollment = { qr: string; secret: string } | { error: string }
 export async function startMfaEnrollment(): Promise<MfaEnrollment> {
   const user = await getStaff()
   if (!user) return { error: 'Your session has ended. Sign in again.' }
-  const started = beginMfaEnrollment(user)
+  const started = await beginMfaEnrollment(user)
   if (!started.ok) return { error: started.error }
   return { qr: await totpQrDataUrl(started.uri), secret: started.secret }
 }

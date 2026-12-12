@@ -27,7 +27,7 @@ export default async function FeedbackAdminPage({ searchParams }: PageProps<'/ad
   const tab: TabKey = sp.tab === 'google' || (STATUSES as readonly string[]).includes(String(sp.tab)) ? (sp.tab as TabKey) : 'pending'
   const page = Math.max(1, Number(sp.page) || 1)
 
-  const byStatus = testimonialCounts()
+  const byStatus = await testimonialCounts()
   const counts = STATUSES.map((s) => byStatus[s])
   const conditions = await listContent('condition', 'en').catch(() => [])
   const conditionOptions = conditions.map((c) => ({ slug: c.slug, title: c.title }))

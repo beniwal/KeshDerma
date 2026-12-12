@@ -49,13 +49,12 @@ export async function listApprovedTestimonials(): Promise<PublicTestimonial[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.testimonials)
-  const data = db
+  const data = await db
     .select(TESTIMONIAL_COLUMNS)
     .from(testimonials)
     .where(eq(testimonials.status, 'approved'))
-    // SQLite sorts nulls last in descending order, so undated approvals come after dated ones.
-    .orderBy(desc(testimonials.featured), desc(testimonials.approved_at), desc(testimonials.created_at))
-    .all()
+    // MySQL sorts nulls last in descending order, so undated approvals come after dated ones.
+    .orderBy(desc(testimonials.featured), desc(testimonials.approved_at), desc(testimonials.created_at), desc(testimonials.id))
   return data.map((r) => ({
     id: r.id,
     displayName: r.display_name,
@@ -141,13 +140,12 @@ export async function listPublishedResults(): Promise<PublicResultCase[]> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.results)
-  const data = db
+  const data = await db
     .select(RESULT_COLUMNS)
     .from(results_cases)
     .where(and(eq(results_cases.published, true), isNull(results_cases.consent_withdrawn_at)))
-    // Descending puts null publish dates last in SQLite.
+    // Descending puts null publish dates last in MySQL.
     .orderBy(asc(results_cases.sort), desc(results_cases.published_at))
-    .all()
   const out: PublicResultCase[] = []
   for (const r of data) {
     if (!r.before_public_url || !r.after_public_url || !isI18nText(r.title)) continue

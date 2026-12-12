@@ -20,7 +20,7 @@ export const getStaff = cache(async (): Promise<LoadedStaff | null> => {
   await connection()
   const session = await readSession((await cookies()).get(SESSION_COOKIE)?.value)
   if (!session) return null
-  return loadStaff(session.uid, session)
+  return await loadStaff(session.uid, session)
 })
 
 /** Require a signed-in, active staff member who has passed two-factor where required. */

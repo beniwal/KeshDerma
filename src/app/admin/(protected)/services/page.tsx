@@ -17,7 +17,7 @@ export default async function ServicesPage({ searchParams }: PageProps<'/admin/s
   const user = await requireRole('services')
   const sp = await searchParams
   // Staff see every service, including inactive and staff-only ones.
-  const services = db.select().from(servicesTable).orderBy(asc(servicesTable.sort), asc(servicesTable.created_at)).all()
+  const services = await db.select().from(servicesTable).orderBy(asc(servicesTable.sort), asc(servicesTable.created_at))
   const canEdit = can(user, 'servicesEdit')
   const saved = typeof sp.saved === 'string' ? sp.saved : ''
 

@@ -48,7 +48,7 @@ test.describe('owner settings', () => {
   test('changing the WhatsApp message updates the public site and is audited', async ({ page }) => {
     const marker = `E2E check ${Date.now()}`
     // Raw SQL returns JSON columns as text.
-    const [before] = await sql<{ value: string }>("select value from settings where key = 'site'")
+    const [before] = await sql<{ value: string }>("select value from settings where `key` = 'site'")
     try {
       await signInOwner(page)
       await page.goto('/admin/settings/site')
@@ -73,7 +73,7 @@ test.describe('owner settings', () => {
   })
 
   test('email settings are saved from admin with the password encrypted, never shown or audited', async ({ page }) => {
-    const [before] = await sql<{ value: string; updated_by: string | null; updated_at: string }>("select value, updated_by, updated_at from settings where key = 'email'")
+    const [before] = await sql<{ value: string; updated_by: string | null; updated_at: string }>("select value, updated_by, updated_at from settings where `key` = 'email'")
     const password = `e2e-pass-${Date.now()}`
     try {
       await signInOwner(page)
@@ -87,7 +87,7 @@ test.describe('owner settings', () => {
       await page.getByRole('button', { name: 'Save email settings' }).click()
       await expect(page.getByRole('status')).toContainText('Email settings saved')
 
-      const [row] = await sql<{ value: string }>("select value from settings where key = 'email'")
+      const [row] = await sql<{ value: string }>("select value from settings where `key` = 'email'")
       const saved = JSON.parse(row.value) as { host: string; user: string; password: string; receptionEmail: string }
       expect(saved).toMatchObject({ host: 'smtp.e2e.invalid', user: 'e2e@keshderma.local', receptionEmail: 'desk@keshderma.local' })
       expect(saved.password).toMatch(/^v1\./)
@@ -103,17 +103,17 @@ test.describe('owner settings', () => {
       expect(await page.content()).not.toContain(password)
       await page.getByRole('button', { name: 'Save email settings' }).click()
       await expect(page.getByRole('status')).toContainText('Email settings saved')
-      const [kept] = await sql<{ value: string }>("select value from settings where key = 'email'")
+      const [kept] = await sql<{ value: string }>("select value from settings where `key` = 'email'")
       expect((JSON.parse(kept.value) as { password: string }).password).toBe(saved.password)
     } finally {
-      if (before) await sql("update settings set value = ?, updated_by = ?, updated_at = ? where key = 'email'", [before.value, before.updated_by, before.updated_at])
-      else await sql("delete from settings where key = 'email'")
+      if (before) await sql("update settings set value = ?, updated_by = ?, updated_at = ? where `key` = 'email'", [before.value, before.updated_by, before.updated_at])
+      else await sql("delete from settings where `key` = 'email'")
     }
   })
 
   test('WhatsApp keys are saved from admin encrypted, never shown or audited', async ({ page }) => {
     const KEY = 'integration.whatsapp'
-    const [before] = await sql<{ value: string; updated_by: string | null; updated_at: string }>('select value, updated_by, updated_at from settings where key = ?', [KEY])
+    const [before] = await sql<{ value: string; updated_by: string | null; updated_at: string }>('select value, updated_by, updated_at from settings where `key` = ?', [KEY])
     const token = `EAAG-e2e-${Date.now()}`
     try {
       await signInOwner(page)
@@ -134,7 +134,7 @@ test.describe('owner settings', () => {
       await page.getByRole('button', { name: 'Save WhatsApp settings' }).click()
       await expect(page.getByRole('status')).toContainText('WhatsApp settings saved')
 
-      const [row] = await sql<{ value: string }>('select value from settings where key = ?', [KEY])
+      const [row] = await sql<{ value: string }>('select value from settings where `key` = ?', [KEY])
       const saved = JSON.parse(row.value) as { token: string; phoneNumberId: string; verifyToken: string; receptionNumber: string }
       expect(saved).toMatchObject({ phoneNumberId: '123456789012345', receptionNumber: '+919876543210' })
       expect(saved.token).toMatch(/^v1\./)
@@ -152,7 +152,7 @@ test.describe('owner settings', () => {
       expect(await page.content()).not.toContain(token)
       await page.getByRole('button', { name: 'Save WhatsApp settings' }).click()
       await expect(page.getByRole('status')).toContainText('WhatsApp settings saved')
-      const [kept] = await sql<{ value: string }>('select value from settings where key = ?', [KEY])
+      const [kept] = await sql<{ value: string }>('select value from settings where `key` = ?', [KEY])
       expect((JSON.parse(kept.value) as { token: string }).token).toBe(saved.token)
 
       // The webhook handshake accepts the saved verify token and nothing else.
@@ -167,8 +167,8 @@ test.describe('owner settings', () => {
       await page.goto('/admin/settings/integrations/turnstile')
       await expect(page.getByRole('button', { name: 'Save Turnstile settings' })).toBeVisible()
     } finally {
-      if (before) await sql('update settings set value = ?, updated_by = ?, updated_at = ? where key = ?', [before.value, before.updated_by, before.updated_at, KEY])
-      else await sql('delete from settings where key = ?', [KEY])
+      if (before) await sql('update settings set value = ?, updated_by = ?, updated_at = ? where `key` = ?', [before.value, before.updated_by, before.updated_at, KEY])
+      else await sql('delete from settings where `key` = ?', [KEY])
     }
   })
 })

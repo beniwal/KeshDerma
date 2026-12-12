@@ -30,7 +30,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
   const user = await requireRole('appointments')
   if (user.role === 'doctor') forbidden()
   const sp = await searchParams
-  const list = db
+  const list = await db
     .select({
       id: services.id,
       slug: services.slug,
@@ -43,7 +43,6 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
     .from(services)
     .where(eq(services.active, true))
     .orderBy(asc(services.sort))
-    .all()
   const service = list.find((s) => s.slug === one(sp.service)) ?? list[0]
   const mode = service && (service.modes as string[]).includes(one(sp.mode)) ? one(sp.mode) : (service?.modes[0] ?? 'in_clinic')
   const today = istToday()
@@ -53,8 +52,9 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
   const enquiry = /^[0-9a-f-]{36}$/i.test(one(sp.enquiry)) ? one(sp.enquiry) : ''
 
   const patient = phone
-    ? (db
-        .select({
+    ? ((
+        await db
+          .select({
           id: patients.id,
           name: patients.name,
           email: patients.email,
@@ -63,7 +63,7 @@ export default async function NewAppointmentPage({ searchParams }: PageProps<'/a
         })
         .from(patients)
         .where(eq(patients.phone, phone))
-        .get() ?? null)
+      )[0] ?? null)
     : null
   const doctor = await getActiveDoctor()
 

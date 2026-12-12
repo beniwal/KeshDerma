@@ -64,8 +64,8 @@ export async function refreshReviews(): Promise<RefreshResult> {
 
   let error: string | null = null
   let data: PlaceReviews | null = null
-  const google = getGoogleConfig()
-  if (!googlePlacesConfigured(google)) error = 'No Google Places API key in Settings → Integrations → Google.'
+  const google = await getGoogleConfig()
+  if (!(await googlePlacesConfigured(google))) error = 'No Google Places API key in Settings → Integrations → Google.'
   else if (!placeId) error = 'No Google Place ID in Settings → Clinic.'
   else {
     try {
@@ -87,7 +87,7 @@ export async function refreshReviews(): Promise<RefreshResult> {
       }
   let inserted: { id: number } | undefined
   try {
-    inserted = db.insert(snapshots).values(row).returning({ id: snapshots.id }).get()
+    ;[inserted] = await db.insert(snapshots).values(row).$returningId()
   } catch (err) {
     console.error('[reviews] could not store snapshot', err instanceof Error ? err.message : err)
   }
@@ -101,8 +101,8 @@ export async function refreshReviews(): Promise<RefreshResult> {
 /** Delete snapshots older than the display window, always keeping the newest successful one. */
 async function pruneSnapshots(): Promise<void> {
   const cutoff = iso(Date.now() - SNAPSHOT_MAX_AGE_DAYS * 86_400_000)
-  const latest = db.select({ id: snapshots.id }).from(snapshots).where(isNull(snapshots.error)).orderBy(desc(snapshots.fetched_at)).limit(1).get()
-  db.delete(snapshots).where(and(lt(snapshots.fetched_at, cutoff), latest ? ne(snapshots.id, latest.id) : undefined)).run()
+  const [latest] = await db.select({ id: snapshots.id }).from(snapshots).where(isNull(snapshots.error)).orderBy(desc(snapshots.fetched_at)).limit(1)
+  await db.delete(snapshots).where(and(lt(snapshots.fetched_at, cutoff), latest ? ne(snapshots.id, latest.id) : undefined))
 }
 
 /**
@@ -114,7 +114,7 @@ export async function getGoogleReviews(): Promise<GoogleReviewsSnapshot | null> 
   cacheLife('days')
   cacheTag(TAGS.reviews)
   const cutoff = iso(Date.now() - SNAPSHOT_MAX_AGE_DAYS * 86_400_000)
-  const data = db
+  const [data] = await db
     .select({
       fetched_at: snapshots.fetched_at,
       rating: snapshots.rating,
@@ -126,7 +126,6 @@ export async function getGoogleReviews(): Promise<GoogleReviewsSnapshot | null> 
     .where(and(isNull(snapshots.error), isNotNull(snapshots.rating), gte(snapshots.fetched_at, cutoff)))
     .orderBy(desc(snapshots.fetched_at))
     .limit(1)
-    .get()
   if (!data || data.rating == null) return null
   return {
     fetchedAt: data.fetched_at,
@@ -139,13 +138,12 @@ export async function getGoogleReviews(): Promise<GoogleReviewsSnapshot | null> 
 
 /** Status for the admin Google tab (request-time). */
 export async function getReviewsSyncStatus() {
-  const last = db
+  const [last] = await db
     .select({ id: snapshots.id, fetched_at: snapshots.fetched_at, error: snapshots.error })
     .from(snapshots)
     .orderBy(desc(snapshots.fetched_at))
     .limit(1)
-    .get()
-  const lastOk = db
+  const [lastOk] = await db
     .select({
       id: snapshots.id,
       fetched_at: snapshots.fetched_at,
@@ -158,10 +156,9 @@ export async function getReviewsSyncStatus() {
     .where(isNull(snapshots.error))
     .orderBy(desc(snapshots.fetched_at))
     .limit(1)
-    .get()
   const clinic = await getClinicFresh()
   return {
-    keyConfigured: googlePlacesConfigured(),
+    keyConfigured: await googlePlacesConfigured(),
     placeId: clinic.googlePlaceId,
     reviewUrl: clinic.googleReviewUrl,
     lastAttempt: last ? { at: last.fetched_at, error: last.error } : null,

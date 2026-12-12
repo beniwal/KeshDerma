@@ -1,4 +1,5 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { db, notification_log } from '@/lib/db'
 import { errorMessage } from '@/lib/db/errors'
@@ -21,9 +22,11 @@ type LogRow = {
 
 export async function logStart(row: LogRow): Promise<string | null> {
   try {
-    const inserted = db
+    const id = randomUUID()
+    await db
       .insert(notification_log)
       .values({
+        id,
         channel: row.channel,
         template: row.template,
         recipient: row.recipient,
@@ -32,9 +35,7 @@ export async function logStart(row: LogRow): Promise<string | null> {
         payload: row.payload ?? {},
         status: 'queued',
       })
-      .returning({ id: notification_log.id })
-      .get()
-    return inserted.id
+    return id
   } catch (err) {
     // Logging must never stop the message itself from being sent.
     console.error('[notify] log insert failed', errorMessage(err))
@@ -49,7 +50,8 @@ export async function logFinish(
 ) {
   if (!id) return
   try {
-    db.update(notification_log)
+    await db
+      .update(notification_log)
       .set({
         status,
         provider_message_id: extra.providerId ?? null,
@@ -57,7 +59,6 @@ export async function logFinish(
         attempts: sql`${notification_log.attempts} + 1`,
       })
       .where(eq(notification_log.id, id))
-      .run()
   } catch (err) {
     console.error('[notify] log update failed', errorMessage(err))
   }
@@ -76,7 +77,7 @@ export async function notifyWhatsApp(
   opts: { buttonUrlSuffix?: string; language?: string } = {},
 ): Promise<{ ok: boolean; logId: string | null }> {
   const logId = await logStart({ channel: 'whatsapp', template, recipient: to, payload: { params, ...opts }, ...links })
-  if (!whatsappConfigured()) {
+  if (!(await whatsappConfigured())) {
     console.info(`[notify:whatsapp:dev] → ${to} ${template}`, params)
     await logFinish(logId, 'skipped', { error: 'WhatsApp not configured (development)' })
     return { ok: true, logId }
@@ -100,7 +101,7 @@ export async function notifyEmail(
     payload: { subject: message.subject, attachments: (message.attachments ?? []).map((a) => a.filename) },
     ...links,
   })
-  if (!emailConfigured()) {
+  if (!(await emailConfigured())) {
     console.info(`[notify:email:dev] → ${to} "${message.subject}"`)
     await logFinish(logId, 'skipped', { error: 'Email not configured (development)' })
     return { ok: true, logId }
@@ -112,10 +113,10 @@ export async function notifyEmail(
 
 /** Re-send a logged notification (admin "retry"). Only WhatsApp templates carry enough data to replay. */
 export async function retryNotification(logId: string): Promise<boolean> {
-  const row = db.select().from(notification_log).where(eq(notification_log.id, logId)).get()
+  const [row] = await db.select().from(notification_log).where(eq(notification_log.id, logId))
   if (!row || row.channel !== 'whatsapp') return false
   const payload = (row.payload ?? {}) as { params?: string[]; buttonUrlSuffix?: string; language?: string }
-  if (!whatsappConfigured()) {
+  if (!(await whatsappConfigured())) {
     await logFinish(logId, 'skipped', { error: 'WhatsApp not configured (development)' })
     return true
   }

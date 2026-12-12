@@ -85,11 +85,11 @@ async function linesFor(ctx: NonNullable<Awaited<ReturnType<typeof loadPaymentCo
  * database), and calling again returns the existing invoice. Also renders and stores the PDF.
  */
 export async function createInvoiceForPayment(paymentId: string): Promise<InvoiceRow | null> {
-  const existing = db
+  const [existing] = await db
     .select()
     .from(invoices)
     .where(and(eq(invoices.payment_id, paymentId), eq(invoices.kind, 'invoice')))
-    .get()
+    .limit(1)
   if (existing) {
     if (!existing.pdf_path) await ensureInvoicePdf(existing)
     return existing
@@ -132,22 +132,22 @@ export async function createInvoiceForPayment(paymentId: string): Promise<Invoic
  * Returns null when the payment never had an invoice (e.g. refunded before confirmation).
  */
 export async function createCreditNoteForRefund(refundId: string): Promise<InvoiceRow | null> {
-  const existing = db
+  const [existing] = await db
     .select()
     .from(invoices)
     .where(and(eq(invoices.refund_id, refundId), eq(invoices.kind, 'credit_note')))
-    .get()
+    .limit(1)
   if (existing) {
     if (!existing.pdf_path) await ensureInvoicePdf(existing)
     return existing
   }
-  const refund = db.select().from(refunds).where(eq(refunds.id, refundId)).get()
+  const [refund] = await db.select().from(refunds).where(eq(refunds.id, refundId))
   if (!refund || refund.status !== 'processed') return null
-  const original = db
+  const [original] = await db
     .select()
     .from(invoices)
     .where(and(eq(invoices.payment_id, refund.payment_id), eq(invoices.kind, 'invoice')))
-    .get()
+    .limit(1)
   if (!original) return null
   const clinic = await getClinicFresh()
   const firstLine = (original.line_items as unknown as PdfLine[])[0]
@@ -192,19 +192,20 @@ export async function createCreditNoteForRefund(refundId: string): Promise<Invoi
 /** Assemble everything the PDF shows for a stored invoice row. */
 async function pdfDataFor(inv: InvoiceRow): Promise<PdfDocumentData> {
   const payment = inv.payment_id
-    ? db
-        .select({ method: payments.method, provider: payments.provider, razorpay_payment_id: payments.razorpay_payment_id, paid_at: payments.paid_at, id: payments.id })
-        .from(payments)
-        .where(eq(payments.id, inv.payment_id))
-        .get()
+    ? (
+        await db
+          .select({ method: payments.method, provider: payments.provider, razorpay_payment_id: payments.razorpay_payment_id, paid_at: payments.paid_at, id: payments.id })
+          .from(payments)
+          .where(eq(payments.id, inv.payment_id))
+      )[0]
     : null
   const appointment = inv.appointment_id
-    ? db.select({ ref: appointments.ref, start_at: appointments.start_at }).from(appointments).where(eq(appointments.id, inv.appointment_id)).get()
+    ? (await db.select({ ref: appointments.ref, start_at: appointments.start_at }).from(appointments).where(eq(appointments.id, inv.appointment_id)))[0]
     : null
   const original = inv.original_invoice_id
-    ? db.select({ number: invoices.number }).from(invoices).where(eq(invoices.id, inv.original_invoice_id)).get()
+    ? (await db.select({ number: invoices.number }).from(invoices).where(eq(invoices.id, inv.original_invoice_id)))[0]
     : null
-  const refund = inv.refund_id ? db.select({ reason: refunds.reason }).from(refunds).where(eq(refunds.id, inv.refund_id)).get() : null
+  const refund = inv.refund_id ? (await db.select({ reason: refunds.reason }).from(refunds).where(eq(refunds.id, inv.refund_id)))[0] : null
   const seller = inv.seller as unknown as Seller
   const billTo = inv.bill_to as unknown as PdfDocumentData['billTo']
   return {
@@ -236,7 +237,7 @@ export async function ensureInvoicePdf(inv: InvoiceRow): Promise<Buffer> {
   const bytes = await renderInvoicePdf(await pdfDataFor(inv))
   const path = documentStoragePath(inv.fy, inv.number)
   await putPrivateBytes(path, bytes)
-  db.update(invoices).set({ pdf_path: path }).where(eq(invoices.id, inv.id)).run()
+  await db.update(invoices).set({ pdf_path: path }).where(eq(invoices.id, inv.id))
   inv.pdf_path = path
   return bytes
 }
@@ -269,12 +270,11 @@ export type AppointmentDocument = {
 }
 
 export async function listDocumentsForAppointment(appointmentId: string): Promise<AppointmentDocument[]> {
-  const rows = db
+  const rows = await db
     .select({ id: invoices.id, number: invoices.number, kind: invoices.kind, total_paise: invoices.total_paise, issued_at: invoices.issued_at })
     .from(invoices)
     .where(eq(invoices.appointment_id, appointmentId))
     .orderBy(asc(invoices.issued_at))
-    .all()
   return rows.map((r) => ({
     id: r.id,
     number: r.number,

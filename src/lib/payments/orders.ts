@@ -1,4 +1,5 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, notLike } from 'drizzle-orm'
 import { db, payments } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
@@ -16,7 +17,7 @@ export function orderAmountFor(feePaise: number, gstRate: number, sellerStateCod
   return computeGst([{ description: 'fee', sac: '', unitPaise: feePaise, gstRate }], { sellerStateCode }).totalPaise
 }
 
-function initFor(row: PaymentRow): CheckoutInit {
+function initFor(row: Pick<PaymentRow, 'id' | 'amount_paise' | 'razorpay_order_id'>): CheckoutInit {
   return {
     orderId: row.razorpay_order_id!,
     amountPaise: row.amount_paise,
@@ -41,7 +42,7 @@ export async function createOrReuseOrder(appointmentId: string): Promise<Checkou
   const amount = orderAmountFor(appt.fee_paise, Number(appt.service?.gst_rate ?? 0), clinic.address.stateCode)
 
   // Reuse the open order while the hold lasts (Razorpay allows retries on the same order).
-  const existing = db
+  const [existing] = await db
     .select()
     .from(payments)
     .where(
@@ -57,40 +58,36 @@ export async function createOrReuseOrder(appointmentId: string): Promise<Checkou
     )
     .orderBy(desc(payments.created_at))
     .limit(1)
-    .get()
   if (existing) return initFor(existing)
 
-  const { n } = db.select({ n: count() }).from(payments).where(eq(payments.appointment_id, appt.id)).get()!
+  const [{ n }] = await db.select({ n: count() }).from(payments).where(eq(payments.appointment_id, appt.id))
   const order = await createOrder(
     { amount, currency: 'INR', receipt: appt.ref, notes: { appointment_id: appt.id, ref: appt.ref } },
     { mockSeed: String(n) },
   )
-  let row: PaymentRow
+  const id = randomUUID()
   try {
-    row = db
-      .insert(payments)
-      .values({
-        appointment_id: appt.id,
-        patient_id: appt.patient_id,
-        purpose: appt.service ? tx(appt.service.name, 'en') : 'Consultation',
-        amount_paise: amount,
-        currency: 'INR',
-        status: 'created',
-        provider: 'razorpay',
-        razorpay_order_id: order.id,
-      })
-      .returning()
-      .get()
+    await db.insert(payments).values({
+      id,
+      appointment_id: appt.id,
+      patient_id: appt.patient_id,
+      purpose: appt.service ? tx(appt.service.name, 'en') : 'Consultation',
+      amount_paise: amount,
+      currency: 'INR',
+      status: 'created',
+      provider: 'razorpay',
+      razorpay_order_id: order.id,
+    })
   } catch (err) {
     // A concurrent request created the same order first (mock ids are deterministic): reuse it.
     if (isUniqueViolation(err)) {
-      const same = db.select().from(payments).where(eq(payments.razorpay_order_id, order.id)).get()
+      const [same] = await db.select().from(payments).where(eq(payments.razorpay_order_id, order.id))
       if (same && same.appointment_id === appt.id && same.amount_paise === amount) return initFor(same)
     }
     throw err
   }
-  await audit(null, 'payment.order_created', 'payment', row.id, {
+  await audit(null, 'payment.order_created', 'payment', id, {
     after: { razorpay_order_id: order.id, amount_paise: amount, ref: appt.ref, mode },
   })
-  return initFor(row)
+  return initFor({ id, amount_paise: amount, razorpay_order_id: order.id })
 }

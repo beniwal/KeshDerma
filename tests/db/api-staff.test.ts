@@ -4,6 +4,7 @@
  * cancelling, desk payments, enquiries, feedback moderation, the messages log).
  */
 import { eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { appointments, doctors, enquiries, patients, testimonials, users } from '@/lib/db'
 import { isoIn } from '@/lib/db/time'
@@ -34,17 +35,17 @@ import { POST as retryNotification } from '@/app/api/v1/staff/notifications/[id]
 import { addStaff, setupAppDb, TEST_PASSWORD } from '../support/app-db'
 import { call, signInStaff } from '../support/api'
 
-const db = setupAppDb()
+const db = await setupAppDb()
 const DOCTOR_ID = '11111111-1111-4111-8111-111111111111'
 const OTHER_DOCTOR_ID = '11111111-1111-4111-8111-222222222222'
-db.insert(doctors).values({ id: OTHER_DOCTOR_ID, slug: 'dr-other', name: { en: 'Dr. Other' } }).run()
+await db.insert(doctors).values({ id: OTHER_DOCTOR_ID, slug: 'dr-other', name: { en: 'Dr. Other' } })
 
 const ownerSecret = newTotpSecret()
-const ownerId = addStaff('owner@staff.test', 'owner', { totpSecret: ownerSecret })
-const receptionId = addStaff('reception@staff.test', 'reception')
-addStaff('doctor@staff.test', 'doctor', { doctorId: DOCTOR_ID })
-addStaff('other-doctor@staff.test', 'doctor', { doctorId: OTHER_DOCTOR_ID })
-addStaff('editor@staff.test', 'editor')
+const ownerId = await addStaff('owner@staff.test', 'owner', { totpSecret: ownerSecret })
+const receptionId = await addStaff('reception@staff.test', 'reception')
+await addStaff('doctor@staff.test', 'doctor', { doctorId: DOCTOR_ID })
+await addStaff('other-doctor@staff.test', 'doctor', { doctorId: OTHER_DOCTOR_ID })
+await addStaff('editor@staff.test', 'editor')
 
 const t = { owner: '', reception: '', doctor: '', otherDoctor: '', editor: '' }
 
@@ -56,7 +57,7 @@ beforeAll(async () => {
   t.owner = await signInStaff('owner@staff.test', {
     password: TEST_PASSWORD,
     totpSecret: ownerSecret,
-    resetTotpStep: () => db.update(users).set({ totp_last_step: null }).where(eq(users.id, ownerId)).run(),
+    resetTotpStep: async () => db.update(users).set({ totp_last_step: null }).where(eq(users.id, ownerId)),
   })
 })
 
@@ -191,29 +192,26 @@ describe('doctor scope', () => {
   let othersAppointment: string
   let othersPatient: string
 
-  beforeAll(() => {
-    const patient = db.insert(patients).values({ phone: '+919800000777', name: 'Other Doctor Patient' }).returning({ id: patients.id }).get()
-    othersPatient = patient.id
+  beforeAll(async () => {
+    othersPatient = randomUUID()
+    await db.insert(patients).values({ id: othersPatient, phone: '+919800000777', name: 'Other Doctor Patient' })
     const start = isoIn(60 * 24 * 3)
-    const row = db
-      .insert(appointments)
-      .values({
-        doctor_id: OTHER_DOCTOR_ID,
-        service_id: '22222222-0000-4000-8000-000000000001',
-        patient_id: patient.id,
-        mode: 'in_clinic',
-        start_at: start,
-        end_at: isoIn(20, start),
-        block_end: isoIn(25, start),
-        status: 'confirmed',
-        source: 'phone',
-        payment_mode: 'at_clinic',
-        fee_paise: 50000,
-        locale: 'en',
-      })
-      .returning({ id: appointments.id })
-      .get()
-    othersAppointment = row.id
+    othersAppointment = randomUUID()
+    await db.insert(appointments).values({
+      id: othersAppointment,
+      doctor_id: OTHER_DOCTOR_ID,
+      service_id: '22222222-0000-4000-8000-000000000001',
+      patient_id: othersPatient,
+      mode: 'in_clinic',
+      start_at: start,
+      end_at: isoIn(20, start),
+      block_end: isoIn(25, start),
+      status: 'confirmed',
+      source: 'phone',
+      payment_mode: 'at_clinic',
+      fee_paise: 50000,
+      locale: 'en',
+    })
   })
 
   it("hides another doctor's appointments and patients", async () => {
@@ -254,9 +252,10 @@ describe('patients', () => {
 describe('enquiries', () => {
   let asha: string
 
-  beforeAll(() => {
-    asha = db.insert(enquiries).values({ name: 'Asha Verma', phone: '+919811100001', status: 'new', consent: true }).returning({ id: enquiries.id }).get().id
-    db.insert(enquiries).values({ name: 'Bharat Singh', phone: '+919811100002', status: 'contacted', consent: true }).run()
+  beforeAll(async () => {
+    asha = randomUUID()
+    await db.insert(enquiries).values({ id: asha, name: 'Asha Verma', phone: '+919811100001', status: 'new', consent: true })
+    await db.insert(enquiries).values({ name: 'Bharat Singh', phone: '+919811100002', status: 'contacted', consent: true })
   })
 
   it('lists every status under "all" and searches by name alone', async () => {
@@ -282,7 +281,7 @@ describe('payments', () => {
   it('records a desk payment once, and shows it in the list, the detail, the totals and the invoice link', async () => {
     const [start] = (await freeSlots()).slice(5)
     const { id } = await walkIn(start)
-    const ref = db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, id)).get()!.ref
+    const ref = (await db.select({ ref: appointments.ref }).from(appointments).where(eq(appointments.id, id)))[0]!.ref
     const body = { ref, amount_paise: 50000, method: 'cash' }
     const headers = { 'Idempotency-Key': `desk-${ref}` }
     const first = await call(deskPayment, 'POST', '/api/v1/staff/payments/desk', { token: t.reception, body, headers })
@@ -324,8 +323,10 @@ describe('payments', () => {
 
 describe('feedback and messages', () => {
   it('approves only with publish consent', async () => {
-    const noConsent = db.insert(testimonials).values({ patient_name: 'Nina K', display_name: 'No Consent', body: 'Great', publish_consent: false }).returning({ id: testimonials.id }).get().id
-    const withConsent = db.insert(testimonials).values({ patient_name: 'Wasim R', display_name: 'With Consent', body: 'Lovely', publish_consent: true }).returning({ id: testimonials.id }).get().id
+    const noConsent = randomUUID()
+    await db.insert(testimonials).values({ id: noConsent, patient_name: 'Nina K', display_name: 'No Consent', body: 'Great', publish_consent: false })
+    const withConsent = randomUUID()
+    await db.insert(testimonials).values({ id: withConsent, patient_name: 'Wasim R', display_name: 'With Consent', body: 'Lovely', publish_consent: true })
     const queue = await call(listFeedback, 'GET', '/api/v1/staff/feedback?status=pending', { token: t.reception })
     expect(queue.data.map((f: { id: string }) => f.id)).toEqual(expect.arrayContaining([noConsent, withConsent]))
 
@@ -333,7 +334,7 @@ describe('feedback and messages', () => {
     expect(refused.status).toBe(409)
     const approved = await call(moderate, 'POST', '', { token: t.editor, params: { id: withConsent }, body: { op: 'approve' } })
     expect(approved.data.message).toBe('Approved and published.')
-    expect(db.select({ status: testimonials.status }).from(testimonials).where(eq(testimonials.id, withConsent)).get()?.status).toBe('approved')
+    expect((await db.select({ status: testimonials.status }).from(testimonials).where(eq(testimonials.id, withConsent)))[0]?.status).toBe('approved')
   })
 
   it('shows the messages log with link tokens masked, and keeps resending to the front desk', async () => {

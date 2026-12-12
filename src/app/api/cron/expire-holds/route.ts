@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   if (!isCronAuthorized(request)) return unauthorized()
   let expired: number
   try {
-    expired = expireStaleHolds()
+    expired = await expireStaleHolds()
   } catch (e) {
     console.error('[cron:expire-holds]', errorMessage(e))
     return Response.json({ ok: false, error: 'failed' }, { status: 500 })
