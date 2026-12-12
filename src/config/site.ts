@@ -61,7 +61,7 @@ export const defaultSite: SiteSettings = {
     googleVerification: '',
     bingVerification: '',
     keywords: {
-      en: 'ayurvedic doctor online, online ayurvedic consultation, ayurvedic hair and skin clinic, ayurvedic treatment for hair fall, ayurvedic skin specialist, ayurvedic dermatologist India',
+      en: 'ayurvedic doctor online, online ayurvedic consultation, ayurvedic hair and skin clinic, ayurvedic treatment for hair fall, ayurvedic skin specialist',
       hi: 'ऑनलाइन आयुर्वेदिक डॉक्टर, आयुर्वेदिक परामर्श, बाल झड़ने का आयुर्वेदिक इलाज, त्वचा रोग का आयुर्वेदिक इलाज, आयुर्वेदिक त्वचा विशेषज्ञ',
     },
   },
