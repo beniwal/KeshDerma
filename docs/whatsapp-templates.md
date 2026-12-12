@@ -209,7 +209,7 @@ Hello {{1}}, your appointment at KeshDerma Clinic on {{2}} has been cancelled.
 
 {{3}}
 
-We hope to see you soon. You can book a new time on our website or reply here.
+We hope to see you soon. You can book a new time on our website whenever it suits you.
 ```
 
 **Hindi**
@@ -218,7 +218,7 @@ We hope to see you soon. You can book a new time on our website or reply here.
 
 {{3}}
 
-आशा है जल्द मुलाक़ात होगी। आप हमारी वेबसाइट पर नया समय बुक कर सकते हैं या यहाँ जवाब दे सकते हैं।
+आशा है जल्द मुलाक़ात होगी। आप जब चाहें हमारी वेबसाइट पर नया समय बुक कर सकते हैं।
 ```
 
 ## payment_link
