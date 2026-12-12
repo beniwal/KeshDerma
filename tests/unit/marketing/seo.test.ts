@@ -93,6 +93,18 @@ describe('structured data', () => {
     expect(blogPostingLd(base)).toHaveLength(1)
   })
 
+  it('links the reviewer to the clinic doctor only when that doctor did the review', () => {
+    const base = { title: 'T', description: 'D', url: 'https://x/en/blog/t', publishedAt: '2026-12-01', authorName: 'Dr. A', authorUrl: 'u', authorIsDoctor: true, locale: 'en' as const }
+    const [, other] = blogPostingLd({ ...base, reviewedBy: 'Dr. B', reviewerIsDoctor: false })
+    expect(other.reviewedBy).toEqual({ '@type': 'Person', name: 'Dr. B' })
+    const [, own] = blogPostingLd({ ...base, reviewedBy: 'Dr. A', reviewerIsDoctor: true })
+    expect(own.reviewedBy).toEqual({ '@type': 'Person', '@id': DOCTOR_ID, name: 'Dr. A' })
+  })
+
+  it('types the doctor as a Person as well as a Physician', () => {
+    expect(physicianLd({ name: 'Dr. A', url: 'u' })['@type']).toEqual(['Person', 'Physician'])
+  })
+
   it('describes a YouTube video', () => {
     const v = videoObjectLd({ id: 'abc123def45', name: 'Story', uploadDate: '2026-10-01', locale: 'hi' })
     expect(v.thumbnailUrl).toBe('https://i.ytimg.com/vi/abc123def45/hqdefault.jpg')

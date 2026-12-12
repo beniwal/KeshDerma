@@ -11,7 +11,7 @@ import { tx } from '@/lib/i18n-text'
 import { getClinic } from '@/lib/settings'
 import { pageMetadata, localizedUrl, parseKeywords, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, blogPostingLd, breadcrumbLd, faqLd } from '@/lib/seo/jsonld'
-import { getDoctorById } from '@/lib/data/clinic'
+import { getDoctorById, getPrimaryDoctor } from '@/lib/data/clinic'
 import { getContentCards } from '@/lib/data/content'
 import { getPost, getRelatedPosts, listPostSlugs, type BlogPost } from '@/lib/data/blog'
 import { PostCover } from '@/components/blog/PostCover'
@@ -82,11 +82,12 @@ async function Article({ params, locale }: { params: Props['params']; locale: Lo
   const [result, t, clinic] = await Promise.all([getPost(slug, locale), getDictionary(), getClinic()])
   if (!result) notFound()
   const { post, fallback } = result
-  const [author, reviewer, related, topics] = await Promise.all([
+  const [author, reviewer, related, topics, primaryDoctor] = await Promise.all([
     getDoctorById(post.authorId),
     getDoctorById(post.reviewedBy),
     getRelatedPosts(post, locale, 3),
     getContentCards(post.tags, locale),
+    getPrimaryDoctor(),
   ])
 
   const contentLocale: Locale = isLocale(post.locale) ? post.locale : 'en'
@@ -219,8 +220,10 @@ async function Article({ params, locale }: { params: Props['params']; locale: Lo
             modifiedAt: post.updatedAt,
             authorName: author ? tx(author.name, contentLocale) : 'KeshDerma Clinic',
             authorUrl: localizedUrl(contentLocale, '/doctor'),
-            authorIsDoctor: Boolean(author),
+            // DOCTOR_ID is the primary doctor (the /doctor page); other doctors are named, not linked.
+            authorIsDoctor: Boolean(author && author.id === primaryDoctor?.id),
             reviewedBy: reviewer ? tx(reviewer.name, contentLocale) : null,
+            reviewerIsDoctor: Boolean(reviewer && reviewer.id === primaryDoctor?.id),
             reviewedAt: post.reviewedAt,
             keywords: postKeywords(post, contentLocale),
             locale: contentLocale,

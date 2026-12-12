@@ -159,7 +159,9 @@ export function physicianLd(opts: {
 }): Thing {
   return {
     '@context': 'https://schema.org',
-    '@type': 'Physician',
+    // schema.org files Physician under organisations; adding Person makes jobTitle, knowsLanguage and
+    // hasCredential valid for the doctor as an individual.
+    '@type': ['Person', 'Physician'],
     '@id': DOCTOR_ID,
     name: opts.name,
     url: opts.url,
@@ -288,6 +290,8 @@ export function blogPostingLd(opts: {
   /** True when the clinic's doctor wrote the post (links the author to the Physician entity). */
   authorIsDoctor?: boolean
   reviewedBy?: string | null
+  /** True when the clinic's doctor reviewed the post (links the reviewer to the Physician entity). */
+  reviewerIsDoctor?: boolean
   reviewedAt?: string | null
   keywords?: string[]
   locale: Locale
@@ -322,7 +326,7 @@ export function blogPostingLd(opts: {
       name: opts.title,
       inLanguage: inLanguage(opts.locale),
       isPartOf: { '@id': WEBSITE_ID },
-      reviewedBy: { '@type': 'Person', ...(opts.authorIsDoctor ? { '@id': DOCTOR_ID } : {}), name: opts.reviewedBy },
+      reviewedBy: { '@type': 'Person', ...(opts.reviewerIsDoctor ? { '@id': DOCTOR_ID } : {}), name: opts.reviewedBy },
       ...(opts.reviewedAt ? { lastReviewed: opts.reviewedAt.slice(0, 10) } : {}),
       mainEntity: { '@id': articleId },
     },

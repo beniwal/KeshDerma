@@ -50,7 +50,7 @@ export async function loadContentPage(type: PageType, slug: string, locale: Loca
     reviewed,
     /** The date the doctor reviewed the page, for structured data (null while it awaits review). */
     reviewedAt: !page.needs_review && page.reviewed_at ? page.reviewed_at : null,
-    keywords: contentKeywords(page, contentLocale),
+    keywords: contentKeywords(page, contentLocale, type === 'treatment' ? city : null),
   }
 }
 
@@ -61,6 +61,8 @@ export async function loadContentPage(type: PageType, slug: string, locale: Loca
 export function contentKeywords(
   page: { type: string; title: string; seo_keywords: string | null; body: unknown },
   locale: Locale,
+  /** Where therapies are given (placeOf); null leaves the place out. */
+  place: string | null = null,
 ): string[] {
   const own = parseKeywords(page.seo_keywords)
   if (own.length) return own
@@ -69,9 +71,11 @@ export function contentKeywords(
   const lower = locale === 'en' ? name.toLowerCase() : name
   const phrases =
     locale === 'hi'
-      ? [`${name} का आयुर्वेदिक इलाज`, `${name} आयुर्वेदिक उपचार`, page.type === 'treatment' ? `${name} नई दिल्ली` : `${name} ऑनलाइन परामर्श`]
+      ? [`${name} का आयुर्वेदिक इलाज`, `${name} आयुर्वेदिक उपचार`, page.type === 'treatment' ? (place ? `${name} ${place}` : `${name} थेरेपी`) : `${name} ऑनलाइन परामर्श`]
       : page.type === 'treatment'
-        ? [`${lower} therapy`, `${lower} in delhi`, `${lower} benefits`, 'ayurvedic therapy in delhi']
+        ? place
+          ? [`${lower} therapy`, `${lower} in ${place.toLowerCase()}`, `${lower} benefits`, `ayurvedic therapy in ${place.toLowerCase()}`]
+          : [`${lower} therapy`, `${lower} benefits`, 'ayurvedic therapy']
         : [`${lower} ayurvedic treatment`, `ayurvedic treatment for ${lower}`, `${lower} treatment online`, `${lower} doctor online`]
   return parseKeywords(phrases, alt ? [alt] : [], [name])
 }
@@ -95,6 +99,6 @@ export async function contentPageMetadata(type: PageType, slug: string, locale: 
     image: page.hero_image,
     type: 'article',
     modifiedTime: page.updated_at,
-    keywords: contentKeywords(page, fallback ? 'en' : locale),
+    keywords: contentKeywords(page, fallback ? 'en' : locale, type === 'treatment' ? city : null),
   })
 }

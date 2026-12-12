@@ -24,7 +24,7 @@ test.describe('marketing site', () => {
     expect(ld).toContain('MedicalClinic')
     expect(ld).toContain('FAQPage')
     expect(ld).toContain('"@type":"WebSite"')
-    expect(ld).toContain('"@type":"Physician"')
+    expect(ld).toContain('"@type":["Person","Physician"]')
     await expect(page).toHaveTitle(/^Online Ayurvedic Hair & Skin Doctor \| KeshDerma Clinic$/)
     await expect(page.locator('meta[name="keywords"]')).toHaveAttribute('content', /online ayurvedic doctor/)
     await expectNoHorizontalScroll(page)
