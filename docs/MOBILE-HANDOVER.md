@@ -9,13 +9,31 @@ Written 15 Nov 2026, during the chat that planned the mobile apps, built both of
 - Commit `18bab03` points both apps at `https://www.keshderma.com`. Use the `www` form: `keshderma.com` redirects to it, and a redirect can break sign-in.
 - On the server the app still sits under the Plesk domain `keshderma.scriptertech.net`. The folder and the `DOMAIN` deploy variable keep that name.
 
+**The website's search engine (SEO) pass is live (12 Dec 2026).** It changes the website only. Neither app needs a new build, and build 3 below is still the one to use.
+- **Commits:**
+  - `e302900` is the SEO pass itself.
+  - `2a344e4` follows it and drops two keyword phrases that read as medical-advertising claims ("best ayurvedic doctor for skin" and "ayurvedic dermatologist").
+  - Both deploys passed: [run 48932486631](https://github.com/beniwal/KeshDerma/actions/runs/48932486631) and [run 48932584326](https://github.com/beniwal/KeshDerma/actions/runs/48932584326).
+- **The API contract is unchanged.** `pnpm contract:check` passes.
+- **Database:**
+  - Migration `0007` adds a `seo_keywords` column to `content_pages` and `blog_posts`. No `/api/v1` endpoint returns pages or posts, so the apps never see it.
+  - The deploy also applied the content release `2026-12-seo` (`src/lib/db/seed/releases/`). It added 4 condition pages and 6 articles in English and Hindi, and new titles, descriptions and extra FAQs on existing pages. Staff edit these on the website, as before (blog and pages stay off the admin app).
+- **Crawler rules that touch `/api` don't affect the apps:**
+  - `robots.txt` now disallows `/api/`.
+  - `/api/*` responses carry `X-Robots-Tag: noindex, nofollow` (set in `next.config.ts`).
+- **The language redirect changed, also without affecting the apps.** A bare path such as `/` now gets a 307 with `Vary: Accept-Language, Cookie` (before: 308). The apps call `/api/v1/...` directly, which the proxy skips.
+- **New admin fields on the website only:**
+  - a Keywords field in the page and blog post editors;
+  - Admin → Settings → Website → Search engines, with the Google and Bing verification codes and site-wide keywords.
+- **Details:** see `docs/ARCHITECTURE.md` → "Search engines".
+
 **Deployed:** all the app work is on `main` and live.
-- `main` is at `18bab03`, and the [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/48926628063) passed its checks and deployed.
+- `main` is at `2a344e4`, and its [deploy run](https://github.com/beniwal/KeshDerma/actions/runs/48932584326) passed its checks and deployed.
 - `https://www.keshderma.com/api/v1/meta` answers.
-- The deploy's build ran the database set-up, which applies migrations `0002` and `0003`. They weren't checked separately.
+- The deploys' builds ran the database set-up, which applies the migrations, now up to `0007`. `0002` and `0003` weren't checked separately. The effects of `0007` and the SEO release were checked on the live site: the new pages load, and the new titles and keywords show.
 
 **Branches:**
-- `main` and `apk` are the same commit.
+- `apk` is at `2a344e4`. `main` has the same code plus this handover update (docs only, so `apk` doesn't need it). Builds 1–3 predate the SEO pass, which is fine because the pass changed nothing the apps use.
 - **A push to `apk` builds the admin APK** (`.github/workflows/android-apk.yml`). **A push to `main` deploys** the website and API.
 - For changes to the app alone, push to `apk`. Merge into `main` only when the server should change too.
 - The local repo is on `main`. `docs/CHAT-HANDOVER.md` is the owner's file and stays uncommitted.
@@ -102,6 +120,11 @@ The full plan is at `/Users/admin/.claude/plans/review-a-possibility-of-peppy-sh
 | Mobile API on live | **Deployed** 15 Nov 2026 (`main` at `0db9c58`) |
 
 **Last check:**
+- **After the SEO pass (12 Dec 2026):**
+  - `pnpm typecheck`, `pnpm lint` and `pnpm contract:check` are clean.
+  - `pnpm test` passes **718 tests**.
+  - The blog, content and marketing e2e specs pass under `next dev`. The cron test needs `CRON_SECRET` exported from `.env.local`; without it the test uses a built-in default and gets a 401.
+  - `mobile/` was not re-checked, because nothing in it changed.
 - After the Phase 4 preparation: `pnpm typecheck`, `pnpm lint` and `pnpm test` are clean: **406 tests pass** (the 340 from before plus 66 new). `pnpm contract:check` passes.
 - **The full e2e suite passes under `next dev`.** The payments spec needs a warm server and a matching `NEXT_PUBLIC_SITE_URL` (see "Problems hit", item 6).
 - **`mobile/`:**
