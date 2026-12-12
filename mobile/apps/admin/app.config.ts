@@ -61,7 +61,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     // The clinic's live site; set EXPO_PUBLIC_API_URL for a staging build.
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://keshderma.scriptertech.net',
+    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://www.keshderma.com',
     // Offered by the hidden server switch (tap the version 7 times, on the sign-in screen or in
     // Settings), e.g. for App Review. Set in eas.json once staging exists.
     stagingApiUrl: process.env.EXPO_PUBLIC_STAGING_API_URL || null,

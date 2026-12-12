@@ -10,7 +10,7 @@ import type { Device as DeviceInput } from '@keshderma/contract'
 const TOKENS_KEY = 'kd.patient.tokens'
 const INSTALL_KEY = 'kd.patient.install'
 
-export const SITE_URL = ((Constants.expoConfig?.extra ?? {}) as { apiUrl?: string }).apiUrl ?? 'https://keshderma.scriptertech.net'
+export const SITE_URL = ((Constants.expoConfig?.extra ?? {}) as { apiUrl?: string }).apiUrl ?? 'https://www.keshderma.com'
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0'
 
 let installId: string | null = null

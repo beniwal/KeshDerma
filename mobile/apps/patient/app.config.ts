@@ -57,7 +57,7 @@ const config: ExpoConfig = {
     ['expo-notifications', { icon: './assets/notification-icon.png', color: '#14502a' }],
   ],
   extra: {
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://keshderma.scriptertech.net',
+    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://www.keshderma.com',
     ...(projectId ? { eas: { projectId } } : {}),
   },
   ...(projectId ? { updates: { url: `https://u.expo.dev/${projectId}` } } : {}),

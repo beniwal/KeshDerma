@@ -16,7 +16,7 @@ const SERVER_KEY = 'kd.admin.server'
 
 type Extra = { apiUrl?: string; stagingApiUrl?: string | null }
 const extra = (Constants.expoConfig?.extra ?? {}) as Extra
-export const LIVE_URL = extra.apiUrl ?? 'https://keshderma.scriptertech.net'
+export const LIVE_URL = extra.apiUrl ?? 'https://www.keshderma.com'
 export const STAGING_URL = extra.stagingApiUrl ?? null
 export const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0'
 
