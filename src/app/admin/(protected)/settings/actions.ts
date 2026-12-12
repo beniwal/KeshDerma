@@ -102,6 +102,12 @@ export async function saveBooking(_prev: ActionState, fd: FormData): Promise<Act
   return success('Booking policy saved.')
 }
 
+/** The code from a verification meta tag: staff may paste the whole `<meta … content="…">` tag or just the code. */
+function verificationCode(input: string): string {
+  const m = /content\s*=\s*["']([^"']+)["']/i.exec(input)
+  return (m ? m[1] : input).trim()
+}
+
 export async function saveSite(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('settings')
   const annEn = str(fd, 'announcement_en')
@@ -109,6 +115,11 @@ export async function saveSite(_prev: ActionState, fd: FormData): Promise<Action
     whatsappMessage: { en: str(fd, 'wa_en'), hi: str(fd, 'wa_hi') },
     announcement: annEn ? { en: annEn, hi: str(fd, 'announcement_hi') } : null,
     analytics: { provider: str(fd, 'analytics_provider') || 'none', id: str(fd, 'analytics_id') },
+    seo: {
+      googleVerification: verificationCode(str(fd, 'seo_google')),
+      bingVerification: verificationCode(str(fd, 'seo_bing')),
+      keywords: { en: str(fd, 'seo_keywords_en'), hi: str(fd, 'seo_keywords_hi') },
+    },
   })
   if (!parsed.success) return zodFailure(parsed.error)
   const before = saveSetting('site', parsed.data, user.id)

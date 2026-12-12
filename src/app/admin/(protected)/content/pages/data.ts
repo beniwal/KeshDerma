@@ -25,6 +25,7 @@ export function toEditorPage(row: Row<'content_pages'>): EditorPage {
     related_slugs: row.related_slugs,
     seo_title: row.seo_title ?? '',
     seo_description: row.seo_description ?? '',
+    seo_keywords: row.seo_keywords ?? '',
     sort: row.sort,
     body: normalizeBody(row.body),
   }
@@ -44,6 +45,7 @@ export function blankEditorPage(type: PageType, locale: 'en' | 'hi'): EditorPage
     related_slugs: [],
     seo_title: '',
     seo_description: '',
+    seo_keywords: '',
     sort: 100,
     body: {},
   }

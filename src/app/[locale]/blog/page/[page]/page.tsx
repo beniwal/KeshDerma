@@ -35,7 +35,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     locale,
     path: `/blog/page/${page}`,
     title: `${t.blog.meta.title} – ${suffix}`,
-    description: withCity(t.blog.meta.description, placeOf(clinic)),
+    // Each page in the series gets its own description, not page 1's.
+    description: `${suffix}: ${withCity(t.blog.meta.description, placeOf(clinic))}`,
   })
 }
 

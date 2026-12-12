@@ -7,13 +7,16 @@
  * A release never overwrites what staff have edited in the admin panel: it inserts pages that are
  * missing, updates the doctor only while the starter's placeholder name is still there, and adds a
  * paragraph to a page only if the paragraph is not already present. The clinic's phone and WhatsApp
- * change only while they are still the starter's placeholder number.
+ * change only while they are still the starter's placeholder number. SEO fields change only while
+ * they still hold the text the release expects (`from`), new FAQs and paragraphs are appended only
+ * if missing, and a new blog post is inserted only if its slug and language are free.
  */
 import { and, eq } from 'drizzle-orm'
 import type { DB } from '../connection'
 import * as s from '../schema'
 import onlinePractice from './releases/2026-12-online-practice.json'
 import onlineOnlyWording from './releases/2026-12-online-only-wording.json'
+import seoRelease from './releases/2026-12-seo.json'
 
 type I18n = { en: string; hi?: string }
 type PageCopy = {
@@ -22,7 +25,57 @@ type PageCopy = {
   summary: string
   seo_title: string
   seo_description: string
+  seo_keywords?: string
   body: { [key: string]: s.Json }
+}
+
+/** Columns a release may rewrite on an existing page or post (only while they still equal `from`). */
+const FIELD_UPDATE_COLUMNS = ['title', 'headline', 'summary', 'excerpt', 'seo_title', 'seo_description', 'seo_keywords'] as const
+type FieldUpdateColumn = (typeof FIELD_UPDATE_COLUMNS)[number]
+export type FieldUpdate = {
+  table: 'content_pages' | 'blog_posts'
+  /** Content pages only. */
+  type?: 'condition' | 'treatment'
+  slug: string
+  locale: 'en' | 'hi'
+  field: FieldUpdateColumn
+  /** The value the release replaces; null or "" for an empty field. Anything else (a staff edit) is kept. */
+  from: string | null
+  to: string
+}
+
+/** Paragraphs and FAQs appended to a page's body, skipping any already there (FAQs match on the question). */
+export type BodyAddition = {
+  type: 'condition' | 'treatment'
+  slug: string
+  locale: 'en' | 'hi'
+  overview?: string[]
+  faqs?: { q: string; a: string }[]
+}
+
+/** A complete blog post (rendered HTML, text and contents included), inserted if its slug and language are free. */
+export type NewPost = {
+  slug: string
+  locale: 'en' | 'hi'
+  translation_group: string
+  title: string
+  excerpt: string
+  cover_image?: string | null
+  cover_alt?: string | null
+  content: s.Json
+  content_html: string
+  content_text: string
+  toc: s.Json
+  faqs: s.Json
+  reading_minutes: number
+  /** Defaults to when the release is applied (a minute apart per article, in list order), never in the future. */
+  published_at?: string
+  seo_title: string
+  seo_description: string
+  seo_keywords?: string
+  tags: string[]
+  /** Category slugs; categories that do not exist are skipped. */
+  categories: string[]
 }
 type NewPage = {
   slug: string
@@ -63,6 +116,9 @@ export type ContentRelease = {
    * no longer matches, so their edits stay.
    */
   textFixes?: { from: string; to: string }[]
+  fieldUpdates?: FieldUpdate[]
+  bodyAdditions?: BodyAddition[]
+  newPosts?: NewPost[]
 }
 
 export const RELEASES: ContentRelease[] = [
@@ -73,6 +129,7 @@ export const RELEASES: ContentRelease[] = [
     clinicContact: { phone: '+919667112306', whatsapp: '+919667112306' },
   },
   onlineOnlyWording as ContentRelease,
+  seoRelease as ContentRelease,
 ]
 
 type Fix = { from: string; to: string }
@@ -115,7 +172,7 @@ function appliedIds(db: DB): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 
-function applyRelease(tx: Parameters<Parameters<DB['transaction']>[0]>[0], r: ContentRelease) {
+function applyRelease(tx: Tx, r: ContentRelease) {
   const now = new Date().toISOString()
 
   // The doctor, while the starter's placeholder is still in place.
@@ -170,6 +227,7 @@ function applyRelease(tx: Parameters<Parameters<DB['transaction']>[0]>[0], r: Co
           related_slugs: p.related_slugs,
           seo_title: copy.seo_title,
           seo_description: copy.seo_description,
+          seo_keywords: copy.seo_keywords ?? null,
           status: 'published',
           needs_review: true,
           sort: p.sort,
@@ -193,6 +251,10 @@ function applyRelease(tx: Parameters<Parameters<DB['transaction']>[0]>[0], r: Co
     }
   }
 
+  applyFieldUpdates(tx, r.fieldUpdates ?? [], now)
+  applyBodyAdditions(tx, r.bodyAdditions ?? [], now)
+  insertPosts(tx, r.newPosts ?? [], now)
+
   for (const [slug, patch] of Object.entries(r.pagePatches ?? {})) {
     const rows = tx
       .select()
@@ -214,6 +276,91 @@ function applyRelease(tx: Parameters<Parameters<DB['transaction']>[0]>[0], r: Co
         .where(eq(s.content_pages.id, row.id))
         .run()
     }
+  }
+}
+
+type Tx = Parameters<Parameters<DB['transaction']>[0]>[0]
+
+const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '') === (b ?? '')
+
+function applyFieldUpdates(tx: Tx, updates: FieldUpdate[], now: string) {
+  for (const u of updates) {
+    if (!FIELD_UPDATE_COLUMNS.includes(u.field)) continue
+    if (u.table === 'content_pages') {
+      if (u.field === 'excerpt') continue
+      const where = and(eq(s.content_pages.type, u.type ?? 'condition'), eq(s.content_pages.slug, u.slug), eq(s.content_pages.locale, u.locale))
+      const row = tx.select().from(s.content_pages).where(where).get()
+      if (!row || !same(row[u.field], u.from) || same(row[u.field], u.to)) continue
+      tx.update(s.content_pages).set({ [u.field]: u.to, updated_at: now }).where(eq(s.content_pages.id, row.id)).run()
+    } else {
+      if (u.field === 'headline' || u.field === 'summary') continue
+      const row = tx
+        .select()
+        .from(s.blog_posts)
+        .where(and(eq(s.blog_posts.slug, u.slug), eq(s.blog_posts.locale, u.locale)))
+        .get()
+      if (!row || !same(row[u.field], u.from) || same(row[u.field], u.to)) continue
+      tx.update(s.blog_posts).set({ [u.field]: u.to, updated_at: now }).where(eq(s.blog_posts.id, row.id)).run()
+    }
+  }
+}
+
+function applyBodyAdditions(tx: Tx, additions: BodyAddition[], now: string) {
+  for (const add of additions) {
+    const row = tx
+      .select()
+      .from(s.content_pages)
+      .where(and(eq(s.content_pages.type, add.type), eq(s.content_pages.slug, add.slug), eq(s.content_pages.locale, add.locale)))
+      .get()
+    if (!row) continue
+    const body = (row.body && typeof row.body === 'object' && !Array.isArray(row.body) ? row.body : {}) as { [key: string]: s.Json }
+    const overview = Array.isArray(body.overview) ? (body.overview as string[]) : []
+    const faqs = Array.isArray(body.faqs) ? (body.faqs as { q: string; a: string }[]) : []
+    const questions = new Set(faqs.map((f) => f.q.trim().toLowerCase()))
+    const newOverview = (add.overview ?? []).filter((p) => !overview.includes(p))
+    const newFaqs = (add.faqs ?? []).filter((f) => !questions.has(f.q.trim().toLowerCase()))
+    if (!newOverview.length && !newFaqs.length) continue
+    // The editor allows 12 overview paragraphs and 20 FAQs; a release never pushes a page past that.
+    const next = {
+      ...body,
+      overview: [...overview, ...newOverview].slice(0, Math.max(12, overview.length)),
+      faqs: [...faqs, ...newFaqs].slice(0, Math.max(20, faqs.length)),
+    }
+    tx.update(s.content_pages).set({ body: next, updated_at: now }).where(eq(s.content_pages.id, row.id)).run()
+  }
+}
+
+function insertPosts(tx: Tx, posts: NewPost[], now: string) {
+  if (!posts.length) return
+  // Posts are by the clinic's doctor; review is left to the doctor in the admin panel.
+  const author = tx.select({ id: s.doctors.id }).from(s.doctors).orderBy(s.doctors.sort).limit(1).get()?.id ?? null
+  const categories = new Map(tx.select({ id: s.blog_categories.id, slug: s.blog_categories.slug }).from(s.blog_categories).all().map((c) => [c.slug, c.id]))
+  const slugs = [...new Set(posts.map((p) => p.slug))]
+  const publishedAt = (slug: string) => new Date(Date.parse(now) - (slugs.length - slugs.indexOf(slug)) * 60_000).toISOString()
+  for (const { categories: categorySlugs, ...p } of posts) {
+    const exists = tx
+      .select({ id: s.blog_posts.id })
+      .from(s.blog_posts)
+      .where(and(eq(s.blog_posts.slug, p.slug), eq(s.blog_posts.locale, p.locale)))
+      .get()
+    if (exists) continue
+    const created = tx
+      .insert(s.blog_posts)
+      .values({
+        ...p,
+        published_at: p.published_at ?? publishedAt(p.slug),
+        seo_keywords: p.seo_keywords ?? null,
+        author_id: author,
+        reviewed_by: null,
+        reviewed_at: null,
+        status: 'published',
+        created_at: now,
+        updated_at: now,
+      })
+      .returning({ id: s.blog_posts.id })
+      .get()
+    const links = categorySlugs.map((slug) => categories.get(slug)).filter((id): id is string => Boolean(id))
+    if (links.length) tx.insert(s.blog_post_categories).values(links.map((category_id) => ({ post_id: created.id, category_id }))).run()
   }
 }
 

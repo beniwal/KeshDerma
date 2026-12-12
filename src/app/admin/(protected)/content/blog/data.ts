@@ -33,6 +33,7 @@ export type EditorPost = {
   faqs: Faq[]
   seoTitle: string
   seoDescription: string
+  seoKeywords: string
   status: PostStatus
   /** IST wall-clock "YYYY-MM-DDTHH:MM" for <input type="datetime-local">. */
   publishedAtLocal: string
@@ -101,6 +102,7 @@ export async function loadPost(id: string): Promise<{ post: EditorPost; siblings
       faqs: cleanFaqs(row.faqs),
       seoTitle: row.seo_title ?? '',
       seoDescription: row.seo_description ?? '',
+      seoKeywords: row.seo_keywords ?? '',
       status: row.status,
       publishedAtLocal: toIstLocal(row.published_at),
       updatedAt: row.updated_at,
@@ -128,6 +130,7 @@ export function emptyPost(defaultDoctor: string | null): EditorPost {
     faqs: [],
     seoTitle: '',
     seoDescription: '',
+    seoKeywords: '',
     status: 'draft',
     publishedAtLocal: '',
     updatedAt: null,

@@ -422,6 +422,7 @@ export const content_pages = sqliteTable(
     related_slugs: json<string[]>('related_slugs').notNull().default(sql`'[]'`),
     seo_title: text('seo_title'),
     seo_description: text('seo_description'),
+    seo_keywords: text('seo_keywords'), // comma-separated search phrases for the keywords meta tag
     status: text('status', { enum: ['draft', 'published'] }).notNull().default('draft'),
     needs_review: bool('needs_review').notNull().default(true),
     reviewed_by: uuid('reviewed_by').references(() => doctors.id, { onDelete: 'set null' }),
@@ -471,6 +472,7 @@ export const blog_posts = sqliteTable(
     published_at: ts('published_at'),
     seo_title: text('seo_title'),
     seo_description: text('seo_description'),
+    seo_keywords: text('seo_keywords'), // comma-separated search phrases for the keywords meta tag
     tags: json<string[]>('tags').notNull().default(sql`'[]'`),
     created_by: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     created_at: createdAt(),

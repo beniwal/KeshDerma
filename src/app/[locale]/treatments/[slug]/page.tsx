@@ -200,7 +200,7 @@ async function TreatmentView({ params }: { params: Props['params'] }) {
 
       <JsonLd
         data={therapyLd(
-          medicalTherapyLd({ name: page.title, url: data.canonicalUrl, description: data.summary }),
+          medicalTherapyLd({ name: page.title, url: data.canonicalUrl, description: data.summary, locale: contentLocale, image: page.hero_image, modifiedAt: page.updated_at, reviewedAt: data.reviewedAt, keywords: data.keywords }),
           { alternateName: body.alternateName, contraindications: body.notSuitableFor, procedure: body.procedure },
           contentLocale,
         )}

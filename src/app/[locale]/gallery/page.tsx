@@ -15,7 +15,7 @@ import { GalleryBrowser, type GalleryItem } from '@/components/marketing/Gallery
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = t.pages.gallery.meta
-  return pageMetadata({ locale, path: '/gallery', title: m.title, description: withCity(m.description, placeOf(clinic)) })
+  return pageMetadata({ locale, path: '/gallery', title: m.title, description: withCity(m.description, placeOf(clinic)), keywords: m.keywords })
 }
 
 export default async function GalleryPage() {

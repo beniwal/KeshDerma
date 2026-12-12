@@ -50,6 +50,13 @@
       "when": 1796475811743,
       "tag": "0006_site_text",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797048736496,
+      "tag": "0007_seo_keywords",
+      "breakpoints": true
     }
   ]
 }

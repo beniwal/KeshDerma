@@ -15,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/blog',
     title: t.blog.meta.title,
     description: withCity(t.blog.meta.description, placeOf(clinic)),
+    keywords: t.blog.meta.keywords,
   })
 }
 

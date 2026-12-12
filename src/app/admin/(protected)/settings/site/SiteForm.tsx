@@ -48,6 +48,26 @@ export function SiteForm({ site }: { site: SiteSettings }) {
           </Field>
         </div>
       </Card>
+      <Card title="Search engines">
+        <p className="mb-4 text-xs text-muted">
+          Verification codes prove to Google Search Console and Bing Webmaster Tools that you own the site. Paste the code or the whole
+          meta tag they give you, then submit the sitemap there: <code>/sitemap.xml</code>.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Google Search Console code" name="seo_google" hint="From the “HTML tag” verification method.">
+            <Input name="seo_google" defaultValue={site.seo.googleVerification} maxLength={200} />
+          </Field>
+          <Field label="Bing Webmaster Tools code" name="seo_bing" hint="The msvalidate.01 meta tag content.">
+            <Input name="seo_bing" defaultValue={site.seo.bingVerification} maxLength={200} />
+          </Field>
+          <Field label="Site keywords (English)" name="seo_keywords_en" hint="Comma-separated. Used on pages that have no keywords of their own.">
+            <Textarea name="seo_keywords_en" rows={3} defaultValue={site.seo.keywords.en} maxLength={1000} />
+          </Field>
+          <Field label="Site keywords (Hindi)" name="seo_keywords_hi">
+            <Textarea name="seo_keywords_hi" rows={3} defaultValue={site.seo.keywords.hi ?? ''} maxLength={1000} lang="hi" />
+          </Field>
+        </div>
+      </Card>
       <div className="flex items-center gap-4">
         <SubmitButton>Save website settings</SubmitButton>
         <div className="flex-1">

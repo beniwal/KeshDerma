@@ -27,7 +27,8 @@ test.describe('public blog', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('बाल, त्वचा और आयुर्वेद पर लेख')
     // Hindi posts first, then English-only posts marked "English".
     await expect(page.locator('main article').first().getByText('English', { exact: true })).toHaveCount(0)
-    await page.goto('/hi/blog/page/2')
+    // Ten Hindi posts fill pages 1–2; the English-only ones follow on page 3.
+    await page.goto('/hi/blog/page/3')
     await expect(page.locator('main article', { hasText: 'How to Choose a Hair Oil' }).getByText('English', { exact: true })).toBeVisible()
   })
 
@@ -111,11 +112,29 @@ test.describe('SEO files and cron', () => {
     expect(sitemap).toMatch(/hreflang="x-default" href="[^"]*\/en\/blog"/)
     expect(sitemap).toContain('/en/blog/category/skin-care</loc>')
     expect(sitemap).toContain('/hi/conditions/')
+    expect(sitemap).toContain('/en/conditions/vitiligo</loc>')
+    expect(sitemap).toContain('/en/blog/ayurvedic-diet-for-hair-fall</loc>')
+    expect(sitemap).toMatch(/<image:loc>[^<]*opengraph-image<\/image:loc>/)
+    expect(sitemap).not.toContain('/account/delete')
 
     const robots = await (await request.get('/robots.txt')).text()
     expect(robots).toContain('Disallow: /admin')
     expect(robots).toContain('Disallow: /api')
+    // Patient pages send noindex, so crawlers must be allowed to fetch them to see it.
+    expect(robots).not.toContain('/appointment/')
     expect(robots).toMatch(/Sitemap: .*\/sitemap\.xml/)
+
+    const llms = await request.get('/llms.txt')
+    expect(llms.headers()['content-type']).toContain('text/plain')
+    expect(await llms.text()).toMatch(/^# KeshDerma Clinic[\s\S]*## Conditions[\s\S]*\/en\/conditions\/hair-fall/)
+
+    const favicon = await request.get('/favicon.ico')
+    expect(favicon.status()).toBe(200)
+
+    const home = await request.get('/', { maxRedirects: 0, headers: { 'Accept-Language': 'hi-IN,hi;q=0.9' } })
+    expect(home.status()).toBe(307)
+    expect(home.headers()['location']).toMatch(/\/hi$/)
+    expect(home.headers()['vary']).toContain('Accept-Language')
 
     const og = await request.get('/en/blog/hair-fall-in-monsoon-ayurvedic-guide/opengraph-image')
     expect(og.status()).toBe(200)

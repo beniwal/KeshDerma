@@ -29,7 +29,7 @@ export async function contentIndexMetadata(kind: Kind): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = kind === 'condition' ? t.content.conditions : t.content.treatments
   const city = placeOf(clinic, kind === 'treatment' ? 'therapy' : 'consult', locale)
-  return pageMetadata({ locale, path: PATH[kind], title: withCity(m.metaTitle, city), description: withCity(m.metaDescription, city) })
+  return pageMetadata({ locale, path: PATH[kind], title: withCity(m.metaTitle, city), description: withCity(m.metaDescription, city), keywords: m.metaKeywords })
 }
 
 /** /conditions and /treatments: hero, one tinted band per sub-brand, guidance band, CTA. */

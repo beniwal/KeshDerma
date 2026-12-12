@@ -67,6 +67,11 @@ Build links with `href(locale, '/path')` from `src/i18n/config.ts`. The booking 
 - **Timestamps** are UTC ISO strings, compared as text. Write and filter with `iso()` from `src/lib/db/time.ts`, never a string with an offset.
 - **Schema changes:** edit `schema.ts`, run `pnpm db:generate` to write a migration in `drizzle/`, and commit both. Migrations are applied by `scripts/db-setup.ts`, which `pnpm dev` and `pnpm build` run first. Existing migrations are frozen, and changes must work with the code that is already live (add first, remove in a later release).
 - **Starter content** for a new database is `src/lib/db/seed/starter.json`, loaded once by `scripts/db-setup.ts` when the database is empty. `--dev` also creates the local staff logins.
+- **Content releases** change content on databases that already exist (`src/lib/db/seed/releases.ts`, JSON files in `releases/`). Each runs once, on the next deploy, and never overwrites staff edits:
+  - `newPages` and `newPosts` insert only when the slug and language are free.
+  - `fieldUpdates` set a title, description or keywords only while the field still holds the release's `from` text.
+  - `bodyAdditions` append paragraphs and FAQs that are not already there.
+  - `textFixes` replace exact sentences.
 - Clinic facts (phones, address, hours, city, GSTIN) come from `getClinic()` in `src/lib/settings.ts`. Never hardcode them.
 - Doctors and services come from `getDoctors()`, `getPrimaryDoctor()` and `getServices()` in `src/lib/data/clinic.ts`.
 - **Sign-in:** `src/lib/auth/`. Passwords are bcrypt hashes in `users`; the session is a signed cookie (`SESSION_SECRET`) that records whether two-factor was passed. Invitations and password resets are single-use links (`links.ts`).
@@ -128,6 +133,23 @@ The admin and patient apps (Expo, in `mobile/`; see [MOBILE-HANDOVER.md](MOBILE-
   - `brand-icons.tsx`: WhatsApp, Instagram, Facebook and YouTube icons.
 - **Layout:** use `kd-container` for page width and `kd-prose` for long-form text.
 - **Mobile first.** The fixed bottom bar on phones is 4.5rem tall, and the footer already pads for it.
+
+## Search engines
+
+- **Metadata:** every public page builds its metadata with `pageMetadata()` (`src/lib/seo/metadata.ts`). It sets canonical, hreflang (en-IN, hi-IN, x-default), Open Graph, Twitter and `keywords`, and trims descriptions to 160 characters.
+  - Pages outside `/[locale]` are the only exception.
+  - Titles get " | KeshDerma Clinic" from the layout, so keep page titles to about 42 characters. Titles that already name the clinic or the doctor are absolute.
+- **Where titles, descriptions and keywords live:**
+  - Static pages: the `meta` keys in `src/messages/{en,hi}/*.json` (`keywords` / `metaKeywords`). Staff can edit these in Admin → Content → Website text.
+  - Condition, therapy and blog pages: the `seo_title`, `seo_description` and `seo_keywords` columns, edited in the page and post editors. Pages with no keywords build them from the page name and its Sanskrit name.
+  - Site-wide fallback keywords and the Google and Bing verification codes are in Admin → Settings → Website.
+- **Structured data:** builders are in `src/lib/seo/jsonld.tsx`. The clinic, the doctor and the website have fixed `@id`s (`CLINIC_ID`, `DOCTOR_ID`, `WEBSITE_ID`), so pages refer to them instead of repeating them.
+  - `lastReviewed` and `reviewedBy` are set only when the doctor has actually reviewed the page or post.
+- **Crawling:**
+  - `sitemap.xml` is built from the database on request. It covers static routes, published pages, posts and categories, with images and hreflang.
+  - `robots.txt` blocks only `/admin` and `/api/`. Patient pages stay crawlable so crawlers can see their `noindex`.
+  - `/llms.txt` is a plain-text site guide for AI assistants.
+  - Bare paths (`/`, `/blog`) get a 307 redirect to the visitor's language, with `Vary: Accept-Language, Cookie`.
 
 ## Content honesty
 

@@ -5,7 +5,8 @@ import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href } from '@/i18n/config'
 import { getClinic } from '@/lib/settings'
 import { formatNumber } from '@/lib/format'
-import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
+import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
+import { JsonLd, aboutPageLd, medicalClinicLd } from '@/lib/seo/jsonld'
 import { ButtonLink } from '@/components/ui/Button'
 import { LeafDivider, NumberedCard, Section, SectionHeading } from '@/components/ui/primitives'
 import { BotanicalSprig } from '@/components/ui/brand'
@@ -23,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const m = t.pages.about.meta
   return {
-    ...pageMetadata({ locale, path: '/about', title: m.title, description: withCity(m.description, placeOf(clinic)) }),
+    ...pageMetadata({ locale, path: '/about', title: m.title, description: withCity(m.description, placeOf(clinic)), keywords: m.keywords }),
     title: brandedTitle(m.title),
   }
 }
@@ -41,6 +42,12 @@ export default async function AboutPage() {
 
   return (
     <>
+      <JsonLd
+        data={[
+          aboutPageLd({ name: p.meta.title, url: localizedUrl(locale, '/about'), description: withCity(p.meta.description, placeOf(clinic)), locale }),
+          medicalClinicLd(clinic, locale),
+        ]}
+      />
       <PageHero
         locale={locale}
         crumbs={[{ name: t.common.nav.about, path: '/about' }]}

@@ -209,6 +209,7 @@ async function ConditionView({ params }: { params: Props['params'] }) {
             description: data.summary,
             symptoms: body.symptoms,
             treatments: therapies.map((th) => th.title),
+            locale: contentLocale, image: page.hero_image, modifiedAt: page.updated_at, reviewedAt: data.reviewedAt, keywords: data.keywords,
           }),
           body.alternateName,
           contentLocale,

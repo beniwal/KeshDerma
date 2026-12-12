@@ -65,5 +65,5 @@ export function parseTags(input: string): string[] {
 }
 
 /** Character budgets shown in the editor (Google truncates around these lengths). */
-export const SEO_TITLE_MAX = 60
+export const SEO_TITLE_MAX = 42 // " | KeshDerma Clinic" (19 characters) is appended
 export const SEO_DESCRIPTION_MAX = 155

@@ -9,11 +9,11 @@ import { format } from '@/i18n/translate'
 import { SITE_URL } from '@/config/site'
 import { tx } from '@/lib/i18n-text'
 import { getClinic } from '@/lib/settings'
-import { pageMetadata, localizedUrl, placeOf, withCity } from '@/lib/seo/metadata'
+import { pageMetadata, localizedUrl, parseKeywords, placeOf, withCity } from '@/lib/seo/metadata'
 import { JsonLd, blogPostingLd, breadcrumbLd, faqLd } from '@/lib/seo/jsonld'
 import { getDoctorById } from '@/lib/data/clinic'
 import { getContentCards } from '@/lib/data/content'
-import { getPost, getRelatedPosts, listPostSlugs } from '@/lib/data/blog'
+import { getPost, getRelatedPosts, listPostSlugs, type BlogPost } from '@/lib/data/blog'
 import { PostCover } from '@/components/blog/PostCover'
 import { PostBadges, PostGrid } from '@/components/blog/PostCard'
 import { AuthorBox, BookingCta, Byline, FaqAccordion, MedicalDisclaimer, TableOfContents, TableOfContentsCompact, TopicLinks } from '@/components/blog/PostParts'
@@ -45,6 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     publishedTime: post.publishedAt,
     modifiedTime: post.updatedAt,
     canonicalLocale: fallback ? 'en' : undefined,
+    keywords: postKeywords(post, fallback ? 'en' : locale),
   })
 }
 
@@ -55,6 +56,14 @@ export default async function BlogPostPage({ params }: Props) {
       <Article params={params} locale={locale} />
     </Suspense>
   )
+}
+
+/** The post's own search phrases, else its topics (tags) and category names. */
+function postKeywords(post: BlogPost, locale: Locale): string[] {
+  const own = parseKeywords(post.seoKeywords)
+  if (own.length) return own
+  const categories = post.categories.map((c) => tx(c.name, locale))
+  return parseKeywords(locale === 'en' ? post.tags.map((tag) => tag.replace(/-/g, ' ')) : [], categories)
 }
 
 function ArticleSkeleton() {
@@ -200,7 +209,7 @@ async function Article({ params, locale }: { params: Props['params']; locale: Lo
 
       <JsonLd
         data={[
-          blogPostingLd({
+          ...blogPostingLd({
             title: post.title,
             description,
             url,
@@ -210,7 +219,10 @@ async function Article({ params, locale }: { params: Props['params']; locale: Lo
             modifiedAt: post.updatedAt,
             authorName: author ? tx(author.name, contentLocale) : 'KeshDerma Clinic',
             authorUrl: localizedUrl(contentLocale, '/doctor'),
+            authorIsDoctor: Boolean(author),
             reviewedBy: reviewer ? tx(reviewer.name, contentLocale) : null,
+            reviewedAt: post.reviewedAt,
+            keywords: postKeywords(post, contentLocale),
             locale: contentLocale,
           }),
           breadcrumbLd([

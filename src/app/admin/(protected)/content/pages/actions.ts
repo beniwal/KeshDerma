@@ -48,6 +48,7 @@ function readFields(fd: FormData) {
     related_slugs: parseSlugList(str(fd, 'related_slugs'), str(fd, 'slug').toLowerCase()),
     seo_title: str(fd, 'seo_title'),
     seo_description: str(fd, 'seo_description'),
+    seo_keywords: str(fd, 'seo_keywords'),
     sort: str(fd, 'sort') || '0',
   })
 }
@@ -236,6 +237,7 @@ export async function createHindiVersion(_prev: ActionState, fd: FormData): Prom
         related_slugs: en.related_slugs,
         seo_title: en.seo_title,
         seo_description: en.seo_description,
+        seo_keywords: en.seo_keywords,
         sort: en.sort,
         status: 'draft',
         needs_review: true,
@@ -267,7 +269,7 @@ export async function deletePage(_prev: ActionState, fd: FormData): Promise<Acti
 
 function pick(row: Record<string, unknown>) {
   const out: Record<string, unknown> = {}
-  for (const k of ['slug', 'brand', 'title', 'headline', 'summary', 'icon', 'hero_image', 'related_slugs', 'seo_title', 'seo_description', 'sort', 'needs_review', 'body']) out[k] = row[k]
+  for (const k of ['slug', 'brand', 'title', 'headline', 'summary', 'icon', 'hero_image', 'related_slugs', 'seo_title', 'seo_description', 'seo_keywords', 'sort', 'needs_review', 'body']) out[k] = row[k]
   return out
 }
 

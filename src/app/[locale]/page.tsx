@@ -6,7 +6,8 @@ import { listContent } from '@/lib/data/content'
 import { tx } from '@/lib/i18n-text'
 import { waLink } from '@/lib/phone'
 import { pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
-import { JsonLd, medicalClinicLd } from '@/lib/seo/jsonld'
+import { JsonLd, medicalClinicLd, websiteLd } from '@/lib/seo/jsonld'
+import { doctorLd } from '@/lib/seo/doctor-ld'
 import { Section, SectionHeading } from '@/components/ui/primitives'
 import { HomeHero } from '@/components/home/HomeHero'
 import { Pillars } from '@/components/home/Pillars'
@@ -25,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const [locale, t, clinic] = await Promise.all([getLocale(), getDictionary(), getClinic()])
   const title = withCity(t.home.meta.title, placeOf(clinic))
   return {
-    ...pageMetadata({ locale, path: '/', title, description: withCity(t.home.meta.description, placeOf(clinic)) }),
+    ...pageMetadata({ locale, path: '/', title, description: withCity(t.home.meta.description, placeOf(clinic)), keywords: t.home.meta.keywords }),
     title: { absolute: title },
   }
 }
@@ -44,7 +45,13 @@ export default async function HomePage() {
 
   return (
     <>
-      <JsonLd data={medicalClinicLd(clinic, locale)} />
+      <JsonLd
+        data={[
+          websiteLd(locale, clinic.name),
+          medicalClinicLd(clinic, locale, { knowsAbout: conditions.map((c) => c.title), hasDoctor: Boolean(doctor) }),
+          ...(doctor ? [doctorLd(doctor, clinic, locale)] : []),
+        ]}
+      />
 
       <HomeHero locale={locale} t={t} clinic={clinic} site={site} />
 

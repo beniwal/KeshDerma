@@ -184,6 +184,9 @@ export function PostEditorForm({ post, categories, doctors, topics, siteUrl, cit
             <Field label="Meta description" name="seo_description" error={errors.seo_description} hint={<>Leave empty to use the excerpt. <Counter value={seoDescription.replaceAll('{city}', city)} max={SEO_DESCRIPTION_MAX} /></>}>
               <Textarea name="seo_description" rows={3} value={seoDescription} onChange={(e) => setSeoDescription(e.target.value)} maxLength={220} lang={locale} />
             </Field>
+            <Field label="Keywords" name="seo_keywords" error={errors.seo_keywords} hint="Comma-separated search phrases, most important first. Leave empty to use the topics and categories.">
+              <Textarea name="seo_keywords" rows={2} defaultValue={post.seoKeywords} maxLength={500} lang={locale} />
+            </Field>
             <div>
               <p className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">Google preview</p>
               <div className="rounded-xl border border-line bg-white p-4" style={{ fontFamily: 'Arial, sans-serif' }} aria-label="Search result preview">
@@ -197,8 +200,8 @@ export function PostEditorForm({ post, categories, doctors, topics, siteUrl, cit
                   </div>
                 </div>
                 <p className="mt-2 truncate text-[20px] leading-snug text-[#1a0dab]">
-                  {previewTitle.length > SEO_TITLE_MAX + 2 ? `${previewTitle.slice(0, SEO_TITLE_MAX)}…` : previewTitle}
-                  {previewTitle.length <= 44 && <span> | KeshDerma Clinic</span>}
+                  {previewTitle.length > 62 ? `${previewTitle.slice(0, 60)}…` : previewTitle}
+                  {previewTitle.length <= SEO_TITLE_MAX + 2 && <span> | KeshDerma Clinic</span>}
                 </p>
                 <p className="mt-1 line-clamp-2 text-[14px] leading-[1.58] text-[#4d5156]">
                   {previewDescription.length > SEO_DESCRIPTION_MAX ? `${previewDescription.slice(0, SEO_DESCRIPTION_MAX)}…` : previewDescription}

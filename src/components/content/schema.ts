@@ -195,6 +195,7 @@ export const pageFieldsSchema = z.object({
   related_slugs: z.array(z.string().regex(SLUG_RE)).max(24),
   seo_title: optionalText(120),
   seo_description: optionalText(320),
+  seo_keywords: optionalText(500).optional(),
   sort: z.coerce.number().int('Use a whole number.').min(0).max(100000),
 })
 export type PageFields = z.infer<typeof pageFieldsSchema>

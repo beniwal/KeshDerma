@@ -10,7 +10,7 @@ import { getDoctorById } from '@/lib/data/clinic'
 import { tx } from '@/lib/i18n-text'
 import { formatDate } from '@/lib/format'
 import { waLink } from '@/lib/phone'
-import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
+import { localizedUrl, pageMetadata, parseKeywords, placeOf, withCity } from '@/lib/seo/metadata'
 import { normalizeBody } from './schema'
 
 /**
@@ -48,7 +48,32 @@ export async function loadContentPage(type: PageType, slug: string, locale: Loca
     canonicalUrl: localizedUrl(fallback ? 'en' : locale, path),
     whatsappHref: waLink(clinic.whatsapp, waText),
     reviewed,
+    /** The date the doctor reviewed the page, for structured data (null while it awaits review). */
+    reviewedAt: !page.needs_review && page.reviewed_at ? page.reviewed_at : null,
+    keywords: contentKeywords(page, contentLocale),
   }
+}
+
+/**
+ * Search phrases for a condition or therapy page: the ones staff entered, else phrases built from
+ * the page name and its classical (Sanskrit) name.
+ */
+export function contentKeywords(
+  page: { type: string; title: string; seo_keywords: string | null; body: unknown },
+  locale: Locale,
+): string[] {
+  const own = parseKeywords(page.seo_keywords)
+  if (own.length) return own
+  const name = page.title.replace(/\s*\(.*?\)\s*/g, ' ').trim()
+  const alt = (normalizeBody(page.body).alternateName ?? '').split(/[,/]/)[0]?.trim()
+  const lower = locale === 'en' ? name.toLowerCase() : name
+  const phrases =
+    locale === 'hi'
+      ? [`${name} का आयुर्वेदिक इलाज`, `${name} आयुर्वेदिक उपचार`, page.type === 'treatment' ? `${name} नई दिल्ली` : `${name} ऑनलाइन परामर्श`]
+      : page.type === 'treatment'
+        ? [`${lower} therapy`, `${lower} in delhi`, `${lower} benefits`, 'ayurvedic therapy in delhi']
+        : [`${lower} ayurvedic treatment`, `ayurvedic treatment for ${lower}`, `${lower} treatment online`, `${lower} doctor online`]
+  return parseKeywords(phrases, alt ? [alt] : [], [name])
 }
 
 export type LoadedContentPage = NonNullable<Awaited<ReturnType<typeof loadContentPage>>>
@@ -70,5 +95,6 @@ export async function contentPageMetadata(type: PageType, slug: string, locale: 
     image: page.hero_image,
     type: 'article',
     modifiedTime: page.updated_at,
+    keywords: contentKeywords(page, fallback ? 'en' : locale),
   })
 }

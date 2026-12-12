@@ -5,6 +5,8 @@ import { getServices } from '@/lib/data/clinic'
 import { listContent } from '@/lib/data/content'
 import { tx } from '@/lib/i18n-text'
 import { waLink } from '@/lib/phone'
+import { localizedUrl, parseKeywords, placeOf, withCity } from '@/lib/seo/metadata'
+import { JsonLd, medicalWebPageLd } from '@/lib/seo/jsonld'
 import { ButtonLink } from '@/components/ui/Button'
 import { DashList, Section, SectionHeading } from '@/components/ui/primitives'
 import { BotanicalSprig, Emblem } from '@/components/ui/brand'
@@ -70,6 +72,16 @@ export async function PillarPage({ brand }: { brand: PillarBrand }) {
 
   return (
     <>
+      <JsonLd
+        data={medicalWebPageLd({
+          name: withCity(p.meta.title, placeOf(clinic)),
+          url: localizedUrl(locale, c.path),
+          description: withCity(p.meta.description, placeOf(clinic)),
+          locale,
+          conditions: conditions.map((x) => x.title),
+          keywords: parseKeywords(p.meta.keywords),
+        })}
+      />
       <PageHero
         locale={locale}
         crumbs={[{ name: navLabel, path: c.path }]}

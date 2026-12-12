@@ -46,9 +46,10 @@ test.describe('condition and treatment pages', () => {
   test('index and treatment pages list both care lines and link to booking', async ({ page }) => {
     await page.goto('/en/conditions')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hair and skin conditions')
-    // The starter's 4 + 4, plus the 1 + 10 Kshudra Roga pages from the 2026-12 content release.
-    await expect(page.locator('#kesh li')).toHaveCount(5)
-    await expect(page.locator('#derma li')).toHaveCount(14)
+    // The starter's 4 + 4, the 1 + 10 Kshudra Roga pages from the 2026-12 online-practice release,
+    // and the 2 + 2 pages from the 2026-12 SEO release.
+    await expect(page.locator('#kesh li')).toHaveCount(7)
+    await expect(page.locator('#derma li')).toHaveCount(16)
     // Body maps: Male, Female and Child tabs.
     await page.getByRole('tab', { name: 'Female' }).click()
     await expect(page.getByRole('tab', { name: 'Female' })).toHaveAttribute('aria-selected', 'true')

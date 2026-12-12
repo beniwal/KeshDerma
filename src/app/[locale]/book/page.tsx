@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
-import { href } from '@/i18n/config'
+import { pageMetadata } from '@/lib/seo/metadata'
 import { Eyebrow } from '@/components/ui/primitives'
 import { BookingFlow } from '@/components/booking/BookingFlow'
 import { FlowSkeleton } from '@/components/booking/ui'
@@ -10,11 +10,7 @@ import { FlowSkeleton } from '@/components/booking/ui'
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale()
   const t = (await getDictionary()).booking
-  return {
-    title: t.meta.title,
-    description: t.meta.description,
-    alternates: { canonical: href(locale, '/book'), languages: { en: '/en/book', hi: '/hi/book' } },
-  }
+  return pageMetadata({ locale, path: '/book', title: t.meta.title, description: t.meta.description, keywords: t.meta.keywords })
 }
 
 /**

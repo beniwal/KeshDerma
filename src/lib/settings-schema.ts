@@ -121,5 +121,13 @@ export const siteSettingsSchema = z.object({
     provider: z.enum(['none', 'ga4', 'plausible']),
     id: z.string(),
   }),
+  /** Search engine verification codes and the site-wide keywords meta tag. */
+  seo: z
+    .object({
+      googleVerification: z.string().max(200).default(''),
+      bingVerification: z.string().max(200).default(''),
+      keywords: z.object({ en: z.string().max(1000), hi: z.string().max(1000).optional() }).default({ en: '' }),
+    })
+    .default({ googleVerification: '', bingVerification: '', keywords: { en: '' } }),
 })
 export type SiteSettings = z.infer<typeof siteSettingsSchema>

@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { Award, BadgeCheck, BookOpen, CalendarDays, GraduationCap, IdCard, Languages, Microscope, Quote } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { format } from '@/i18n/translate'
-import { SITE_URL } from '@/config/site'
 import { getClinic, getSiteSettings } from '@/lib/settings'
 import { getPrimaryDoctor } from '@/lib/data/clinic'
 import { tx } from '@/lib/i18n-text'
@@ -10,7 +9,8 @@ import { formatNumber } from '@/lib/format'
 import { postnominals } from '@/lib/postnominals'
 import { waLink } from '@/lib/phone'
 import { localizedUrl, pageMetadata, placeOf, withCity } from '@/lib/seo/metadata'
-import { JsonLd, physicianLd } from '@/lib/seo/jsonld'
+import { JsonLd, profilePageLd } from '@/lib/seo/jsonld'
+import { doctorLd } from '@/lib/seo/doctor-ld'
 import { ButtonLink } from '@/components/ui/Button'
 import { DashList, Eyebrow, LeafDivider, PillBadge, Section, SectionHeading } from '@/components/ui/primitives'
 import { BotanicalSprig } from '@/components/ui/brand'
@@ -28,13 +28,19 @@ export async function generateMetadata(): Promise<Metadata> {
   const name = doctor ? tx(doctor.name, locale) : tx(clinic.doctorName, locale)
   const title = doctor ? tx(doctor.title, locale) : ''
   const vars = { doctor: name, title }
-  return pageMetadata({
-    locale,
-    path: '/doctor',
-    title: withCity(format(m.title, vars), placeOf(clinic)),
-    description: withCity(format(m.description, vars), placeOf(clinic)).replace(/,\s*,/g, ','),
-    image: doctor?.photo_url ?? null,
-  })
+  const pageTitle = withCity(format(m.title, vars), placeOf(clinic))
+  return {
+    ...pageMetadata({
+      locale,
+      path: '/doctor',
+      title: pageTitle,
+      description: withCity(format(m.description, vars), placeOf(clinic)).replace(/,\s*,/g, ','),
+      image: doctor?.photo_url ?? null,
+      keywords: format(m.keywords, vars),
+    }),
+    // The doctor's name is the brand here; the clinic suffix would push the title past 60 characters.
+    title: { absolute: pageTitle },
+  }
 }
 
 export default async function DoctorPage() {
@@ -58,18 +64,7 @@ export default async function DoctorPage() {
 
   return (
     <>
-      {doctor && (
-        <JsonLd
-          data={physicianLd({
-            name,
-            url: localizedUrl(locale, '/doctor'),
-            // Uploaded photos are stored as site paths (/uploads/...); structured data needs absolute URLs.
-            image: doctor.photo_url ? new URL(doctor.photo_url, SITE_URL).href : null,
-            qualifications: doctor.qualifications,
-            description: bio || title,
-          })}
-        />
-      )}
+      {doctor && <JsonLd data={profilePageLd({ url: localizedUrl(locale, '/doctor'), locale, physician: doctorLd(doctor, clinic, locale), modifiedAt: doctor.updated_at })} />}
 
       <section className="relative overflow-hidden border-b border-line/70 bg-[linear-gradient(180deg,var(--color-green-50)_0%,var(--color-ivory)_100%)]">
         <BotanicalSprig className="absolute -top-24 -left-16 h-64 -rotate-[150deg] text-green-700/10" />

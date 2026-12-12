@@ -24,6 +24,7 @@ export type EditorPage = {
   related_slugs: string[]
   seo_title: string
   seo_description: string
+  seo_keywords: string
   sort: number
   body: ContentBody
 }
@@ -332,11 +333,14 @@ export function PageEditor({ initial, options, city }: { initial: EditorPage; op
 
       <Card title="Search engines">
         <div className="min-w-0 space-y-4">
-          <Field label={<span className="flex justify-between gap-3">SEO title <Counter value={withCityPreview(v.seo_title)} max={70} /></span>} name="seo_title" error={fe.seo_title} hint="Falls back to the headline. Use {city}.">
+          <Field label={<span className="flex justify-between gap-3">SEO title <Counter value={withCityPreview(v.seo_title)} max={42} /></span>} name="seo_title" error={fe.seo_title} hint="Falls back to the headline. Use {city}. “ | KeshDerma Clinic” is added after it, so aim for 42 characters or fewer.">
             <Input name="seo_title" value={v.seo_title} maxLength={120} onChange={(e) => set('seo_title', e.target.value)} />
           </Field>
           <Field label={<span className="flex justify-between gap-3">SEO description <Counter value={withCityPreview(v.seo_description)} max={160} /></span>} name="seo_description" error={fe.seo_description} hint="Falls back to the summary. Use {city}.">
             <Textarea name="seo_description" rows={3} value={v.seo_description} maxLength={320} onChange={(e) => set('seo_description', e.target.value)} />
+          </Field>
+          <Field label="Keywords" name="seo_keywords" error={fe.seo_keywords} hint="Comma-separated search phrases, most important first, e.g. “ayurvedic treatment for acne, pimples treatment online”. Leave empty to build them from the page name.">
+            <Textarea name="seo_keywords" rows={2} value={v.seo_keywords} maxLength={500} onChange={(e) => set('seo_keywords', e.target.value)} />
           </Field>
           <div className="min-w-0 overflow-hidden rounded-xl border border-line bg-ivory/60 p-4" aria-label="Search result preview">
             <p className="text-xs font-semibold tracking-wide text-muted uppercase">Preview</p>

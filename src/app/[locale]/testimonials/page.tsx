@@ -4,6 +4,7 @@ import { MessageSquareHeart, ShieldCheck } from 'lucide-react'
 import { getDictionary, getLocale } from '@/i18n/dictionaries'
 import { href } from '@/i18n/config'
 import { pageMetadata } from '@/lib/seo/metadata'
+import { JsonLd, videoObjectLd } from '@/lib/seo/jsonld'
 import { getClinic } from '@/lib/settings'
 import { getTestimonials } from '@/lib/data/feedback'
 import { getGoogleReviews } from '@/lib/reviews/google'
@@ -18,7 +19,7 @@ import { cardLabels, googleSlide, testimonialSlide } from '@/components/feedback
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()])
   const p = t.feedback.testimonialsPage
-  return pageMetadata({ locale, path: '/testimonials', title: p.metaTitle, description: p.metaDescription })
+  return pageMetadata({ locale, path: '/testimonials', title: p.metaTitle, description: p.metaDescription, keywords: p.metaKeywords })
 }
 
 export default async function TestimonialsPage() {
@@ -35,6 +36,18 @@ export default async function TestimonialsPage() {
   const googleItems = (google?.reviews ?? []).filter((r) => r.text.trim()).map(googleSlide)
   const hasSamples = slides.some((s) => s.isSample)
   const reviewUrl = clinic.googleReviewUrl || null
+  // Real (not sample) video testimonials, described for video search results.
+  const videoLd = testimonials
+    .filter((v) => v.youtubeId && !v.isSample)
+    .map((v) =>
+      videoObjectLd({
+        id: v.youtubeId!,
+        name: `${p.videoTitle}: ${v.displayName}`,
+        description: v.body,
+        uploadDate: v.approvedAt ?? v.createdAt,
+        locale: v.locale,
+      }),
+    )
 
   const actions = (
     <>
@@ -51,6 +64,7 @@ export default async function TestimonialsPage() {
 
   return (
     <>
+      {videoLd.length > 0 && <JsonLd data={videoLd} />}
       <PageHero
         locale={locale}
         crumbs={[{ name: t.common.nav.testimonials, path: '/testimonials' }]}

@@ -53,6 +53,7 @@ export type BlogPost = PostCard & {
   reviewedAt: string | null
   seoTitle: string | null
   seoDescription: string | null
+  seoKeywords: string | null
 }
 
 const CARD_COLUMNS = {
@@ -268,6 +269,7 @@ export async function getPost(slug: string, locale: Locale): Promise<PostResult 
       reviewed_at: true,
       seo_title: true,
       seo_description: true,
+      seo_keywords: true,
     },
     with: CARD_WITH,
     where: and(eq(blog_posts.slug, slug), published),
@@ -287,6 +289,7 @@ export async function getPost(slug: string, locale: Locale): Promise<PostResult 
     reviewedAt: row.reviewed_at,
     seoTitle: row.seo_title,
     seoDescription: row.seo_description,
+    seoKeywords: row.seo_keywords,
   }
   return {
     post,
@@ -337,7 +340,7 @@ export async function searchPosts(rawQuery: string, locale: Locale, limit = 24):
 
 // ----------------------------------------------------------------------------- sitemap
 
-export type SitemapPost = { slug: string; locales: Locale[]; lastModified: string }
+export type SitemapPost = { slug: string; locales: Locale[]; lastModified: string; image: string | null }
 export type SitemapCategory = { slug: string; lastModified: string }
 
 /** Posts (with the locales they exist in) and categories that have posts, for sitemap.xml. */
@@ -346,7 +349,8 @@ export async function getBlogSitemap(): Promise<{ posts: SitemapPost[]; categori
   const bySlug = new Map<string, SitemapPost>()
   const catLatest = new Map<string, string>()
   for (const p of all) {
-    const entry = bySlug.get(p.slug) ?? { slug: p.slug, locales: [], lastModified: p.updatedAt }
+    const entry = bySlug.get(p.slug) ?? { slug: p.slug, locales: [], lastModified: p.updatedAt, image: null }
+    entry.image ??= p.coverImage
     if (!entry.locales.includes(p.locale)) entry.locales.push(p.locale)
     if (p.updatedAt > entry.lastModified) entry.lastModified = p.updatedAt
     bySlug.set(p.slug, entry)

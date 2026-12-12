@@ -42,6 +42,7 @@ const postSchema = z.object({
   faqs: z.string().max(60_000),
   seo_title: z.string().max(90, 'Keep the SEO title under 90 characters.'),
   seo_description: z.string().max(220, 'Keep the meta description under 220 characters.'),
+  seo_keywords: z.string().max(500, 'Keep the keywords under 500 characters.'),
   status: z.enum(['draft', 'scheduled', 'published', 'archived']),
   published_at: z.string().max(40),
 })
@@ -79,6 +80,7 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     faqs: str(fd, 'faqs'),
     seo_title: str(fd, 'seo_title'),
     seo_description: str(fd, 'seo_description'),
+    seo_keywords: str(fd, 'seo_keywords'),
     status: str(fd, 'status'),
     published_at: str(fd, 'published_at'),
   })
@@ -173,6 +175,7 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
     published_at: publish.publishedAt ? iso(publish.publishedAt) : null,
     seo_title: v.seo_title || null,
     seo_description: v.seo_description || null,
+    seo_keywords: v.seo_keywords || null,
     tags: parseTags(v.tags),
   }
 
@@ -269,6 +272,7 @@ export async function createHindiVersion(fd: FormData): Promise<void> {
         published_at: null,
         seo_title: src.seo_title,
         seo_description: src.seo_description,
+        seo_keywords: src.seo_keywords,
         tags: src.tags,
         created_by: user.id,
       })

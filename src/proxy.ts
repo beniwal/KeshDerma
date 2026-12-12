@@ -18,9 +18,15 @@ export async function proxy(request: NextRequest) {
   const first = pathname.split('/')[1]
   if (isLocale(first)) return NextResponse.next()
 
+  // The target depends on the visitor's language, so the redirect is temporary (307) and varies by
+  // the headers it was chosen from: a cache must not send a Hindi reader's redirect to everyone.
+  // Search engines index /en and /hi directly (hreflang, x-default → /en), never the bare path.
   const url = request.nextUrl.clone()
   url.pathname = `/${preferredLocale(request)}${pathname === '/' ? '' : pathname}`
-  return NextResponse.redirect(url, 308)
+  const response = NextResponse.redirect(url, 307)
+  response.headers.set('Vary', 'Accept-Language, Cookie')
+  response.headers.set('Cache-Control', 'private, no-cache')
+  return response
 }
 
 function preferredLocale(request: NextRequest): Locale {

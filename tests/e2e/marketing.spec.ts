@@ -23,6 +23,10 @@ test.describe('marketing site', () => {
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join('\n')
     expect(ld).toContain('MedicalClinic')
     expect(ld).toContain('FAQPage')
+    expect(ld).toContain('"@type":"WebSite"')
+    expect(ld).toContain('"@type":"Physician"')
+    await expect(page).toHaveTitle(/^Online Ayurvedic Hair & Skin Doctor \| KeshDerma Clinic$/)
+    await expect(page.locator('meta[name="keywords"]')).toHaveAttribute('content', /online ayurvedic doctor/)
     await expectNoHorizontalScroll(page)
 
     await page.goto('/hi')
@@ -30,6 +34,23 @@ test.describe('marketing site', () => {
     await expect(page.locator('main h1')).toContainText('स्वस्थ बाल')
     await expect(page.getByRole('heading', { name: 'अक्सर पूछे जाने वाले सवाल' })).toBeVisible()
     await expectNoHorizontalScroll(page)
+  })
+
+  test('pages carry keywords, hreflang and page-type structured data', async ({ page }) => {
+    await page.goto('/en/book')
+    await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveAttribute('href', /\/en\/book$/)
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Book an Online Ayurvedic Consultation')
+    await expect(page.locator('meta[name="keywords"]')).toHaveAttribute('content', /book ayurvedic consultation online/)
+
+    await page.goto('/en/doctor')
+    const doctorLd = (await page.locator('script[type="application/ld+json"]').allTextContents()).join('\n')
+    expect(doctorLd).toContain('"@type":"ProfilePage"')
+    await expect(page).toHaveTitle(/^Dr\. Devendra Singh – Ayurvedic Skin & Hair Doctor Online$/)
+
+    await page.goto('/en/hair-care')
+    const hairLd = (await page.locator('script[type="application/ld+json"]').allTextContents()).join('\n')
+    expect(hairLd).toContain('"@type":"MedicalWebPage"')
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /^Ayurvedic hair and scalp treatment/)
   })
 
   test('language toggle keeps the reader on the same page', async ({ page }) => {

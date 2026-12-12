@@ -12,6 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
     path: '/hair-care',
     title: withCity(m.title, placeOf(clinic)),
     description: withCity(m.description, placeOf(clinic)),
+    keywords: m.keywords,
   })
 }
 

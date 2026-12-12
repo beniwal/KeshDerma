@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     locale,
     path: `/blog/category/${category.slug}/page/${page}`,
     title: `${format(t.blog.meta.categoryTitle, { category: name })} – ${format(t.blog.meta.pageSuffix, { page })}`,
-    description: tx(category.description, locale) || name,
+    description: `${format(t.blog.meta.pageSuffix, { page })}: ${tx(category.description, locale) || format(t.blog.meta.categoryDescription, { category: name }).replace(/,\s*\{city\}/, '')}`,
   })
 }
 

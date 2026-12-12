@@ -5,7 +5,7 @@
 // The 1254 px PNG is the only master the clinic has (no vector). If a vector or larger master
 // is ever made, replace the source and rerun.
 import sharp from 'sharp'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '..')
@@ -79,10 +79,42 @@ async function main() {
   await icon(192, 12, 'public/brand/icon-192.png')
   await icon(512, 28, 'public/brand/icon-512.png')
 
+  await writeFile(out('src/app/favicon.ico'), await favicon(out('src/app/icon.png')))
+
   console.log('Brand assets written to public/brand and src/app')
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+/**
+ * /favicon.ico from the app icon: an ICO file holding 16, 32 and 48 px PNGs. Browsers and crawlers
+ * still request /favicon.ico directly, whatever the page's <link rel="icon"> says.
+ */
+export async function favicon(iconPng) {
+  const sizes = [16, 32, 48]
+  const images = await Promise.all(sizes.map((size) => sharp(iconPng).resize(size, size).png({ compressionLevel: 9 }).toBuffer()))
+  const header = Buffer.alloc(6 + 16 * sizes.length)
+  header.writeUInt16LE(0, 0) // reserved
+  header.writeUInt16LE(1, 2) // type: icon
+  header.writeUInt16LE(sizes.length, 4)
+  let offset = header.length
+  sizes.forEach((size, i) => {
+    const entry = 6 + 16 * i
+    header.writeUInt8(size, entry) // width
+    header.writeUInt8(size, entry + 1) // height
+    header.writeUInt8(0, entry + 2) // palette colours
+    header.writeUInt8(0, entry + 3) // reserved
+    header.writeUInt16LE(1, entry + 4) // colour planes
+    header.writeUInt16LE(32, entry + 6) // bits per pixel
+    header.writeUInt32LE(images[i].length, entry + 8)
+    header.writeUInt32LE(offset, entry + 12)
+    offset += images[i].length
+  })
+  return Buffer.concat([header, ...images])
+}
+
+// Run only when invoked directly (`pnpm brand`), not when favicon() is imported.
+if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}

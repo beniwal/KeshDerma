@@ -54,8 +54,9 @@
     "imageAlt": "{title}: {label} photo"
   },
   "resultsPage": {
-    "metaTitle": "Before & after results",
-    "metaDescription": "Before and after photos from KeshDerma Clinic, shared only with the patient's written consent. Individual results vary.",
+    "metaTitle": "Before & After Results – Ayurvedic Care",
+    "metaDescription": "Before and after photos of hair and skin conditions treated with Ayurveda at KeshDerma Clinic, shared with written patient consent. Results vary.",
+    "metaKeywords": "ayurvedic hair fall treatment results, ayurvedic skin treatment before and after",
     "eyebrow": "Results",
     "title": "Before & after",
     "lead": "Real cases from the clinic, published only with each patient's written consent. Results depend on the person, the condition and how consistently the plan is followed.",
@@ -77,8 +78,9 @@
     "cta": "Book a consultation"
   },
   "testimonialsPage": {
-    "metaTitle": "Patient testimonials & Google reviews",
-    "metaDescription": "Read what patients say about KeshDerma Clinic: Google reviews and testimonials shared with permission.",
+    "metaTitle": "Patient Reviews & Testimonials",
+    "metaDescription": "Read reviews from patients treated for hair fall, acne, pigmentation and other conditions at KeshDerma Clinic: Google reviews and video testimonials.",
+    "metaKeywords": "keshderma clinic reviews, ayurvedic doctor reviews, patient testimonials ayurveda",
     "eyebrow": "Testimonials",
     "title": "Patient stories & reviews",
     "lead": "Reviews from Google appear exactly as posted. Testimonials on this page are shared with the patient's permission.",

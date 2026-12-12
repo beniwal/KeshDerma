@@ -17,6 +17,37 @@ export type PageMetaInput = {
   noindex?: boolean
   /** When a Hindi URL shows English content, canonicalise to English. */
   canonicalLocale?: Locale
+  /** Search phrases for the keywords meta tag (a list, or a comma-separated string). */
+  keywords?: readonly string[] | string | null
+}
+
+/** Longest description we send; search engines cut longer ones mid-word. */
+export const DESCRIPTION_MAX = 160
+
+/** A description no longer than `max` characters, cut at a word boundary with an ellipsis. */
+export function trimDescription(text: string, max = DESCRIPTION_MAX): string {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (clean.length <= max) return clean
+  const cut = clean.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.–-]+$/, '')}…`
+}
+
+/** Keywords from a list or comma-separated string: trimmed, de-duplicated (case-insensitive), at most 12. */
+export function parseKeywords(...inputs: (readonly string[] | string | null | undefined)[]): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const input of inputs) {
+    if (!input) continue
+    const list = typeof input === 'string' ? input.split(/[,\n،]/) : input
+    for (const raw of list) {
+      const k = raw.replace(/\s+/g, ' ').trim()
+      if (!k || k.includes('{city}') || seen.has(k.toLowerCase())) continue
+      seen.add(k.toLowerCase())
+      out.push(k)
+    }
+  }
+  return out.slice(0, 12)
 }
 
 export function localizedUrl(locale: Locale, path: string): string {
@@ -32,16 +63,19 @@ export function pageMetadata(input: PageMetaInput): Metadata {
   for (const l of available) languages[localeLabels[l].intl] = localizedUrl(l, input.path)
   if (available.includes('en')) languages['x-default'] = localizedUrl('en', input.path)
 
+  const description = trimDescription(input.description)
+  const keywords = parseKeywords(input.keywords)
   return {
     title: input.title,
-    description: input.description,
+    description,
+    ...(keywords.length ? { keywords } : {}),
     alternates: { canonical, languages },
     robots: input.noindex ? { index: false, follow: true } : undefined,
     openGraph: {
       type: input.type ?? 'website',
       url: canonical,
       title: input.title,
-      description: input.description,
+      description,
       siteName: 'KeshDerma Clinic',
       locale: localeLabels[input.locale].og,
       alternateLocale: available.filter((l) => l !== input.locale).map((l) => localeLabels[l].og),
@@ -53,7 +87,7 @@ export function pageMetadata(input: PageMetaInput): Metadata {
     twitter: {
       card: 'summary_large_image',
       title: input.title,
-      description: input.description,
+      description,
       ...(input.image ? { images: [input.image] } : {}),
     },
   }

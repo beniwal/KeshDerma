@@ -145,8 +145,9 @@
   },
   "about": {
     "meta": {
-      "title": "About KeshDerma Clinic",
-      "description": "KeshDerma Clinic brings classical Ayurveda and careful assessment together for hair, skin and allergy care, through online consultations. Our story, mission, approach and values."
+      "title": "About KeshDerma Clinic – Ayurvedic Hair & Skin Care",
+      "description": "KeshDerma Clinic offers doctor-led Ayurvedic care for hair, skin and allergy problems through online consultations. Our story, approach and values.",
+      "keywords": "ayurvedic hair and skin clinic, ayurvedic clinic online, about keshderma clinic, classical ayurveda for skin"
     },
     "eyebrow": "About us",
     "title": "A clinic for hair and skin, guided by Ayurveda",
@@ -207,8 +208,9 @@
   },
   "doctor": {
     "meta": {
-      "title": "{doctor} – Ayurvedic Skin, Hair & Allergy Specialist (Online Consultation)",
-      "description": "Meet {doctor}, {title}: M.D. and Ph.D. in Roga Nidana, 12+ years of clinical experience. Education, research, approach to care and how to book an online consultation."
+      "title": "{doctor} – Ayurvedic Skin & Hair Doctor Online",
+      "description": "Meet {doctor}, an Ayurvedic physician with an M.D. and Ph.D. in Roga Nidana and 12+ years treating hair, skin and allergy conditions. Book online.",
+      "keywords": "{doctor}, ayurvedic skin specialist, ayurvedic hair specialist, md ayurveda doctor online, best ayurvedic doctor for skin"
     },
     "eyebrow": "Our doctor",
     "experience": "{count}+ years of experience",
@@ -299,8 +301,9 @@
   },
   "hair": {
     "meta": {
-      "title": "Ayurvedic Hair Fall & Scalp Treatment Online",
-      "description": "Online Ayurvedic consultations for hair fall, thinning, dandruff, scalp boils, alopecia and premature greying. Prakriti analysis and a personalised plan by video."
+      "title": "Ayurvedic Hair & Scalp Treatment Online",
+      "description": "Ayurvedic hair and scalp treatment for hair fall, thinning, dandruff, alopecia and premature greying. Online consultation and a personalised plan.",
+      "keywords": "ayurvedic hair treatment, ayurvedic hair specialist, ayurvedic treatment for hair fall, hair fall treatment online, hair regrowth ayurveda, dandruff ayurvedic treatment, premature greying treatment"
     },
     "eyebrow": "Kesh · Hair care",
     "title": "Ayurvedic care for hair and scalp",
@@ -365,8 +368,9 @@
   },
   "skin": {
     "meta": {
-      "title": "Ayurvedic Skin & Allergy Treatment Online: Acne, Pigmentation, Eczema, Urticaria",
-      "description": "Online Ayurvedic care for acne, pigmentation, melasma, eczema, psoriasis, urticaria and other skin and allergy concerns. Skin assessment from photos, Prakriti analysis and a personalised plan."
+      "title": "Ayurvedic Skin & Allergy Treatment Online",
+      "description": "Ayurvedic treatment for acne, pigmentation, melasma, eczema, psoriasis and urticaria. Online skin assessment from photos and a personalised plan.",
+      "keywords": "ayurvedic treatment for skin problems, ayurvedic skin doctor online, skin allergy ayurvedic treatment, ayurvedic treatment for acne, psoriasis ayurvedic treatment, melasma treatment in ayurveda"
     },
     "eyebrow": "Derma · Skin care",
     "title": "Ayurvedic care for clear, calm skin",
@@ -431,8 +435,9 @@
   },
   "tests": {
     "meta": {
-      "title": "Hair & Skin Assessments: Prakriti, Nadi Pariksha & Trichoscopy",
-      "description": "Ayurvedic and clinical assessments for hair and skin at KeshDerma Clinic: Prakriti analysis online, and further tests such as Nadi Pariksha, trichoscopy, hair density and skin tests when the doctor advises them."
+      "title": "Hair & Skin Tests: Prakriti & Trichoscopy",
+      "description": "Prakriti analysis online, plus Nadi Pariksha, trichoscopy, hair density and skin tests when the doctor advises them, to find the cause of hair and skin issues.",
+      "keywords": "prakriti analysis online, nadi pariksha, trichoscopy test, hair density test, ayurvedic skin assessment"
     },
     "eyebrow": "Diagnostics",
     "title": "Hair & skin tests",
@@ -506,8 +511,9 @@
   },
   "gallery": {
     "meta": {
-      "title": "Clinic Gallery",
-      "description": "Photos from KeshDerma Clinic: our work, therapies and events."
+      "title": "Clinic Gallery – Ayurvedic Therapies",
+      "description": "Photos and videos from KeshDerma Clinic: Ayurvedic hair and skin therapies, our team at work and clinic events, shared with consent where patients appear.",
+      "keywords": "ayurvedic therapy photos, shirodhara, keshderma clinic gallery"
     },
     "eyebrow": "Gallery",
     "title": "Inside KeshDerma",
@@ -532,8 +538,9 @@
   },
   "contact": {
     "meta": {
-      "title": "Contact KeshDerma Clinic – Online Ayurvedic Consultations",
-      "description": "Call, WhatsApp or email KeshDerma Clinic. Consultations are online by video; in-person therapies are at our partner centre in New Delhi and medicines are available from our stockist in Jaipur."
+      "title": "Contact KeshDerma Clinic – Online Ayurvedic Doctor",
+      "description": "Call or WhatsApp KeshDerma Clinic to book an online Ayurvedic consultation. In-person therapies at our partner centre in New Delhi; medicines from our stockist.",
+      "keywords": "contact ayurvedic doctor, ayurvedic doctor whatsapp, book ayurvedic consultation, ayurvedic therapy centre new delhi"
     },
     "eyebrow": "Contact",
     "title": "Contact us",

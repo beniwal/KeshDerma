@@ -15,7 +15,7 @@ import { resultCards } from '@/components/feedback/results-data'
 export async function generateMetadata(): Promise<Metadata> {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()])
   const p = t.feedback.resultsPage
-  return pageMetadata({ locale, path: '/results', title: p.metaTitle, description: p.metaDescription })
+  return pageMetadata({ locale, path: '/results', title: p.metaTitle, description: p.metaDescription, keywords: p.metaKeywords })
 }
 
 /**

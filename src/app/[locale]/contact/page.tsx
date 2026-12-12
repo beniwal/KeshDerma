@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const m = t.pages.contact.meta
   const title = withCity(m.title, placeOf(clinic))
   return {
-    ...pageMetadata({ locale, path: '/contact', title, description: withCity(m.description, placeOf(clinic)) }),
+    ...pageMetadata({ locale, path: '/contact', title, description: withCity(m.description, placeOf(clinic)), keywords: m.keywords }),
     title: brandedTitle(title),
   }
 }
