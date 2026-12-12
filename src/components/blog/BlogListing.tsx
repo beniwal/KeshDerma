@@ -19,6 +19,7 @@ export function BlogHero({
   lead,
   searchDefault,
   back,
+  placeholder = false,
 }: {
   locale: Locale
   eyebrow: string
@@ -26,7 +27,10 @@ export function BlogHero({
   lead?: string | null
   searchDefault?: string
   back?: { href: string; label: string }
+  /** A loading stand-in: the title is not a heading, so the page's HTML keeps one h1 (the real one streams in after it). */
+  placeholder?: boolean
 }) {
+  const Title = placeholder ? 'p' : 'h1'
   return (
     <section className="relative overflow-hidden border-b border-line bg-cream/60">
       <BotanicalSprig className="absolute -top-10 -right-10 hidden h-[130%] text-green-900/[0.06] md:block" />
@@ -37,7 +41,9 @@ export function BlogHero({
           </Link>
         )}
         <p className="kd-eyebrow text-gold-700">{eyebrow}</p>
-        <h1 className="mt-3 max-w-3xl text-[2.4rem] leading-[1.05] font-medium text-green-950 sm:text-5xl md:text-[3.75rem]">{title}</h1>
+        <Title aria-hidden={placeholder || undefined} className="mt-3 max-w-3xl text-[2.4rem] leading-[1.05] font-medium text-green-950 sm:text-5xl md:text-[3.75rem]">
+          {title}
+        </Title>
         <LeafDivider className="mt-6" />
         {lead && <p className="mt-5 max-w-2xl text-[1.05rem] leading-relaxed text-muted md:text-lg">{lead}</p>}
         <BlogSearchForm locale={locale} defaultValue={searchDefault} className="mt-8" />

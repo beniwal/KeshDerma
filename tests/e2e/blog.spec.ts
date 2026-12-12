@@ -128,6 +128,10 @@ test.describe('SEO files and cron', () => {
     expect(llms.headers()['content-type']).toContain('text/plain')
     expect(await llms.text()).toMatch(/^# KeshDerma Clinic[\s\S]*## Conditions[\s\S]*\/en\/conditions\/hair-fall/)
 
+    // Crawlers read the streamed HTML: the category page's loading hero must not add a second h1.
+    const categoryHtml = await (await request.get('/en/blog/category/skin-care')).text()
+    expect(categoryHtml.match(/<h1[\s>]/g)).toHaveLength(1)
+
     const favicon = await request.get('/favicon.ico')
     expect(favicon.status()).toBe(200)
 

@@ -33,7 +33,7 @@ export default async function BlogCategoryPage({ params }: Props) {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()])
   return (
     <>
-      <Suspense fallback={<BlogHero locale={locale} eyebrow={t.blog.list.categoryEyebrow} title={t.blog.hero.title} />}>
+      <Suspense fallback={<BlogHero locale={locale} eyebrow={t.blog.list.categoryEyebrow} title={t.blog.hero.title} placeholder />}>
         <CategoryHeader params={params} locale={locale} />
       </Suspense>
       <div className="kd-container py-10 md:py-14">
