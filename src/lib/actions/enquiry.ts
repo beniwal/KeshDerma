@@ -1,4 +1,5 @@
 'use server'
+import { randomUUID } from 'node:crypto'
 import { after } from 'next/server'
 import { isLocale, type Locale } from '@/i18n/config'
 import { dictionaryFor } from '@/i18n/dictionaries'
@@ -52,7 +53,7 @@ const TIME_EN: Record<EnquiryInput['preferredTime'], string> = {
 export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<EnquiryState> {
   const rawLocale = fd.get('locale')
   const locale: Locale = isLocale(rawLocale) ? rawLocale : 'en'
-  const t = dictionaryFor(locale)
+  const t = await dictionaryFor(locale)
   const f = t.common.forms
 
   // Honeypot: bots fill every field. Pretend success and store nothing.
@@ -81,22 +82,19 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
 
   const data = parsed.data
   const source = cleanSourcePage(fd.get('source'))
-  let row: { id: string }
+  const row = { id: randomUUID() }
   try {
-    row = db
-      .insert(enquiries)
-      .values({
-        name: data.name,
-        phone: data.phone,
-        concern: data.concern,
-        message: data.message,
-        preferred_time: data.preferredTime,
-        source_page: source,
-        consent: true,
-        locale,
-      })
-      .returning({ id: enquiries.id })
-      .get()
+    await db.insert(enquiries).values({
+      id: row.id,
+      name: data.name,
+      phone: data.phone,
+      concern: data.concern,
+      message: data.message,
+      preferred_time: data.preferredTime,
+      source_page: source,
+      consent: true,
+      locale,
+    })
   } catch (err) {
     console.error('[enquiry] insert failed', errorMessage(err))
     return { ok: false, error: f.genericError, at: Date.now() }
@@ -119,8 +117,8 @@ export async function submitEnquiry(_prev: EnquiryState, fd: FormData): Promise<
         900,
       )
       await pushToStaff({ kind: 'enquiry', body: `${data.name} · ${CONCERN_EN[data.concern]} · call ${TIME_EN[data.preferredTime]}`, enquiryId: row.id })
-      await notifyWhatsApp(receptionWhatsapp() ?? clinic.whatsapp, 'staff_alert', [summary])
-      const reception = receptionEmail()
+      await notifyWhatsApp((await receptionWhatsapp()) ?? clinic.whatsapp, 'staff_alert', [summary])
+      const reception = await receptionEmail()
       if (reception) {
         const adminUrl = `${env.siteUrl}/admin/enquiries/${row.id}`
         const { html, text } = emailLayout({

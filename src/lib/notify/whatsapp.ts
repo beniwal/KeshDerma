@@ -26,8 +26,9 @@ export async function sendWhatsAppTemplate(
   params: string[],
   opts: { buttonUrlSuffix?: string; language?: string } = {},
   /** The saved settings by default; the admin test passes the form's values. */
-  config: WhatsAppConfig = getWhatsAppConfig(),
+  config?: WhatsAppConfig,
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  config ??= await getWhatsAppConfig()
   const components: unknown[] = []
   if (params.length) {
     components.push({
@@ -52,7 +53,7 @@ export async function sendWhatsAppTemplate(
         messaging_product: 'whatsapp',
         to: waNumber(to),
         type: 'template',
-        template: { name: template, language: { code: opts.language ?? whatsappTemplateLang(config) }, components },
+        template: { name: template, language: { code: opts.language ?? (await whatsappTemplateLang(config)) }, components },
       }),
       signal: AbortSignal.timeout(10_000),
     })

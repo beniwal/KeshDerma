@@ -22,27 +22,23 @@ export type TimeOffRow = Row<'time_off'>
 
 /** The bookable doctor: a specific one, or the first active doctor by sort order. */
 export async function getActiveDoctor(doctorId?: string | null): Promise<DoctorRow | null> {
-  return (
-    db
-      .select()
-      .from(doctors)
-      .where(and(eq(doctors.active, true), doctorId ? eq(doctors.id, doctorId) : undefined))
-      .orderBy(asc(doctors.sort))
-      .limit(1)
-      .get() ?? null
-  )
+  const [doctor] = await db
+    .select()
+    .from(doctors)
+    .where(and(eq(doctors.active, true), doctorId ? eq(doctors.id, doctorId) : undefined))
+    .orderBy(asc(doctors.sort))
+    .limit(1)
+  return doctor ?? null
 }
 
 /** Active service by slug. Public callers only see services shown online. */
 export async function getBookableService(slug: string, opts: { includeHidden?: boolean } = {}): Promise<ServiceRow | null> {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null
-  return (
-    db
-      .select()
-      .from(services)
-      .where(and(eq(services.slug, slug), eq(services.active, true), opts.includeHidden ? undefined : eq(services.show_online, true)))
-      .get() ?? null
-  )
+  const [service] = await db
+    .select()
+    .from(services)
+    .where(and(eq(services.slug, slug), eq(services.active, true), opts.includeHidden ? undefined : eq(services.show_online, true)))
+  return service ?? null
 }
 
 export type AvailabilityOptions = {
@@ -65,7 +61,7 @@ export async function loadAvailability(
   const from = istDayRange(fromDate).start
   const to = istDayRange(addDays(fromDate, Math.max(1, days) - 1)).end
 
-  const rules = db
+  const rules = await db
     .select({
       weekday: availability_rules.weekday,
       start_time: availability_rules.start_time,
@@ -75,13 +71,11 @@ export async function loadAvailability(
     })
     .from(availability_rules)
     .where(eq(availability_rules.doctor_id, doctor.id))
-    .all()
-  const timeOff = db
+  const timeOff = await db
     .select({ starts_at: time_off.starts_at, ends_at: time_off.ends_at, doctor_id: time_off.doctor_id, reason: time_off.reason })
     .from(time_off)
     .where(and(or(isNull(time_off.doctor_id), eq(time_off.doctor_id, doctor.id)), lt(time_off.starts_at, iso(to)), gt(time_off.ends_at, iso(from))))
-    .all()
-  const appts = db
+  const appts = await db
     .select({
       id: appointments.id,
       start_at: appointments.start_at,
@@ -99,7 +93,6 @@ export async function loadAvailability(
         gt(appointments.block_end, iso(from)),
       ),
     )
-    .all()
   const external = await freeBusy(doctor.google_calendar_id, from, to)
 
   const excluded = appts.find((a) => a.id === opts.excludeAppointmentId)

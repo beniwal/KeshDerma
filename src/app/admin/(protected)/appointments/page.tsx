@@ -22,17 +22,15 @@ const statusChip = (a: AdminApptRow) =>
 export default async function AppointmentsPage({ searchParams }: PageProps<'/admin/appointments'>) {
   const user = await requireRole('appointments')
   const f = parseFilters(await searchParams)
-  const services = db
+  const services = await db
     .select({ id: servicesTable.id, name: servicesTable.name, slug: servicesTable.slug })
     .from(servicesTable)
     .orderBy(asc(servicesTable.sort))
-    .all()
-  const doctors = db
+  const doctors = await db
     .select({ id: doctorsTable.id, name: doctorsTable.name })
     .from(doctorsTable)
     .where(eq(doctorsTable.active, true))
     .orderBy(asc(doctorsTable.sort))
-    .all()
   const today = istToday()
   const base = '/admin/appointments'
   const q = (o: Parameters<typeof filtersToQuery>[1] = {}) => `${base}${filtersToQuery(f, o)}`
@@ -130,7 +128,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
     const days = f.view === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(weekStart(anchor), i)) : [anchor]
     const range = { from: istDayRange(days[0]).start, to: istDayRange(days[days.length - 1]).end }
     const { rows } = await queryAppointments(user, { ...f, date: null, doctor: f.view === 'week' ? doctorId : f.doctor }, { range })
-    const rules = db
+    const rules = await db
       .select({
         doctor_id: availability_rules.doctor_id,
         weekday: availability_rules.weekday,
@@ -139,12 +137,10 @@ export default async function AppointmentsPage({ searchParams }: PageProps<'/adm
         active: availability_rules.active,
       })
       .from(availability_rules)
-      .all()
-    const off = db
+    const off = await db
       .select({ doctor_id: time_off.doctor_id, starts_at: time_off.starts_at, ends_at: time_off.ends_at, reason: time_off.reason })
       .from(time_off)
       .where(and(lt(time_off.starts_at, iso(range.to)), gt(time_off.ends_at, iso(range.from))))
-      .all()
     const columns: GridColumn[] =
       f.view === 'week'
         ? days.map((d) => ({ key: d, label: formatISODate(d, 'dayMonth'), sub: new Intl.DateTimeFormat('en-IN', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`)), date: d, doctorId, today: d === today }))

@@ -32,7 +32,7 @@ export function clientIpFrom(h: Headers): string {
 export async function rateLimit(bucket: string, identity: string, max: number, windowSeconds: number): Promise<boolean> {
   const key = `${bucket}:${sha256(identity).slice(0, 24)}`
   try {
-    return hitRateLimit(key, max, windowSeconds)
+    return await hitRateLimit(key, max, windowSeconds)
   } catch (err) {
     console.error('[rate-limit] failed open', err instanceof Error ? err.message : err)
     return true
@@ -44,8 +44,8 @@ export async function rateLimit(bucket: string, identity: string, max: number, w
  * verification is skipped and returns true.
  */
 export async function verifyTurnstile(token: string | null | undefined, ip?: string): Promise<boolean> {
-  const turnstile = getTurnstileConfig()
-  if (!turnstileConfigured(turnstile)) return true
+  const turnstile = await getTurnstileConfig()
+  if (!(await turnstileConfigured(turnstile))) return true
   if (!token) return false
   try {
     const body = new URLSearchParams({ secret: turnstile.secretKey, response: token })

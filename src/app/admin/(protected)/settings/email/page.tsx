@@ -9,8 +9,8 @@ export const instant = false
 
 export default async function EmailSettingsPage() {
   await requireRole('settings')
-  const stored = readStoredEmailSettings()
-  const config = getEmailConfig()
+  const stored = await readStoredEmailSettings()
+  const config = await getEmailConfig()
   // Before anything is saved here, prefill from the SMTP_* variables (without the password).
   const values: EmailFormValues = stored
     ? {
@@ -38,7 +38,7 @@ export default async function EmailSettingsPage() {
       envPassword={!stored && Boolean(env.email.password)}
       passwordUnreadable={config.passwordUnreadable}
       source={config.source}
-      active={emailConfigured(config)}
+      active={await emailConfigured(config)}
       disabled={emailDisabled()}
     />
   )

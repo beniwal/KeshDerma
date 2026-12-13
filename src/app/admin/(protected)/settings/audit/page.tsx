@@ -23,7 +23,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/sett
   const entity = typeof sp.entity === 'string' && ENTITIES.includes(sp.entity) ? sp.entity : ''
   const page = Math.max(1, Number(sp.page) || 1)
   const where = entity ? eq(audit_log.entity, entity) : undefined
-  const data = db
+  const data = await db
     .select()
     .from(audit_log)
     .where(where)
@@ -31,8 +31,8 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/sett
     .orderBy(desc(audit_log.created_at), desc(audit_log.id))
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE)
-    .all()
-  const total = db.select({ n: count() }).from(audit_log).where(where).get()?.n ?? 0
+  const [totalRow] = await db.select({ n: count() }).from(audit_log).where(where)
+  const total = totalRow?.n ?? 0
 
   return (
     <>

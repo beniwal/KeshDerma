@@ -1,6 +1,7 @@
 import 'server-only'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import { db, users } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso } from '@/lib/db/time'
 import { rateLimit } from '@/lib/security/guard'
 import { audit } from '@/lib/audit'
@@ -12,10 +13,14 @@ import { newTotpSecret, totpUri, verifyTotp } from './totp'
  */
 
 /** Start (or restart) enrolment: a new pending secret and its otpauth:// link. */
-export function beginMfaEnrollment(user: { id: string; email: string; hasVerifiedFactor: boolean }): { ok: true; secret: string; uri: string } | { ok: false; error: string } {
+export async function beginMfaEnrollment(user: {
+  id: string
+  email: string
+  hasVerifiedFactor: boolean
+}): Promise<{ ok: true; secret: string; uri: string } | { ok: false; error: string }> {
   if (user.hasVerifiedFactor) return { ok: false, error: 'Two-factor sign-in is already set up for this account.' }
   const secret = newTotpSecret()
-  db.update(users).set({ totp_pending_secret: secret }).where(eq(users.id, user.id)).run()
+  await db.update(users).set({ totp_pending_secret: secret }).where(eq(users.id, user.id))
   return { ok: true, secret, uri: totpUri(secret, user.email) }
 }
 
@@ -29,7 +34,7 @@ export async function checkMfaCode(user: { id: string; email: string }, code: st
   if (!(await rateLimit('admin-mfa', user.id, 10, 900))) {
     return { ok: false, code: 'rate_limited', error: 'Too many attempts. Wait 15 minutes and try again.' }
   }
-  const row = db.select().from(users).where(eq(users.id, user.id)).get()
+  const [row] = await db.select().from(users).where(eq(users.id, user.id))
   if (!row) return { ok: false, code: 'session_ended', error: 'Your session has ended. Sign in again.' }
 
   const enrolling = !row.totp_confirmed_at
@@ -39,10 +44,21 @@ export async function checkMfaCode(user: { id: string; email: string }, code: st
   if (step === null) return { ok: false, code: 'invalid_code', error: 'That code did not match. Check the time on your phone and try again.' }
 
   const now = iso()
-  db.update(users)
-    .set(enrolling ? { totp_secret: secret, totp_pending_secret: null, totp_confirmed_at: now, totp_last_step: step } : { totp_last_step: step })
-    .where(eq(users.id, user.id))
-    .run()
+  // Conditional on what was checked above (same secret, no later step accepted since), so two
+  // requests racing with the same code can't both be accepted.
+  const accepted = affectedRows(
+    await db
+      .update(users)
+      .set(enrolling ? { totp_secret: secret, totp_pending_secret: null, totp_confirmed_at: now, totp_last_step: step } : { totp_last_step: step })
+      .where(
+        and(
+          eq(users.id, user.id),
+          enrolling ? and(isNull(users.totp_confirmed_at), eq(users.totp_pending_secret, secret)) : eq(users.totp_secret, secret),
+          or(isNull(users.totp_last_step), lt(users.totp_last_step, step)),
+        ),
+      ),
+  )
+  if (accepted === 0) return { ok: false, code: 'invalid_code', error: 'That code did not match. Check the time on your phone and try again.' }
   if (enrolling) await audit({ id: user.id, email: user.email }, 'auth.mfa_enrolled', 'staff', user.id)
   return { ok: true, enrolled: enrolling }
 }

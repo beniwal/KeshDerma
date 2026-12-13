@@ -11,7 +11,7 @@ export const instant = false
 
 export default async function SiteSettingsPage() {
   await requireRole('settings')
-  const data = db.select({ value: settings.value }).from(settings).where(eq(settings.key, 'site')).get()
+  const [data] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, 'site'))
   const parsed = siteSettingsSchema.safeParse({ ...defaultSite, ...((data?.value as object) ?? {}) })
   return <SiteForm site={parsed.success ? parsed.data : defaultSite} />
 }

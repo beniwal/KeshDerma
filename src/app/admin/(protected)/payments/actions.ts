@@ -173,7 +173,7 @@ export async function refundAction(_prev: ActionState, fd: FormData): Promise<Ac
     confirm: str(fd, 'confirm'),
   })
   if (!parsed.success) return zodFailure(parsed.error)
-  const payment = db.select().from(payments).where(eq(payments.id, parsed.data.id)).get()
+  const [payment] = await db.select().from(payments).where(eq(payments.id, parsed.data.id))
   if (!payment) return failure('Payment not found.')
   const remaining = payment.amount_paise - payment.refunded_paise
   let amountPaise = remaining

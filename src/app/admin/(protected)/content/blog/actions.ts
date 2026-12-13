@@ -1,4 +1,5 @@
 'use server'
+import { randomUUID } from 'node:crypto'
 import { redirect } from 'next/navigation'
 import { updateTag } from 'next/cache'
 import { and, eq, inArray, ne } from 'drizzle-orm'
@@ -7,6 +8,8 @@ import { requireRole } from '@/lib/auth/staff'
 import { can } from '@/lib/auth/staff-core'
 import { db, blog_categories, blog_post_categories, blog_posts } from '@/lib/db'
 import { isUniqueViolation } from '@/lib/db/errors'
+import { affectedRows } from '@/lib/db/mysql'
+import { withTx } from '@/lib/db/tx'
 import { iso } from '@/lib/db/time'
 import type { Json } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
@@ -92,8 +95,9 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
   const v = parsed.data
 
   const existing = v.id
-    ? (db
-        .select({
+    ? ((
+        await db
+          .select({
           id: blog_posts.id,
           slug: blog_posts.slug,
           status: blog_posts.status,
@@ -102,39 +106,21 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
           cover_image: blog_posts.cover_image,
           reviewed_by: blog_posts.reviewed_by,
           reviewed_at: blog_posts.reviewed_at,
-        })
-        .from(blog_posts)
-        .where(eq(blog_posts.id, v.id))
-        .get() ?? null)
+          })
+          .from(blog_posts)
+          .where(eq(blog_posts.id, v.id))
+      )[0] ?? null)
     : null
   if (v.id && !existing) return failure('This post no longer exists.')
 
   // Slug must be unique per language (the database enforces it too; this gives a friendly message).
   const slugTaken = { slug: 'Another post in this language already uses this slug.' }
-  const clash = db
+  const [clash] = await db
     .select({ id: blog_posts.id })
     .from(blog_posts)
     .where(and(eq(blog_posts.slug, v.slug), eq(blog_posts.locale, v.locale), ne(blog_posts.id, v.id || NO_ID)))
-    .get()
+    .limit(1)
   if (clash) return failure('Please correct the highlighted fields.', slugTaken)
-
-  // Translations share one slug: renaming must not collide with a sibling's language either.
-  let siblings: { id: string; locale: 'en' | 'hi' }[] = []
-  if (existing && existing.slug !== v.slug) {
-    siblings = db
-      .select({ id: blog_posts.id, locale: blog_posts.locale })
-      .from(blog_posts)
-      .where(and(eq(blog_posts.translation_group, existing.translation_group), ne(blog_posts.id, existing.id)))
-      .all()
-    for (const s of siblings) {
-      const c = db
-        .select({ id: blog_posts.id })
-        .from(blog_posts)
-        .where(and(eq(blog_posts.slug, v.slug), eq(blog_posts.locale, s.locale), ne(blog_posts.id, s.id)))
-        .get()
-      if (c) return failure('Please correct the highlighted fields.', { slug: `The ${s.locale === 'hi' ? 'Hindi' : 'English'} version cannot use this slug: it is taken.` })
-    }
-  }
 
   const publish = resolvePublishState({
     status: v.status as EditorStatus,
@@ -180,27 +166,54 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
   }
 
   // The post, its renamed translations and its categories are saved together or not at all.
-  let id: string
+  let saved: { id: string } | { error: ActionState }
   try {
-    id = db.transaction((tx) => {
+    saved = await withTx(db, async (tx): Promise<{ id: string } | { error: ActionState }> => {
       let postId: string
       if (existing) {
-        tx.update(blog_posts).set(row).where(eq(blog_posts.id, existing.id)).run()
-        if (siblings.length) tx.update(blog_posts).set({ slug: v.slug }).where(inArray(blog_posts.id, siblings.map((s) => s.id))).run()
+        // Lock the post so a concurrent save or "Create Hindi version" of it waits for this one: the
+        // sibling list below must not change before the rename is written.
+        const [locked] = await tx
+          .select({ slug: blog_posts.slug, translation_group: blog_posts.translation_group })
+          .from(blog_posts)
+          .where(eq(blog_posts.id, existing.id))
+          .for('update')
+        if (!locked) return { error: failure('This post no longer exists.') }
+        // Translations share one slug: renaming must not collide with a sibling's language either.
+        let siblings: { id: string; locale: 'en' | 'hi' }[] = []
+        if (locked.slug !== v.slug) {
+          siblings = await tx
+            .select({ id: blog_posts.id, locale: blog_posts.locale })
+            .from(blog_posts)
+            .where(and(eq(blog_posts.translation_group, locked.translation_group), ne(blog_posts.id, existing.id)))
+          for (const s of siblings) {
+            const [c] = await tx
+              .select({ id: blog_posts.id })
+              .from(blog_posts)
+              .where(and(eq(blog_posts.slug, v.slug), eq(blog_posts.locale, s.locale), ne(blog_posts.id, s.id)))
+              .limit(1)
+            if (c) return { error: failure('Please correct the highlighted fields.', { slug: `The ${s.locale === 'hi' ? 'Hindi' : 'English'} version cannot use this slug: it is taken.` }) }
+          }
+        }
+        await tx.update(blog_posts).set(row).where(eq(blog_posts.id, existing.id))
+        if (siblings.length) await tx.update(blog_posts).set({ slug: v.slug }).where(inArray(blog_posts.id, siblings.map((s) => s.id)))
         postId = existing.id
       } else {
-        postId = tx.insert(blog_posts).values({ ...row, created_by: user.id }).returning({ id: blog_posts.id }).get().id
+        postId = randomUUID()
+        await tx.insert(blog_posts).values({ ...row, id: postId, created_by: user.id })
       }
-      tx.delete(blog_post_categories).where(eq(blog_post_categories.post_id, postId)).run()
+      await tx.delete(blog_post_categories).where(eq(blog_post_categories.post_id, postId))
       const categories = [...new Set(v.categories)]
-      if (categories.length) tx.insert(blog_post_categories).values(categories.map((category_id) => ({ post_id: postId, category_id }))).run()
-      return postId
+      if (categories.length) await tx.insert(blog_post_categories).values(categories.map((category_id) => ({ post_id: postId, category_id })))
+      return { id: postId }
     })
   } catch (e) {
     // Another save took the slug between the check above and this write.
     if (isUniqueViolation(e)) return failure('Please correct the highlighted fields.', slugTaken)
     throw e
   }
+  if ('error' in saved) return saved.error
+  const id = saved.id
 
   const summary = { slug: row.slug, locale: row.locale, status: row.status, published_at: row.published_at, title: row.title }
   await audit(user, existing ? 'blog.update' : 'blog.create', 'blog_post', id, {
@@ -219,13 +232,12 @@ export async function savePost(_prev: ActionState, fd: FormData): Promise<Action
 export async function deletePost(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const before = db
+  const [before] = await db
     .select({ slug: blog_posts.slug, locale: blog_posts.locale, title: blog_posts.title, status: blog_posts.status })
     .from(blog_posts)
     .where(eq(blog_posts.id, id))
-    .get()
   if (before) {
-    db.delete(blog_posts).where(eq(blog_posts.id, id)).run()
+    await db.delete(blog_posts).where(eq(blog_posts.id, id))
     await audit(user, 'blog.delete', 'blog_post', id, { before })
     invalidate(before.slug)
   }
@@ -241,18 +253,26 @@ export async function createHindiVersion(fd: FormData): Promise<void> {
     with: { blog_post_categories: { columns: { category_id: true } } },
   })
   if (!src) redirect('/admin/content/blog')
-  const existing = db
-    .select({ id: blog_posts.id })
-    .from(blog_posts)
-    .where(and(eq(blog_posts.translation_group, src.translation_group), eq(blog_posts.locale, 'hi')))
-    .get()
-  if (existing) redirect(`/admin/content/blog/${existing.id}`)
 
-  const copy = db.transaction((tx) => {
-    const created = tx
+  const copy = await withTx(db, async (tx): Promise<{ id: string; slug: string; created: boolean } | null> => {
+    // Lock the English post: two clicks (or a save renaming it) run one after the other, so the
+    // check below sees a Hindi version the other request has just created, and the copy takes the
+    // slug as it is now.
+    const [locked] = await tx.select({ slug: blog_posts.slug }).from(blog_posts).where(eq(blog_posts.id, src.id)).for('update')
+    if (!locked) return null
+    const [existing] = await tx
+      .select({ id: blog_posts.id })
+      .from(blog_posts)
+      .where(and(eq(blog_posts.translation_group, src.translation_group), eq(blog_posts.locale, 'hi')))
+      .limit(1)
+    if (existing) return { id: existing.id, slug: locked.slug, created: false }
+
+    const createdId = randomUUID()
+    await tx
       .insert(blog_posts)
       .values({
-        slug: src.slug,
+        id: createdId,
+        slug: locked.slug,
         locale: 'hi',
         translation_group: src.translation_group,
         title: src.title,
@@ -276,13 +296,13 @@ export async function createHindiVersion(fd: FormData): Promise<void> {
         tags: src.tags,
         created_by: user.id,
       })
-      .returning({ id: blog_posts.id })
-      .get()
     const cats = src.blog_post_categories
-    if (cats.length) tx.insert(blog_post_categories).values(cats.map((c) => ({ post_id: created.id, category_id: c.category_id }))).run()
-    return created
+    if (cats.length) await tx.insert(blog_post_categories).values(cats.map((c) => ({ post_id: createdId, category_id: c.category_id })))
+    return { id: createdId, slug: locked.slug, created: true }
   })
-  await audit(user, 'blog.translate', 'blog_post', copy.id, { after: { from: id, locale: 'hi', slug: src.slug } })
+  if (!copy) redirect('/admin/content/blog')
+  if (!copy.created) redirect(`/admin/content/blog/${copy.id}`)
+  await audit(user, 'blog.translate', 'blog_post', copy.id, { after: { from: id, locale: 'hi', slug: copy.slug } })
   redirect(`/admin/content/blog/${copy.id}?created=1`)
 }
 
@@ -318,11 +338,10 @@ export async function saveCategory(_prev: ActionState, fd: FormData): Promise<Ac
   }
   const v = parsed.data
   const slugTaken = { slug: 'Another category already uses this slug.' }
-  const clash = db
+  const [clash] = await db
     .select({ id: blog_categories.id })
     .from(blog_categories)
     .where(and(eq(blog_categories.slug, v.slug), ne(blog_categories.id, v.id || NO_ID)))
-    .get()
   if (clash) return failure('Please correct the highlighted fields.', slugTaken)
   const row = {
     slug: v.slug,
@@ -333,9 +352,14 @@ export async function saveCategory(_prev: ActionState, fd: FormData): Promise<Ac
   }
   let data: { id: string } | undefined
   try {
-    data = v.id
-      ? db.update(blog_categories).set(row).where(eq(blog_categories.id, v.id)).returning({ id: blog_categories.id }).get()
-      : db.insert(blog_categories).values(row).returning({ id: blog_categories.id }).get()
+    if (v.id) {
+      const n = affectedRows(await db.update(blog_categories).set(row).where(eq(blog_categories.id, v.id)))
+      data = n ? { id: v.id } : undefined
+    } else {
+      const newId = randomUUID()
+      await db.insert(blog_categories).values({ ...row, id: newId })
+      data = { id: newId }
+    }
   } catch (e) {
     // Another save took the slug between the check above and this write.
     if (isUniqueViolation(e)) return failure('Please correct the highlighted fields.', slugTaken)
@@ -351,9 +375,9 @@ export async function saveCategory(_prev: ActionState, fd: FormData): Promise<Ac
 export async function deleteCategory(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const before = db.select({ slug: blog_categories.slug, name: blog_categories.name }).from(blog_categories).where(eq(blog_categories.id, id)).get()
+  const [before] = await db.select({ slug: blog_categories.slug, name: blog_categories.name }).from(blog_categories).where(eq(blog_categories.id, id))
   if (before) {
-    db.delete(blog_categories).where(eq(blog_categories.id, id)).run()
+    await db.delete(blog_categories).where(eq(blog_categories.id, id))
     await audit(user, 'blog_category.delete', 'blog_category', id, { before })
     updateTag(TAGS.blogCategories)
     updateTag(TAGS.blog)

@@ -10,7 +10,7 @@ import { POST as login } from '@/app/api/v1/staff/auth/login/route'
 import { addStaff, setupAppDb, TEST_PASSWORD } from '../support/app-db'
 import { call, device } from '../support/api'
 
-setupAppDb()
+await setupAppDb()
 
 function counter() {
   let runs = 0
@@ -53,7 +53,13 @@ describe('idempotent()', () => {
 
   it('answers 409 while the first request is still running', async () => {
     let finish!: () => void
-    const slow = idempotent('staff:a', 'key-3', 'h', () => new Promise<Response>((resolve) => (finish = () => resolve(ok({ done: true })))))
+    let started!: () => void
+    const running = new Promise<void>((resolve) => (started = resolve))
+    const slow = idempotent('staff:a', 'key-3', 'h', () => {
+      started()
+      return new Promise<Response>((resolve) => (finish = () => resolve(ok({ done: true }))))
+    })
+    await running // the claim is stored before the handler runs
     const err = await idempotent('staff:a', 'key-3', 'h', async () => ok({})).catch((e) => e)
     expect((err as ApiError).status).toBe(409)
     finish()
@@ -71,7 +77,7 @@ describe('idempotent()', () => {
 
 describe('withApi({ idempotent: true })', () => {
   it('requires the header, and replays a retried request', async () => {
-    addStaff('idem@test.local', 'reception')
+    await addStaff('idem@test.local', 'reception')
     const signedIn = await call(login, 'POST', '/api/v1/staff/auth/login', { body: { email: 'idem@test.local', password: TEST_PASSWORD, device: device() } })
     const token = signedIn.data.tokens.access_token
     let runs = 0

@@ -52,7 +52,7 @@ export function payUrl(locale: Locale, ref: string): string {
   return `${env.siteUrl}/${locale}/pay/${ref}`
 }
 
-type SummaryRow = ReturnType<typeof listPatientAppointments>[number]
+type SummaryRow = Awaited<ReturnType<typeof listPatientAppointments>>[number]
 
 export function patientAppointmentSummary(a: SummaryRow, locale: Locale): PatientAppointmentSummary {
   return {

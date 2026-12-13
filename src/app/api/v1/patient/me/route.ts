@@ -17,7 +17,8 @@ export const PATCH = withApi({ auth: 'patient' }, async ({ patient, body }) => {
     ...(input.email !== undefined ? { email: input.email || null } : {}),
     ...(input.locale !== undefined ? { locale: input.locale } : {}),
   }
-  const updated = db.update(patients).set(after).where(eq(patients.id, patient.id)).returning().get()
+  await db.update(patients).set(after).where(eq(patients.id, patient.id))
+  const [updated] = await db.select().from(patients).where(eq(patients.id, patient.id))
   await audit(patientActor(patient.id), 'patient.profile_update', 'patient', patient.id, { before: { name: patient.name, email: patient.email, locale: patient.locale }, after })
   return ok<PatientProfile>(patientProfile(updated))
 })

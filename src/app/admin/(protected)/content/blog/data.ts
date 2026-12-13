@@ -51,22 +51,20 @@ export async function loadCategories(): Promise<AdminCategory[]> {
     .select({ id: blog_categories.id, slug: blog_categories.slug, name: blog_categories.name, description: blog_categories.description, brand: blog_categories.brand, sort: blog_categories.sort })
     .from(blog_categories)
     .orderBy(asc(blog_categories.sort), asc(blog_categories.slug))
-    .all()
 }
 
 export async function loadDoctors(): Promise<DoctorOption[]> {
-  const rows = db.select({ id: doctors.id, name: doctors.name, active: doctors.active }).from(doctors).orderBy(asc(doctors.sort)).all()
+  const rows = await db.select({ id: doctors.id, name: doctors.name, active: doctors.active }).from(doctors).orderBy(asc(doctors.sort))
   return rows.map((d) => ({ id: d.id, name: `${tx(d.name, 'en')}${d.active ? '' : ' (inactive)'}` }))
 }
 
 /** Condition / treatment / service slugs, suggested as tags so posts link up with those pages. */
 export async function loadTopics(): Promise<TopicOption[]> {
-  const rows = db
+  const rows = await db
     .select({ slug: content_pages.slug, title: content_pages.title, type: content_pages.type })
     .from(content_pages)
     .where(eq(content_pages.locale, 'en'))
     .orderBy(pageTypeOrder, asc(content_pages.title))
-    .all()
   const seen = new Set<string>()
   return rows.filter((r) => (seen.has(r.slug) ? false : (seen.add(r.slug), true)))
 }
@@ -77,11 +75,10 @@ export async function loadPost(id: string): Promise<{ post: EditorPost; siblings
     with: { blog_post_categories: { columns: { category_id: true } } },
   })
   if (!row) return null
-  const siblings = db
+  const siblings = await db
     .select({ id: blog_posts.id, locale: blog_posts.locale, status: blog_posts.status })
     .from(blog_posts)
     .where(and(eq(blog_posts.translation_group, row.translation_group), ne(blog_posts.id, row.id)))
-    .all()
   const cats = row.blog_post_categories
   return {
     post: {

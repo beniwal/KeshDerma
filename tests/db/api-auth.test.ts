@@ -27,13 +27,13 @@ import { GET as meta } from '@/app/api/v1/meta/route'
 import { addStaff, setupAppDb, TEST_PASSWORD } from '../support/app-db'
 import { call, device } from '../support/api'
 
-const db = setupAppDb()
+const db = await setupAppDb()
 const DOCTOR_ID = '11111111-1111-4111-8111-111111111111'
 
 const ownerSecret = newTotpSecret()
-const ownerId = addStaff('owner@test.local', 'owner', { totpSecret: ownerSecret })
-const receptionId = addStaff('reception@test.local', 'reception')
-addStaff('doctor@test.local', 'doctor', { doctorId: DOCTOR_ID })
+const ownerId = await addStaff('owner@test.local', 'owner', { totpSecret: ownerSecret })
+const receptionId = await addStaff('reception@test.local', 'reception')
+await addStaff('doctor@test.local', 'doctor', { doctorId: DOCTOR_ID })
 
 let ipSeq = 0
 /** Signs in a staff member without two-factor; each call is a fresh install and IP (rate limits). */
@@ -48,7 +48,7 @@ async function signIn(email: string, dev = device()) {
 async function signInOwner() {
   const first = await call(login, 'POST', '/api/v1/staff/auth/login', { body: { email: 'owner@test.local', password: TEST_PASSWORD, device: device() }, ip: `198.51.100.${++ipSeq}` })
   expect(first.data.status).toBe('mfa_required')
-  db.update(users).set({ totp_last_step: null }).where(eq(users.id, ownerId)).run()
+  await db.update(users).set({ totp_last_step: null }).where(eq(users.id, ownerId))
   const res = await call(mfaVerify, 'POST', '/api/v1/staff/auth/mfa/verify', {
     body: { mfa_ticket: first.data.mfa_ticket, code: totpCode(ownerSecret), device: device() },
   })
@@ -56,7 +56,7 @@ async function signInOwner() {
   return res.data.tokens as { access_token: string; refresh_token: string }
 }
 
-const sessionOf = (userId: string) => db.select().from(app_sessions).where(eq(app_sessions.user_id, userId)).all()
+const sessionOf = (userId: string) => db.select().from(app_sessions).where(eq(app_sessions.user_id, userId))
 
 afterEach(() => {
   vi.useRealTimers()
@@ -80,8 +80,8 @@ describe('sign-in', () => {
     const unknown = await call(login, 'POST', '/api/v1/staff/auth/login', { body: { email: 'nobody@test.local', password: TEST_PASSWORD, device: device() }, ip: '192.0.2.1' })
     expect(unknown.error?.code).toBe('invalid_credentials')
 
-    const id = addStaff('former@test.local', 'reception')
-    db.update(staff).set({ active: false }).where(eq(staff.user_id, id)).run()
+    const id = await addStaff('former@test.local', 'reception')
+    await db.update(staff).set({ active: false }).where(eq(staff.user_id, id))
     const inactive = await call(login, 'POST', '/api/v1/staff/auth/login', { body: { email: 'former@test.local', password: TEST_PASSWORD, device: device() }, ip: '192.0.2.1' })
     expect(inactive.status).toBe(403)
     expect(inactive.error?.code).toBe('no_access')
@@ -107,11 +107,11 @@ describe('sign-in', () => {
   })
 
   it('makes an owner without two-factor enrol, then signs them in at aal2', async () => {
-    const newOwnerId = addStaff('second-owner@test.local', 'owner')
+    const newOwnerId = await addStaff('second-owner@test.local', 'owner')
     expect(env.requireOwnerMfa).toBe(true)
     const first = await call(login, 'POST', '/api/v1/staff/auth/login', { body: { email: 'second-owner@test.local', password: TEST_PASSWORD, device: device() }, ip: '192.0.2.7' })
     expect(first.data.status).toBe('mfa_enroll_required')
-    expect(sessionOf(newOwnerId)).toHaveLength(0) // no session before two-factor
+    expect(await sessionOf(newOwnerId)).toHaveLength(0) // no session before two-factor
 
     const enrol = await call(mfaEnroll, 'POST', '/api/v1/staff/auth/mfa/enroll', { body: { mfa_ticket: first.data.mfa_ticket } })
     expect(enrol.status).toBe(200)
@@ -125,8 +125,8 @@ describe('sign-in', () => {
       body: { mfa_ticket: first.data.mfa_ticket, code: totpCode(enrol.data.secret), device: device() },
     })
     expect(verified.status).toBe(200)
-    expect(sessionOf(newOwnerId)[0].aal).toBe('aal2')
-    expect(db.select().from(users).where(eq(users.id, newOwnerId)).get()?.totp_confirmed_at).toBeTruthy()
+    expect((await sessionOf(newOwnerId))[0].aal).toBe('aal2')
+    expect((await db.select().from(users).where(eq(users.id, newOwnerId)))[0]?.totp_confirmed_at).toBeTruthy()
     const profile = await call(me, 'GET', '/api/v1/staff/me', { token: verified.data.tokens.access_token })
     expect(profile.data.permissions.settings).toBe(true)
 
@@ -182,8 +182,8 @@ describe('tokens', () => {
     const current = retry.data.tokens
 
     // Later, the old token again: someone copied it. The whole session ends.
-    const [session] = db.select().from(app_sessions).where(eq(app_sessions.refresh_hash, sha256(current.refresh_token))).all()
-    db.update(app_sessions).set({ refreshed_at: iso(Date.now() - 120_000) }).where(eq(app_sessions.id, session.id)).run()
+    const [session] = await db.select().from(app_sessions).where(eq(app_sessions.refresh_hash, sha256(current.refresh_token)))
+    await db.update(app_sessions).set({ refreshed_at: iso(Date.now() - 120_000) }).where(eq(app_sessions.id, session.id))
     const reused = await call(refresh, 'POST', '/api/v1/auth/refresh', { body: { refresh_token: t1.refresh_token } })
     expect(reused.status).toBe(401)
     expect(reused.error?.code).toBe('refresh_reused')
@@ -219,33 +219,33 @@ describe('tokens', () => {
 
 describe('rules shared with the admin panel', () => {
   it('signs out a deactivated staff member at once, and their refresh is refused', async () => {
-    const id = addStaff('leaver@test.local', 'reception')
+    const id = await addStaff('leaver@test.local', 'reception')
     const tokens = await signIn('leaver@test.local')
-    db.update(staff).set({ active: false }).where(eq(staff.user_id, id)).run()
+    await db.update(staff).set({ active: false }).where(eq(staff.user_id, id))
     expect((await call(me, 'GET', '/api/v1/staff/me', { token: tokens.access_token })).error?.code).toBe('session_revoked')
     expect((await call(refresh, 'POST', '/api/v1/auth/refresh', { body: { refresh_token: tokens.refresh_token } })).error?.code).toBe('session_revoked')
-    expect(sessionOf(id)[0].revoked_reason).toBe('staff_inactive')
+    expect((await sessionOf(id))[0].revoked_reason).toBe('staff_inactive')
   })
 
   it('ends sessions that started before a password change', async () => {
-    const id = addStaff('changer@test.local', 'reception')
+    const id = await addStaff('changer@test.local', 'reception')
     const tokens = await signIn('changer@test.local')
-    db.update(users).set({ password_changed_at: iso(Date.now() + 2000) }).where(eq(users.id, id)).run()
+    await db.update(users).set({ password_changed_at: iso(Date.now() + 2000) }).where(eq(users.id, id))
     expect((await call(me, 'GET', '/api/v1/staff/me', { token: tokens.access_token })).error?.code).toBe('session_revoked')
   })
 
   it('revokes every session of a staff member (deactivation, password change)', async () => {
-    const id = addStaff('two-phones@test.local', 'reception')
+    const id = await addStaff('two-phones@test.local', 'reception')
     await signIn('two-phones@test.local')
     await signIn('two-phones@test.local')
-    expect(revokeStaffAppSessions(id, 'deactivated')).toBe(2)
-    expect(sessionOf(id).every((s) => s.revoked_reason === 'deactivated')).toBe(true)
+    expect(await revokeStaffAppSessions(id, 'deactivated')).toBe(2)
+    expect((await sessionOf(id)).every((s) => s.revoked_reason === 'deactivated')).toBe(true)
   })
 
   it('asks for a new sign-in once two-factor is set up after this phone signed in', async () => {
-    const id = addStaff('late-mfa@test.local', 'reception')
+    const id = await addStaff('late-mfa@test.local', 'reception')
     const tokens = await signIn('late-mfa@test.local')
-    db.update(users).set({ totp_secret: newTotpSecret(), totp_confirmed_at: iso() }).where(eq(users.id, id)).run()
+    await db.update(users).set({ totp_secret: newTotpSecret(), totp_confirmed_at: iso() }).where(eq(users.id, id))
     const res = await call(me, 'GET', '/api/v1/staff/me', { token: tokens.access_token })
     expect(res.status).toBe(403)
     expect(res.error?.code).toBe('mfa_required')
@@ -264,7 +264,7 @@ describe('rules shared with the admin panel', () => {
 
 describe('devices', () => {
   it('lists your phones, signs one out, and lets only the owner sign out someone else', async () => {
-    const id = addStaff('devices@test.local', 'reception')
+    const id = await addStaff('devices@test.local', 'reception')
     const phoneA = await signIn('devices@test.local')
     await signIn('devices@test.local')
     const list = await call(listDevices, 'GET', '/api/v1/staff/devices', { token: phoneA.access_token })
@@ -280,11 +280,11 @@ describe('devices', () => {
     expect((await call(listDevices, 'GET', '/api/v1/staff/devices', { token: phoneA.access_token })).data.devices).toHaveLength(1)
 
     const owner = await signInOwner()
-    const current = sessionOf(id).find((s) => !s.revoked_at)!
+    const current = (await sessionOf(id)).find((s) => !s.revoked_at)!
     const byOwner = await call(revokeDevice, 'DELETE', `/api/v1/staff/devices/${current.id}`, { token: owner.access_token, params: { id: current.id } })
     expect(byOwner.status).toBe(200)
     expect((await call(me, 'GET', '/api/v1/staff/me', { token: phoneA.access_token })).error?.code).toBe('session_revoked')
-    const entry = db.select().from(audit_log).where(and(eq(audit_log.action, 'staff.app_session_revoke'), eq(audit_log.actor_id, ownerId))).get()
+    const entry = (await db.select().from(audit_log).where(and(eq(audit_log.action, 'staff.app_session_revoke'), eq(audit_log.actor_id, ownerId))))[0]
     expect(entry?.entity_id).toBe(id)
   })
 
@@ -294,7 +294,7 @@ describe('devices', () => {
     const token = 'ExponentPushToken[test-123]'
     expect((await call(pushToken, 'PUT', '/api/v1/staff/push-token', { token: a.access_token, body: { push_token: token } })).data).toEqual({ push_token: token, push_enabled: true, prefs: {} })
     await call(pushToken, 'PUT', '/api/v1/staff/push-token', { token: b.access_token, body: { push_token: token, enabled: false } })
-    const holders = db.select().from(app_sessions).where(eq(app_sessions.push_token, token)).all()
+    const holders = await db.select().from(app_sessions).where(eq(app_sessions.push_token, token))
     expect(holders).toHaveLength(1)
     expect(holders[0].push_enabled).toBe(false)
   })

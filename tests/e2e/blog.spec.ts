@@ -152,8 +152,8 @@ test.describe('SEO files and cron', () => {
     const slug = `e2e-scheduled-${Date.now()}`
     await sql(
       `insert into blog_posts (slug, locale, title, content_html, content_text, status, published_at)
-       values (?, 'en', 'E2E scheduled post', '<p>Scheduled</p>', 'Scheduled', 'scheduled', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 minute'))`,
-      [slug],
+       values (?, 'en', 'E2E scheduled post', '<p>Scheduled</p>', 'Scheduled', 'scheduled', ?)`,
+      [slug, new Date(Date.now() - 60_000).toISOString()],
     )
     try {
       const res = await request.post('/api/cron/publish-scheduled', { headers: { Authorization: `Bearer ${CRON_SECRET}` } })

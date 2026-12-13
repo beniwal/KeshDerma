@@ -1,5 +1,9 @@
 # Handover: build status
 
+> **Since December 2026 the database is MySQL 8, not SQLite** (branch `mysql`; see
+> [deploy/MYSQL-CUTOVER.md](../deploy/MYSQL-CUTOVER.md) and [ARCHITECTURE.md](ARCHITECTURE.md)). The
+> SQLite details below are kept as a record of that time.
+
 Last updated 14 Nov 2026. All six workstreams are finished and integrated. This file records how the build was verified, what each workstream built, and what is still needed before launch. The approved plan is in `~/.claude/plans/https-www-keshayurved-com-https-www-arog-misty-gosling.md`. Architecture rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Verification on 14 Nov (after the move from Supabase to SQLite)

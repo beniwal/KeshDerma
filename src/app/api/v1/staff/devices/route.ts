@@ -6,7 +6,7 @@ import { listStaffDevices } from '@/lib/auth/app-sessions'
 /** The phones signed in to the admin app as this staff member. */
 export const GET = withApi({ auth: 'staff' }, async ({ staff, session }) => {
   const response: StaffDevicesResponse = {
-    devices: listStaffDevices(staff.id).map((d) => ({
+    devices: (await listStaffDevices(staff.id)).map((d) => ({
       id: d.id,
       device_name: d.device_name,
       platform: d.platform,

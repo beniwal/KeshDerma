@@ -6,6 +6,6 @@ import { revokeByRefreshToken } from '@/lib/auth/app-sessions'
 /** Signs this install out. Takes the refresh token, so it works even after the access token expired. */
 export const POST = withApi({ auth: 'none' }, async ({ body }) => {
   const input = parse(logoutRequest, body)
-  revokeByRefreshToken(input.refresh_token, 'logout')
+  await revokeByRefreshToken(input.refresh_token, 'logout')
   return ok({ signed_out: true })
 })

@@ -1,7 +1,7 @@
 name: Check
 
-# Lint, type-check, and unit and database tests (the database tests use a
-# throwaway SQLite file). Runs on pull requests, and the deploy workflow calls
+# Lint, type-check, and unit and database tests (the database tests create
+# throwaway databases on the MySQL service below). Runs on pull requests, and the deploy workflow calls
 # it first, so a commit that fails here never reaches the server, where its
 # migrations would already run before the build failed.
 on:
@@ -15,8 +15,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root
+          MYSQL_DATABASE: keshderma
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     env:
       NEXT_TELEMETRY_DISABLED: 1
+      # Each test file creates and drops its own keshderma_t_* database with these credentials.
+      DATABASE_URL: mysql://root:ci-root@127.0.0.1:3306/keshderma
     steps:
       - uses: actions/checkout@v7
       # Reads the pnpm version from packageManager in package.json.

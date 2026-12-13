@@ -18,7 +18,7 @@ const BRAND = { kesh: 'Kesh · hair', derma: 'Derma · skin', both: 'Hair & skin
 
 export default async function ResultsAdminPage() {
   await requireRole('results')
-  const rows = db
+  const rows = await db
     .select({
       id: results_cases.id,
       brand: results_cases.brand,
@@ -39,7 +39,6 @@ export default async function ResultsAdminPage() {
     })
     .from(results_cases)
     .orderBy(desc(results_cases.published), asc(results_cases.sort), desc(results_cases.updated_at))
-    .all()
   const conditions = await listContent('condition', 'en').catch(() => [])
   const conditionTitle = new Map(conditions.map((c) => [c.slug, c.title]))
   const thumbs = await Promise.all(rows.map((r) => (r.after_private_path ? signedPrivateUrl(r.after_private_path, 600) : null)))

@@ -45,7 +45,7 @@ export async function POST(request: Request, ctx: RouteContext<'/admin/results/[
   if (typeof kind !== 'string' || !Object.hasOwn(KINDS, kind)) return json(400, { error: 'Unknown upload type.' })
   if (!(file instanceof File) || file.size === 0) return json(400, { error: 'Choose a file to upload.' })
 
-  const row = db
+  const [row] = await db
     .select({
       id: results_cases.id,
       published: results_cases.published,
@@ -56,7 +56,6 @@ export async function POST(request: Request, ctx: RouteContext<'/admin/results/[
     })
     .from(results_cases)
     .where(eq(results_cases.id, id))
-    .get()
   if (!row) return json(404, { error: 'This case no longer exists.' })
   if (row.consent_withdrawn_at) return json(409, { error: 'Consent was withdrawn for this case, so it is locked.' })
   if (kind !== 'consent' && row.published) return json(409, { error: 'Unpublish the case before replacing its photos.' })
@@ -73,7 +72,7 @@ export async function POST(request: Request, ctx: RouteContext<'/admin/results/[
   const previous = row[column]
   const patch: CaseUpdate = kind === 'before' ? { before_private_path: path } : kind === 'after' ? { after_private_path: path } : { consent_doc_path: path }
   try {
-    db.update(results_cases).set(patch).where(eq(results_cases.id, id)).run()
+    await db.update(results_cases).set(patch).where(eq(results_cases.id, id))
   } catch (err) {
     await removePrivate([path])
     return json(500, { error: `Could not save: ${err instanceof Error ? err.message : String(err)}` })

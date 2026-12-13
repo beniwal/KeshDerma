@@ -22,7 +22,7 @@ export default async function ResultsCasePage({ params }: PageProps<'/admin/resu
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
 
-  const c = db
+  const [c] = await db
     .select({
       id: results_cases.id,
       brand: results_cases.brand,
@@ -46,7 +46,6 @@ export default async function ResultsCasePage({ params }: PageProps<'/admin/resu
     })
     .from(results_cases)
     .where(eq(results_cases.id, id))
-    .get()
   if (!c) notFound()
   const conditions = await listContent('condition', 'en').catch(() => [])
 

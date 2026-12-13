@@ -29,8 +29,8 @@ export function itemLabelFor(key: string): string {
 }
 
 /** Current and original values for a set of units, in both languages. */
-export function valuesFor(units: Unit[]): { initial: LocaleValues; originals: LocaleValues; edited: Set<string> } {
-  const rows = siteTextRows()
+export async function valuesFor(units: Unit[]): Promise<{ initial: LocaleValues; originals: LocaleValues; edited: Set<string> }> {
+  const rows = await siteTextRows()
   const stored = new Map(rows.map((r) => [`${r.locale}:${r.key}`, r.value as Json]))
   const initial: LocaleValues = { en: {}, hi: {} }
   const originals: LocaleValues = { en: {}, hi: {} }
@@ -52,8 +52,8 @@ export function editorUnits(section: TextSection): EditorUnit[] {
 }
 
 /** Edited units per section id, for the index. */
-export function editedCounts(): Map<string, number> {
-  const keys = new Set(siteTextRows().map((r) => r.key))
+export async function editedCounts(): Promise<Map<string, number>> {
+  const keys = new Set((await siteTextRows()).map((r) => r.key))
   const counts = new Map<string, number>()
   for (const key of keys) {
     const [group, name] = key.split('.')
@@ -73,9 +73,9 @@ function flatText(v: unknown): string {
 export type SearchHit = { section: TextSection; unit: Unit; label: string; snippet: string }
 
 /** Units whose label, key or current text (either language) contains the query. */
-export function searchText(sections: readonly TextSection[], query: string, limit = 60): SearchHit[] {
+export async function searchText(sections: readonly TextSection[], query: string, limit = 60): Promise<SearchHit[]> {
   const q = query.toLowerCase()
-  const stored = new Map(siteTextRows().map((r) => [`${r.locale}:${r.key}`, r.value]))
+  const stored = new Map((await siteTextRows()).map((r) => [`${r.locale}:${r.key}`, r.value]))
   const hits: SearchHit[] = []
   for (const section of sections) {
     for (const unit of section.units) {

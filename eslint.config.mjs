@@ -5,6 +5,19 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Every database call returns a Promise (MySQL). A forgotten `await` would let a request carry on
+  // before its write happened, or swallow its error: make that a lint error.
+  {
+    files: ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "tests/**/*.ts"],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      // Async handlers on JSX props (onClick={async () => …}, form actions) are fine.
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+    },
+  },
   // The /api/v1 contract is shared with the mobile apps as plain files: zod and each other only.
   {
     files: ["src/lib/api/v1/contract/**"],

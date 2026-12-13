@@ -1,6 +1,7 @@
 import 'server-only'
 import { eq } from 'drizzle-orm'
 import { db, staff, users, type STAFF_ROLES } from '@/lib/db'
+import type { Conn } from '@/lib/db/connection'
 import { env } from '@/lib/env'
 
 /**
@@ -55,10 +56,11 @@ export function can(user: Pick<StaffUser, 'role'>, permission: Permission): bool
 
 /**
  * The active staff member behind a session, or null when the login is deactivated, gone, or the
- * session was issued before the last password change. `issuedAt` is in seconds.
+ * session was issued before the last password change. `issuedAt` is in seconds. Pass `conn` when
+ * called inside a transaction.
  */
-export function loadStaff(uid: string, session: { aal: 'aal1' | 'aal2'; issuedAt: number }): LoadedStaff | null {
-  const row = db
+export async function loadStaff(uid: string, session: { aal: 'aal1' | 'aal2'; issuedAt: number }, conn: Conn = db): Promise<LoadedStaff | null> {
+  const [row] = await conn
     .select({
       email: staff.email,
       full_name: staff.full_name,
@@ -71,7 +73,6 @@ export function loadStaff(uid: string, session: { aal: 'aal1' | 'aal2'; issuedAt
     .from(staff)
     .innerJoin(users, eq(users.id, staff.user_id))
     .where(eq(staff.user_id, uid))
-    .get()
   if (!row || !row.active) return null
   // A password change signs out every session issued before it.
   if (row.password_changed_at && session.issuedAt < Math.floor(Date.parse(row.password_changed_at) / 1000)) return null

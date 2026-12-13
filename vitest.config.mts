@@ -12,9 +12,11 @@ export default defineConfig({
     },
   },
   test: {
-    // Database tests run against a throwaway SQLite file each (tests/support/db.ts): no services needed.
+    // Database tests run against throwaway MySQL databases (tests/support/mysql.ts) on the server in
+    // DATABASE_URL (.env.local locally, a service container in CI).
     include: ['tests/unit/**/*.test.ts', 'tests/db/**/*.test.ts'],
-    // Points DATA_DIR at a temporary folder before anything opens the app database.
+    // Points DATA_DIR at a temporary folder and DATABASE_URL at a throwaway database before anything
+    // opens the app database.
     setupFiles: ['tests/support/setup.ts'],
     environment: 'node',
     testTimeout: 20_000,

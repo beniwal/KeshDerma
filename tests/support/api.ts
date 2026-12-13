@@ -37,7 +37,7 @@ let ipSeq = 0
  * Signs a staff member in to the admin app (TEST_PASSWORD from app-db.ts) and returns the access
  * token. Pass the TOTP secret for accounts with two-factor. Each call uses a new IP and install.
  */
-export async function signInStaff(email: string, opts: { password: string; totpSecret?: string; resetTotpStep?: () => void }): Promise<string> {
+export async function signInStaff(email: string, opts: { password: string; totpSecret?: string; resetTotpStep?: () => Promise<unknown> }): Promise<string> {
   const { POST: login } = await import('@/app/api/v1/staff/auth/login/route')
   const ip = `198.18.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`
   const first = await call(login, 'POST', '/api/v1/staff/auth/login', { body: { email, password: opts.password, device: device() }, ip })
@@ -45,7 +45,7 @@ export async function signInStaff(email: string, opts: { password: string; totpS
   if (first.data?.status !== 'mfa_required' || !opts.totpSecret) throw new Error(`Sign-in for ${email} failed: ${JSON.stringify(first.error ?? first.data)}`)
   const { POST: verify } = await import('@/app/api/v1/staff/auth/mfa/verify/route')
   const { totpCode } = await import('@/lib/auth/totp')
-  opts.resetTotpStep?.()
+  await opts.resetTotpStep?.()
   const res = await call(verify, 'POST', '/api/v1/staff/auth/mfa/verify', { body: { mfa_ticket: first.data.mfa_ticket, code: totpCode(opts.totpSecret), device: device() }, ip })
   if (res.status !== 200) throw new Error(`Two-factor for ${email} failed: ${JSON.stringify(res.error)}`)
   return res.data.tokens.access_token

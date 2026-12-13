@@ -1,4 +1,5 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { and, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm'
 import { db, app_sessions, notification_log } from '@/lib/db'
 import { iso } from '@/lib/db/time'
@@ -40,30 +41,31 @@ function headers(): Record<string, string> {
 }
 
 /** A token Expo no longer accepts belongs to an uninstalled app or a phone with notifications off. */
-function forgetToken(sessionId: string, token: string): void {
-  db.update(app_sessions).set({ push_token: null }).where(and(eq(app_sessions.id, sessionId), eq(app_sessions.push_token, token))).run()
+async function forgetToken(sessionId: string, token: string): Promise<void> {
+  await db
+    .update(app_sessions)
+    .set({ push_token: null })
+    .where(and(eq(app_sessions.id, sessionId), eq(app_sessions.push_token, token)))
 }
 
 /** Sends the messages (in batches of 100) and logs each one. Never throws. */
 export async function sendPush(messages: PushMessage[]): Promise<void> {
   for (let i = 0; i < messages.length; i += BATCH) {
     const batch = messages.slice(i, i + BATCH)
-    const logIds = batch.map(
-      (m) =>
-        db
-          .insert(notification_log)
-          .values({
-            channel: 'push',
-            template: m.template,
-            recipient: m.recipient,
-            appointment_id: m.appointmentId ?? null,
-            payment_id: m.paymentId ?? null,
-            status: 'queued',
-            attempts: 1,
-            payload: { title: m.title, body: m.body, data: m.data ?? {}, session_id: m.sessionId },
-          })
-          .returning({ id: notification_log.id })
-          .get().id,
+    // One log row per message, written in one statement; the ids are generated here.
+    const logIds = batch.map(() => randomUUID())
+    await db.insert(notification_log).values(
+      batch.map((m, j) => ({
+        id: logIds[j],
+        channel: 'push' as const,
+        template: m.template,
+        recipient: m.recipient,
+        appointment_id: m.appointmentId ?? null,
+        payment_id: m.paymentId ?? null,
+        status: 'queued' as const,
+        attempts: 1,
+        payload: { title: m.title, body: m.body, data: m.data ?? {}, session_id: m.sessionId },
+      })),
     )
     let tickets: Ticket[] = []
     let failure: string | null = null
@@ -81,15 +83,15 @@ export async function sendPush(messages: PushMessage[]): Promise<void> {
       failure = err instanceof Error ? err.message : String(err)
     }
 
-    batch.forEach((m, j) => {
+    for (const [j, m] of batch.entries()) {
       const ticket = tickets[j]
       const update =
         ticket?.status === 'ok'
           ? { status: 'sent' as const, provider_message_id: ticket.id, error: null }
           : { status: 'failed' as const, error: failure ?? (ticket?.status === 'error' ? (ticket.details?.error ?? ticket.message ?? 'Rejected') : 'No ticket') }
-      db.update(notification_log).set(update).where(eq(notification_log.id, logIds[j])).run()
-      if (ticket?.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') forgetToken(m.sessionId, m.token)
-    })
+      await db.update(notification_log).set(update).where(eq(notification_log.id, logIds[j]))
+      if (ticket?.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') await forgetToken(m.sessionId, m.token)
+    }
     if (failure) console.error('[push] send failed', failure)
   }
 }
@@ -101,7 +103,7 @@ type Receipt = { status: 'ok' } | { status: 'error'; message?: string; details?:
  * or failed. Called by /api/cron/push-receipts. Returns how many it updated.
  */
 export async function checkPushReceipts(now = Date.now()): Promise<number> {
-  const rows = db
+  const rows = await db
     .select({ id: notification_log.id, ticket: notification_log.provider_message_id, payload: notification_log.payload })
     .from(notification_log)
     .where(
@@ -114,7 +116,6 @@ export async function checkPushReceipts(now = Date.now()): Promise<number> {
       ),
     )
     .limit(1000)
-    .all()
   if (!rows.length) return 0
   const res = await fetch(RECEIPTS_URL, {
     method: 'POST',
@@ -131,17 +132,17 @@ export async function checkPushReceipts(now = Date.now()): Promise<number> {
     if (!receipt) continue
     if (receipt.status === 'ok') delivered.push(row.id)
     else {
-      db.update(notification_log)
+      await db
+        .update(notification_log)
         .set({ status: 'failed', error: receipt.details?.error ?? receipt.message ?? 'Not delivered' })
         .where(eq(notification_log.id, row.id))
-        .run()
       const payload = row.payload as { session_id?: string } | null
       if (receipt.details?.error === 'DeviceNotRegistered' && payload?.session_id) {
-        db.update(app_sessions).set({ push_token: null }).where(eq(app_sessions.id, payload.session_id)).run()
+        await db.update(app_sessions).set({ push_token: null }).where(eq(app_sessions.id, payload.session_id))
       }
     }
     updated++
   }
-  if (delivered.length) db.update(notification_log).set({ status: 'delivered' }).where(inArray(notification_log.id, delivered)).run()
+  if (delivered.length) await db.update(notification_log).set({ status: 'delivered' }).where(inArray(notification_log.id, delivered))
   return updated
 }

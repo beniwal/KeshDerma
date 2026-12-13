@@ -9,12 +9,12 @@ export const instant = false
 
 export default async function TurnstileSettingsPage() {
   await requireRole('settings')
-  const plain = readStoredIntegration('turnstile') ?? envIntegration('turnstile')
-  const config = getTurnstileConfig()
+  const plain = (await readStoredIntegration('turnstile')) ?? envIntegration('turnstile')
+  const config = await getTurnstileConfig()
   return (
     <>
       <BackLink />
-      <TurnstileForm values={{ siteKey: plain.siteKey }} secrets={secretStatus('turnstile')} source={config.source} active={turnstileConfigured(config)} />
+      <TurnstileForm values={{ siteKey: plain.siteKey }} secrets={await secretStatus('turnstile')} source={config.source} active={await turnstileConfigured(config)} />
     </>
   )
 }

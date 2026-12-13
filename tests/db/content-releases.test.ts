@@ -13,7 +13,7 @@ import { contentBodySchema, pageFieldsSchema } from '@/components/content/schema
 import { withCity } from '@/lib/seo/metadata'
 import { createTestDb } from '../support/db'
 
-const db = createTestDb()
+const db = await createTestDb()
 const release = RELEASES[0]
 const allIds = RELEASES.map((r) => r.id)
 const newPages = release.newPages ?? []
@@ -48,62 +48,61 @@ describe('release content', () => {
     }
   }
 
-  it('links only to pages that exist', () => {
-    const existing = new Set(db.select({ slug: content_pages.slug }).from(content_pages).all().map((r) => r.slug))
+  it('links only to pages that exist', async () => {
+    const existing = new Set((await db.select({ slug: content_pages.slug }).from(content_pages)).map((r) => r.slug))
     for (const p of newPages) existing.add(p.slug)
     for (const p of newPages) for (const slug of p.related_slugs) expect(existing, `${p.slug} → ${slug}`).toContain(slug)
   })
 })
 
 describe('applyContentReleases', () => {
-  it('applies the release once', () => {
-    expect(applyContentReleases(db)).toEqual(allIds)
-    expect(applyContentReleases(db)).toEqual([])
+  it('applies the release once', async () => {
+    expect(await applyContentReleases(db)).toEqual(allIds)
+    expect(await applyContentReleases(db)).toEqual([])
 
-    const doctor = db.select().from(doctors).get()!
-    expect(doctor.name.en).toBe('Dr. Devendra Singh')
-    expect(doctor.photo_url).toMatch(/^\/images\/doctor\//)
+    const [doctor] = await db.select().from(doctors)
+    expect(doctor!.name.en).toBe('Dr. Devendra Singh')
+    expect(doctor!.photo_url).toMatch(/^\/images\/doctor\//)
 
-    for (const svc of db.select().from(services).where(eq(services.show_online, true)).all()) expect(svc.modes).toEqual(['video'])
+    for (const svc of await db.select().from(services).where(eq(services.show_online, true))) expect(svc.modes).toEqual(['video'])
 
-    const urticaria = db
+    const urticaria = await db
       .select()
       .from(content_pages)
       .where(and(eq(content_pages.slug, 'urticaria'), eq(content_pages.type, 'condition')))
-      .all()
     expect(urticaria.map((p) => p.locale).sort()).toEqual(['en', 'hi'])
     expect(urticaria.every((p) => p.status === 'published' && p.needs_review)).toBe(true)
 
-    const hairFall = db.select().from(content_pages).where(eq(content_pages.slug, 'hair-fall')).all()
+    const hairFall = await db.select().from(content_pages).where(eq(content_pages.slug, 'hair-fall'))
     for (const row of hairFall) {
       const view = (row.body as { ayurvedaView: string[] }).ayurvedaView
       expect(view.filter((p) => p === pagePatches['hair-fall'][row.locale]).length).toBe(1)
     }
 
     // Online only: no page or post still talks of in-clinic care, clinic visits or paying at the clinic.
-    const stored = JSON.stringify([db.select().from(content_pages).all(), db.select().from(blog_posts).all()])
+    const stored = JSON.stringify([await db.select().from(content_pages), await db.select().from(blog_posts)])
     for (const phrase of ['in-clinic', 'In-clinic', 'pay at the clinic', 'visit the clinic', 'arrive a little before', 'follow-up visits', 'क्लिनिक में मुख लेप', 'क्लिनिक पर भुगतान', 'क्लिनिक आना']) {
       expect(stored, phrase).not.toContain(phrase)
     }
 
-    const recorded = db.select().from(settings).where(eq(settings.key, 'content_releases')).get()
+    const [recorded] = await db.select().from(settings).where(eq(settings.key, 'content_releases'))
     expect(recorded?.value).toEqual(allIds)
   })
 
-  it('never overwrites a doctor that staff have edited', () => {
-    db.update(doctors).set({ name: { en: 'Dr. Devendra', hi: 'डॉ. देवेंद्र' }, photo_url: null }).run()
-    db.update(settings).set({ value: [] }).where(eq(settings.key, 'content_releases')).run()
-    db.update(doctors).set({ name: { en: 'Dr. D. Singh (edited)' } }).run()
-    applyContentReleases(db)
-    expect(db.select().from(doctors).get()!.name.en).toBe('Dr. D. Singh (edited)')
+  it('never overwrites a doctor that staff have edited', async () => {
+    await db.update(doctors).set({ name: { en: 'Dr. Devendra', hi: 'डॉ. देवेंद्र' }, photo_url: null })
+    await db.update(settings).set({ value: [] }).where(eq(settings.key, 'content_releases'))
+    await db.update(doctors).set({ name: { en: 'Dr. D. Singh (edited)' } })
+    await applyContentReleases(db)
+    expect((await db.select().from(doctors))[0]!.name.en).toBe('Dr. D. Singh (edited)')
   })
 
-  it("sets the clinic's number only over the placeholder", () => {
-    const clinicRow = () => db.select().from(settings).where(eq(settings.key, 'clinic')).get()!.value as { phone: string; whatsapp: string }
+  it("sets the clinic's number only over the placeholder", async () => {
+    const clinicRow = async () => (await db.select().from(settings).where(eq(settings.key, 'clinic')))[0]!.value as { phone: string; whatsapp: string }
     const contact = RELEASES.find((r) => r.clinicContact)!
-    db.update(settings).set({ value: { ...clinicRow(), phone: PLACEHOLDER_PHONE, whatsapp: '+919811122233' } }).where(eq(settings.key, 'clinic')).run()
-    expect(applyContentReleases(db, [{ ...contact, id: 'contact-test' }])).toEqual(['contact-test'])
-    expect(clinicRow().phone).toBe('+919667112306')
-    expect(clinicRow().whatsapp).toBe('+919811122233')
+    await db.update(settings).set({ value: { ...(await clinicRow()), phone: PLACEHOLDER_PHONE, whatsapp: '+919811122233' } }).where(eq(settings.key, 'clinic'))
+    expect(await applyContentReleases(db, [{ ...contact, id: 'contact-test' }])).toEqual(['contact-test'])
+    expect((await clinicRow()).phone).toBe('+919667112306')
+    expect((await clinicRow()).whatsapp).toBe('+919811122233')
   })
 })

@@ -65,7 +65,7 @@ async function getContentSitemap(): Promise<{ path: string; locales: Locale[]; l
   'use cache'
   cacheLife('hours')
   cacheTag(TAGS.contentPages)
-  const rows = db
+  const rows = await db
     .select({
       type: content_pages.type,
       slug: content_pages.slug,
@@ -75,7 +75,6 @@ async function getContentSitemap(): Promise<{ path: string; locales: Locale[]; l
     })
     .from(content_pages)
     .where(eq(content_pages.status, 'published'))
-    .all()
   const byPath = new Map<string, { path: string; locales: Locale[]; lastModified: string; image: string | null }>()
   for (const row of rows) {
     if (!(locales as readonly string[]).includes(row.locale)) continue

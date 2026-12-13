@@ -11,7 +11,7 @@ export const instant = false
 export default async function SetPasswordPage({ searchParams }: PageProps<'/admin/set-password'>) {
   const { token } = await searchParams
   const value = typeof token === 'string' ? token : ''
-  const link = peekAuthLink(value)
+  const link = await peekAuthLink(value)
   if (!link) {
     return (
       <AuthCard title="This link has expired" subtitle="Invitation links work for 72 hours and reset links for one hour, and each works once.">

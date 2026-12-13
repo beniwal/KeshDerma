@@ -10,7 +10,7 @@ import { cancelReviewBookings, purgeAppData } from '@/lib/api/v1/maintenance'
 export async function POST(request: Request) {
   if (!isCronAuthorized(request)) return unauthorized()
   try {
-    const removed = purgeAppData()
+    const removed = await purgeAppData()
     const reviewBookingsCancelled = await cancelReviewBookings()
     return Response.json({ ok: true, removed, review_bookings_cancelled: reviewBookingsCancelled }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {

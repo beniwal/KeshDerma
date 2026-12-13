@@ -23,7 +23,7 @@ const ROLE_HELP: Record<string, string> = {
 export default async function StaffPage() {
   const me = await requireRole('settings')
   // Only what the screen needs from users: never the password hash or two-factor secrets.
-  const staff = db
+  const staff = await db
     .select({
       user_id: staffTable.user_id,
       full_name: staffTable.full_name,
@@ -38,10 +38,9 @@ export default async function StaffPage() {
     .from(staffTable)
     .innerJoin(users, eq(users.id, staffTable.user_id))
     .orderBy(desc(staffTable.active), asc(staffTable.full_name))
-    .all()
-  const doctors = db.select({ id: doctorsTable.id, name: doctorsTable.name }).from(doctorsTable).orderBy(asc(doctorsTable.sort)).all()
+  const doctors = await db.select({ id: doctorsTable.id, name: doctorsTable.name }).from(doctorsTable).orderBy(asc(doctorsTable.sort))
   const doctorOptions = doctors.map((d) => ({ id: d.id, name: tx(d.name, 'en') }))
-  const devices = listStaffDevices()
+  const devices = await listStaffDevices()
 
   return (
     <div className="space-y-6">

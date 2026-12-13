@@ -6,6 +6,7 @@ import { format } from '@/i18n/translate'
 import { count, eq } from 'drizzle-orm'
 import { db, appointments, testimonials } from '@/lib/db'
 import { errorMessage } from '@/lib/db/errors'
+import { withTx } from '@/lib/db/tx'
 import { guardPublicForm } from '@/lib/security/guard'
 import { getClinic } from '@/lib/settings'
 import { env } from '@/lib/env'
@@ -34,7 +35,7 @@ type Brand = 'kesh' | 'derma' | 'both'
 export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promise<FeedbackState> {
   const rawLocale = fd.get('locale')
   const locale: Locale = isLocale(rawLocale) ? rawLocale : 'en'
-  const t = dictionaryFor(locale)
+  const t = await dictionaryFor(locale)
   const e = t.feedback.form.errors
   const forms = t.common.forms
   const at = Date.now()
@@ -75,14 +76,20 @@ export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promis
     })
     if (data) {
       visit = { id: data.id, patientId: data.patient_id, patientName: data.patient?.name ?? null, brand: data.service?.brand ?? 'both' }
-      const linked = db.select({ n: count() }).from(testimonials).where(eq(testimonials.appointment_id, data.id)).get()!.n
-      if (linked > 0) return { ok: false, error: e.duplicate, at }
     }
   }
 
+  // One feedback per visit: the visit's appointment row is locked while checking and inserting,
+  // so two submissions for the same visit cannot both get in.
+  let duplicate = false
   try {
-    db.insert(testimonials)
-      .values({
+    duplicate = await withTx(db, async (t) => {
+      if (visit) {
+        await t.select({ id: appointments.id }).from(appointments).where(eq(appointments.id, visit.id)).for('update')
+        const [linked] = await t.select({ n: count() }).from(testimonials).where(eq(testimonials.appointment_id, visit.id))
+        if ((linked?.n ?? 0) > 0) return true
+      }
+      await t.insert(testimonials).values({
         patient_name: visit?.patientName ?? input.displayName,
         display_name: input.displayName,
         city: input.city || null,
@@ -96,11 +103,13 @@ export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promis
         patient_id: visit?.patientId ?? null,
         appointment_id: visit?.id ?? null,
       })
-      .run()
+      return false
+    })
   } catch (err) {
     console.error('[feedback] insert failed', errorMessage(err))
     return { ok: false, error: forms.genericError, at }
   }
+  if (duplicate) return { ok: false, error: e.duplicate, at }
 
   const followUp = input.rating <= 2
   if (followUp) {
@@ -114,7 +123,7 @@ export async function submitFeedback(_prev: FeedbackState, fd: FormData): Promis
           `Please follow up: ${env.siteUrl}/admin/feedback`,
         ].join(' · ')
         await pushToStaff({ kind: 'feedback', title: 'Low rating', body: `${input.rating}/5 from ${input.displayName}${input.ref ? ` · visit ${input.ref}` : ''}`, appointmentId: visit?.id ?? null })
-        await notifyWhatsApp(receptionWhatsapp() ?? clinic.whatsapp, 'staff_alert', [alert.slice(0, 900)], {
+        await notifyWhatsApp((await receptionWhatsapp()) ?? clinic.whatsapp, 'staff_alert', [alert.slice(0, 900)], {
           appointmentId: visit?.id ?? null,
         })
       } catch (err) {

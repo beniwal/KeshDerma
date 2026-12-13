@@ -8,7 +8,7 @@ import { beginMfaEnrollment } from '@/lib/auth/mfa'
 export const POST = withApi({ auth: 'none' }, async ({ body }) => {
   const input = parse(mfaEnrollRequest, body)
   const user = await staffFromMfaTicket(input.mfa_ticket)
-  const result = beginMfaEnrollment(user)
+  const result = await beginMfaEnrollment(user)
   if (!result.ok) throw new ApiError(409, 'already_enrolled', result.error)
   const response: MfaEnrollResponse = { secret: result.secret, otpauth_uri: result.uri }
   return ok(response)

@@ -15,7 +15,7 @@ export default async function EditServicePage({ params }: PageProps<'/admin/serv
   const user = await requireRole('services')
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
-  const s = db.select().from(services).where(eq(services.id, id)).get()
+  const [s] = await db.select().from(services).where(eq(services.id, id))
   if (!s) notFound()
   const canEdit = can(user, 'servicesEdit')
   const hi = (v: unknown) => (isI18nText(v) ? (v.hi ?? '') : '')

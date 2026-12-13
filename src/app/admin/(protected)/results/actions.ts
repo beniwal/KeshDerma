@@ -1,4 +1,5 @@
 'use server'
+import { randomUUID } from 'node:crypto'
 import { revalidatePath, updateTag } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { eq } from 'drizzle-orm'
@@ -39,7 +40,8 @@ const CASE_COLUMNS = {
 }
 
 async function loadCase(id: string) {
-  return db.select(CASE_COLUMNS).from(results_cases).where(eq(results_cases.id, id)).get() ?? null
+  const [row] = await db.select(CASE_COLUMNS).from(results_cases).where(eq(results_cases.id, id))
+  return row ?? null
 }
 
 function refresh(id?: string, publicChange = false) {
@@ -104,11 +106,8 @@ export async function createCase(_prev: ActionState, fd: FormData): Promise<Acti
   const user = await requireRole('results')
   const r = readDetails(fd)
   if ('error' in r) return r.error!
-  const data = db
-    .insert(results_cases)
-    .values({ ...r.row, created_by: user.id })
-    .returning({ id: results_cases.id })
-    .get()
+  const data = { id: randomUUID() }
+  await db.insert(results_cases).values({ ...r.row, id: data.id, created_by: user.id })
   await audit(user, 'results.create', 'results_case', data.id, { after: r.row })
   refresh()
   redirect(`/admin/results/${data.id}`)
@@ -122,7 +121,7 @@ export async function updateCaseDetails(_prev: ActionState, fd: FormData): Promi
   if (!before) return failure('This case no longer exists.')
   const r = readDetails(fd)
   if ('error' in r) return r.error!
-  db.update(results_cases).set(r.row).where(eq(results_cases.id, id.data)).run()
+  await db.update(results_cases).set(r.row).where(eq(results_cases.id, id.data))
   await audit(user, 'results.edit', 'results_case', id.data, {
     before: { brand: before.brand, condition_slug: before.condition_slug, title: before.title, summary: before.summary, duration_weeks: before.duration_weeks, sort: before.sort },
     after: r.row,
@@ -152,7 +151,7 @@ export async function saveConsent(_prev: ActionState, fd: FormData): Promise<Act
   if (before.published && !stillPublishable) {
     return failure('This case is published. To change consent so that it no longer covers the website, use “Withdraw consent” (or unpublish first).')
   }
-  db.update(results_cases).set(after).where(eq(results_cases.id, id.data)).run()
+  await db.update(results_cases).set(after).where(eq(results_cases.id, id.data))
   await audit(user, 'results.consent_update', 'results_case', id.data, {
     before: { consent_on_file: before.consent_on_file, consent_date: before.consent_date, consent_scope: before.consent_scope },
     after,
@@ -185,7 +184,7 @@ export async function publishCase(_prev: ActionState, fd: FormData): Promise<Act
   }
   const after: CaseUpdate = { published: true, published_at: iso(), before_public_url: urls[0], after_public_url: urls[1] }
   try {
-    db.update(results_cases).set(after).where(eq(results_cases.id, id.data)).run()
+    await db.update(results_cases).set(after).where(eq(results_cases.id, id.data))
   } catch (e) {
     await removePublicByUrl(urls)
     // The database refused (consent requirements not met).
@@ -206,7 +205,7 @@ export async function setPublished(prev: ActionState, fd: FormData): Promise<Act
 async function takeDown(c: NonNullable<Awaited<ReturnType<typeof loadCase>>>, extra: CaseUpdate = {}) {
   await removePublicByUrl([c.before_public_url, c.after_public_url])
   const patch: CaseUpdate = { published: false, published_at: null, before_public_url: null, after_public_url: null, ...extra }
-  db.update(results_cases).set(patch).where(eq(results_cases.id, c.id)).run()
+  await db.update(results_cases).set(patch).where(eq(results_cases.id, c.id))
   return patch
 }
 
@@ -252,7 +251,7 @@ export async function deleteCase(_prev: ActionState, fd: FormData): Promise<Acti
   if (str(fd, 'confirm') !== 'DELETE') return failure('Type DELETE to confirm.', { confirm: 'Type DELETE to confirm.' })
 
   await removePublicByUrl([c.before_public_url, c.after_public_url])
-  db.delete(results_cases).where(eq(results_cases.id, c.id)).run()
+  await db.delete(results_cases).where(eq(results_cases.id, c.id))
   // Missing files are ignored and failures logged, never thrown.
   await removePrivate([c.before_private_path, c.after_private_path, c.consent_doc_path])
   await audit(user, 'results.delete', 'results_case', c.id, { before: c })

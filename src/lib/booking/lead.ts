@@ -1,8 +1,11 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { and, eq, inArray, isNull, lte } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { db, appointments, enquiries } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import { audit } from '@/lib/audit'
 import { env } from '@/lib/env'
 import { formatPhone } from '@/lib/format'
@@ -42,7 +45,7 @@ export async function leadFromCookie(): Promise<BookingLead | null> {
   if (!raw) return null
   const [id, sig] = raw.split('.')
   if (!id || !sig || !UUID.test(id) || !safeEqual(sig, sign(id))) return null
-  const lead = db.select().from(enquiries).where(eq(enquiries.id, id)).get()
+  const [lead] = await db.select().from(enquiries).where(eq(enquiries.id, id))
   return lead && lead.kind === 'booking' ? lead : null
 }
 
@@ -62,6 +65,8 @@ export type LeadInput = {
 /**
  * Save the details: update the open lead (photos are replaced only when new ones are attached),
  * or start a new one. Photos that fail to save are logged and skipped; the details never are.
+ * The update only applies while the lead is still open: if it was booked or closed meanwhile (e.g.
+ * its payment arrived), its details stay as they were and a new lead is started instead.
  */
 export async function saveLead(input: LeadInput, open: BookingLead | null): Promise<string> {
   const fields = {
@@ -73,21 +78,25 @@ export async function saveLead(input: LeadInput, open: BookingLead | null): Prom
     locale: input.locale,
     consent: true,
   }
+  const stillOpen =
+    open &&
+    affectedRows(
+      await db
+        .update(enquiries)
+        .set(fields)
+        .where(and(eq(enquiries.id, open.id), eq(enquiries.kind, 'booking'), inArray(enquiries.status, ['new', 'contacted']))),
+    ) > 0
   let id: string
-  if (open) {
-    db.update(enquiries).set(fields).where(eq(enquiries.id, open.id)).run()
+  if (open && stillOpen) {
     id = open.id
   } else {
-    id = db
-      .insert(enquiries)
-      .values({ ...fields, kind: 'booking', source_page: '/book' })
-      .returning({ id: enquiries.id })
-      .get().id
+    id = randomUUID()
+    await db.insert(enquiries).values({ ...fields, id, kind: 'booking', source_page: '/book' })
   }
   if (input.photos.length) {
     try {
       const paths = await saveIntakePhotos(id, input.photos)
-      db.update(enquiries).set({ intake_photos: paths }).where(eq(enquiries.id, id)).run()
+      await db.update(enquiries).set({ intake_photos: paths }).where(eq(enquiries.id, id))
     } catch (err) {
       console.error('[booking] lead photos not saved', err instanceof Error ? err.message : err)
     }
@@ -99,31 +108,37 @@ export async function saveLead(input: LeadInput, open: BookingLead | null): Prom
  * Link the lead to the appointment just booked and copy its intake there. A confirmed appointment
  * (pay later or free) books the lead now; one held for payment does so when payment arrives.
  */
-export function attachLead(lead: BookingLead, appt: { id: string; status: string }, serviceName: string): void {
+export async function attachLead(lead: BookingLead, appt: { id: string; status: string }, serviceName: string): Promise<void> {
   try {
-    db.update(appointments)
+    await db
+      .update(appointments)
       .set({ previous_treatment: lead.previous_treatment, intake_photos: lead.intake_photos })
       .where(eq(appointments.id, appt.id))
-      .run()
-    db.update(enquiries)
+    await db
+      .update(enquiries)
       .set({ appointment_id: appt.id, concern: serviceName, ...(appt.status === 'confirmed' ? { status: 'booked' as const } : {}) })
       .where(eq(enquiries.id, lead.id))
-      .run()
   } catch (err) {
     console.error('[booking] lead not linked', err instanceof Error ? err.message : err)
   }
 }
 
 /** The appointment is confirmed (payment received, or switched to pay later): its lead is booked. */
-export function markLeadBooked(appointmentId: string): void {
+export async function markLeadBooked(appointmentId: string): Promise<void> {
   try {
-    const rows = db
-      .update(enquiries)
-      .set({ status: 'booked' })
-      .where(and(eq(enquiries.appointment_id, appointmentId), eq(enquiries.kind, 'booking'), inArray(enquiries.status, ['new', 'contacted'])))
-      .returning({ id: enquiries.id })
-      .all()
-    for (const r of rows) void audit(null, 'enquiry.booked', 'enquiry', r.id, { after: { status: 'booked', appointment_id: appointmentId } })
+    const open = and(eq(enquiries.appointment_id, appointmentId), eq(enquiries.kind, 'booking'), inArray(enquiries.status, ['new', 'contacted']))
+    // Lock the open leads, then book exactly those, so a concurrent call audits each lead once.
+    const ids = await withTx(db, async (t) => {
+      const rows = await t.select({ id: enquiries.id }).from(enquiries).where(open).for('update')
+      const locked = rows.map((r) => r.id)
+      if (!locked.length) return []
+      await t
+        .update(enquiries)
+        .set({ status: 'booked' })
+        .where(and(inArray(enquiries.id, locked), open))
+      return locked
+    })
+    for (const id of ids) await audit(null, 'enquiry.booked', 'enquiry', id, { after: { status: 'booked', appointment_id: appointmentId } })
   } catch (err) {
     console.error('[booking] lead not marked booked', err instanceof Error ? err.message : err)
   }
@@ -136,26 +151,26 @@ export const FOLLOW_UP_AFTER_MIN = 30
  * Booking leads left unfinished for `FOLLOW_UP_AFTER_MIN` minutes, each claimed once so staff are
  * alerted once. A lead whose appointment is still held (the patient may be paying) waits.
  */
-export function claimUnfinishedLeads(now: Date = new Date()): BookingLead[] {
+export async function claimUnfinishedLeads(now: Date = new Date()): Promise<BookingLead[]> {
   const cutoff = iso(now.getTime() - FOLLOW_UP_AFTER_MIN * 60_000)
-  const due = db
+  const due = await db
     .select()
     .from(enquiries)
     .where(and(eq(enquiries.kind, 'booking'), eq(enquiries.status, 'new'), isNull(enquiries.followup_alerted_at), lte(enquiries.updated_at, cutoff)))
     .limit(50)
-    .all()
   const claimed: BookingLead[] = []
   for (const lead of due) {
     if (lead.appointment_id) {
-      const appt = db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, lead.appointment_id)).get()
+      const [appt] = await db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, lead.appointment_id))
       if (appt?.status === 'held') continue
     }
-    const won = db
-      .update(enquiries)
-      .set({ followup_alerted_at: iso(now) })
-      .where(and(eq(enquiries.id, lead.id), isNull(enquiries.followup_alerted_at)))
-      .returning({ id: enquiries.id })
-      .get()
+    // Claim each lead with its own compare-and-set: only the run whose update matched alerts.
+    const won = affectedRows(
+      await db
+        .update(enquiries)
+        .set({ followup_alerted_at: iso(now) })
+        .where(and(eq(enquiries.id, lead.id), isNull(enquiries.followup_alerted_at))),
+    )
     if (won) claimed.push(lead)
   }
   return claimed

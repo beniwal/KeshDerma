@@ -17,9 +17,10 @@ import {
 const PUBLIC_KEYS = ['clinic', 'booking', 'site'] as const
 type SettingKey = (typeof PUBLIC_KEYS)[number]
 
-function readSetting(key: SettingKey): unknown {
+async function readSetting(key: SettingKey): Promise<unknown> {
   if (!PUBLIC_KEYS.includes(key)) return null
-  return db.select({ value: settings.value }).from(settings).where(eq(settings.key, key)).get()?.value ?? null
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, key))
+  return row?.value ?? null
 }
 
 function merge<T extends object>(defaults: T, value: unknown): T {
@@ -32,7 +33,7 @@ export async function getClinic(): Promise<ClinicSettings> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, readSetting('clinic')))
+  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, await readSetting('clinic')))
   return parsed.success ? parsed.data : defaultClinic
 }
 
@@ -40,7 +41,7 @@ export async function getBookingSettings(): Promise<BookingSettings> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, readSetting('booking')))
+  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, await readSetting('booking')))
   return parsed.success ? parsed.data : defaultBooking
 }
 
@@ -48,17 +49,17 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   'use cache'
   cacheLife('max')
   cacheTag(TAGS.settings)
-  const parsed = siteSettingsSchema.safeParse(merge(defaultSite, readSetting('site')))
+  const parsed = siteSettingsSchema.safeParse(merge(defaultSite, await readSetting('site')))
   return parsed.success ? parsed.data : defaultSite
 }
 
 /** Uncached read for request-time code paths (webhooks, invoices) that must see the latest values. */
 export async function getClinicFresh(): Promise<ClinicSettings> {
-  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, readSetting('clinic')))
+  const parsed = clinicSettingsSchema.safeParse(merge(defaultClinic, await readSetting('clinic')))
   return parsed.success ? parsed.data : defaultClinic
 }
 
 export async function getBookingSettingsFresh(): Promise<BookingSettings> {
-  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, readSetting('booking')))
+  const parsed = bookingSettingsSchema.safeParse(merge(defaultBooking, await readSetting('booking')))
   return parsed.success ? parsed.data : defaultBooking
 }

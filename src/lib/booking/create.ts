@@ -37,10 +37,10 @@ export type BookSlotResult =
   | { ok: false; error: 'slot_taken' | 'mode_not_offered' | 'payment_not_allowed' | 'unavailable' | 'failed' }
 
 /**
- * Book one slot: re-check it with the slot engine, then insert through bookAppointment, which
- * the no-overlap trigger makes race-safe (two patients clicking the same time: one wins, the
- * other gets the trigger error → "slot just taken"). Confirmed bookings get messages and a
- * calendar event after the response; online bookings stay "held" until payment.
+ * Book one slot: re-check it with the slot engine, then insert through bookAppointment, whose
+ * no-overlap check under the doctor lock makes it race-safe (two patients clicking the same time:
+ * one wins, the other gets a slot-taken error → "slot just taken"). Confirmed bookings get
+ * messages and a calendar event after the response; online bookings stay "held" until payment.
  */
 export async function bookSlot(input: BookSlotInput): Promise<BookSlotResult> {
   const { service, doctor } = input
@@ -57,11 +57,11 @@ export async function bookSlot(input: BookSlotInput): Promise<BookSlotResult> {
 
   const settings = await getBookingSettingsFresh()
   const { token, hash } = newManageToken()
-  // The booking runs in one immediate SQLite transaction, so simultaneous requests for
-  // overlapping slots are serialised: the first commits and the next fails cleanly on the trigger.
+  // The booking runs in one transaction that locks the doctor row first, so simultaneous requests
+  // for overlapping slots are serialised: the first commits and the next fails cleanly (slot taken).
   let appointment: AppointmentRow
   try {
-    appointment = bookAppointment({
+    appointment = await bookAppointment({
       doctorId: doctor.id,
       serviceId: service.id,
       startAt: slot.start,

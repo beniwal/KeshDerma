@@ -10,7 +10,7 @@ import { rateLimit } from '@/lib/security/guard'
 
 /** The patient's appointments, newest first. */
 export const GET = withApi({ auth: 'patient' }, async ({ patient }) =>
-  ok<PatientAppointmentSummary[]>(listPatientAppointments(patient.id).map((a) => patientAppointmentSummary(a, patient.locale))),
+  ok<PatientAppointmentSummary[]>((await listPatientAppointments(patient.id)).map((a) => patientAppointmentSummary(a, patient.locale))),
 )
 
 /** Books for the signed-in patient. Online payment holds the slot until it is paid (pay_url). */

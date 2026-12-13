@@ -36,7 +36,7 @@ export default async function ContentPagesAdmin({ searchParams }: PageProps<'/ad
   if (status) filters.push(eq(content_pages.status, status))
   if (review) filters.push(eq(content_pages.needs_review, true))
   if (q) filters.push(or(contains(content_pages.title, q), contains(content_pages.slug, q))!)
-  const rows = db
+  const rows = await db
     .select({
       id: content_pages.id,
       type: content_pages.type,
@@ -52,9 +52,8 @@ export default async function ContentPagesAdmin({ searchParams }: PageProps<'/ad
     .from(content_pages)
     .where(and(...filters))
     .orderBy(pageTypeOrder, asc(content_pages.sort), asc(content_pages.slug), asc(content_pages.locale))
-    .all()
-  const all = db.select({ type: content_pages.type, slug: content_pages.slug, locale: content_pages.locale }).from(content_pages).all()
-  const reviewCount = db.select({ n: count() }).from(content_pages).where(eq(content_pages.needs_review, true)).get()!.n
+  const all = await db.select({ type: content_pages.type, slug: content_pages.slug, locale: content_pages.locale }).from(content_pages)
+  const [{ n: reviewCount }] = await db.select({ n: count() }).from(content_pages).where(eq(content_pages.needs_review, true))
   const versions = new Set(all.map((r) => `${r.type}:${r.slug}:${r.locale}`))
   const filtered = Boolean(type || locale || status || review || q)
   const qs = (patch: Record<string, string | undefined>) => {

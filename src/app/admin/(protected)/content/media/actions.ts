@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
 import { db, media } from '@/lib/db'
+import { withTx } from '@/lib/db/tx'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
 import { publicUrl, removePublicByUrl } from '@/lib/storage'
@@ -40,11 +41,10 @@ export async function updateMedia(_prev: ActionState, fd: FormData): Promise<Act
   if (v.in_gallery && v.alt_en.length < 3) {
     return failure('Add English alt text before showing a photo in the gallery.', { alt_en: 'Describe the photo for screen readers.' })
   }
-  const before = db
+  const [before] = await db
     .select({ alt: media.alt, caption: media.caption, album: media.album, sort: media.sort, in_gallery: media.in_gallery })
     .from(media)
     .where(eq(media.id, v.id))
-    .get()
   if (!before) return failure('This image no longer exists.')
   const after = {
     alt: { en: v.alt_en, ...(v.alt_hi ? { hi: v.alt_hi } : {}) },
@@ -53,7 +53,7 @@ export async function updateMedia(_prev: ActionState, fd: FormData): Promise<Act
     sort: v.sort,
     in_gallery: v.in_gallery,
   }
-  db.update(media).set(after).where(eq(media.id, v.id)).run()
+  await db.update(media).set(after).where(eq(media.id, v.id))
   await audit(user, 'media.update', 'media', v.id, { before, after })
   updateTag(TAGS.media)
   return success('Saved.')
@@ -64,13 +64,18 @@ export async function toggleGallery(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
   const show = str(fd, 'show') === '1'
-  if (show) {
-    const data = db.select({ alt: media.alt }).from(media).where(eq(media.id, id)).get()
-    const alt = (data?.alt ?? {}) as { en?: string }
-    // Accessibility: gallery photos need a description. The edit dialog explains this.
-    if (!alt.en || alt.en.trim().length < 3) return
-  }
-  db.update(media).set({ in_gallery: show }).where(eq(media.id, id)).run()
+  const updated = await withTx(db, async (tx) => {
+    if (show) {
+      // Locked so an edit clearing the alt text cannot land between this check and the update.
+      const [data] = await tx.select({ alt: media.alt }).from(media).where(eq(media.id, id)).for('update')
+      const alt = (data?.alt ?? {}) as { en?: string }
+      // Accessibility: gallery photos need a description. The edit dialog explains this.
+      if (!alt.en || alt.en.trim().length < 3) return false
+    }
+    await tx.update(media).set({ in_gallery: show }).where(eq(media.id, id))
+    return true
+  })
+  if (!updated) return
   await audit(user, show ? 'media.gallery_show' : 'media.gallery_hide', 'media', id, { after: { in_gallery: show } })
   updateTag(TAGS.media)
 }
@@ -79,15 +84,14 @@ export async function toggleGallery(fd: FormData): Promise<void> {
 export async function deleteMedia(fd: FormData): Promise<void> {
   const user = await requireRole('content')
   const id = z.uuid().parse(str(fd, 'id'))
-  const row = db
+  const [row] = await db
     .select({ id: media.id, path: media.path, url: media.url, alt: media.alt, album: media.album, in_gallery: media.in_gallery })
     .from(media)
     .where(eq(media.id, id))
-    .get()
   if (!row) return
   // Removed by its stored path; failures are logged by the storage helper, never thrown.
   await removePublicByUrl([publicUrl(row.path)])
-  db.delete(media).where(eq(media.id, id)).run()
+  await db.delete(media).where(eq(media.id, id))
   await audit(user, 'media.delete', 'media', id, { before: row })
   updateTag(TAGS.media)
 }

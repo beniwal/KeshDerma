@@ -96,7 +96,7 @@ async function searchIds(q: string, scope: Scope): Promise<{ appointmentIds?: st
   if (!q) return null
   if (/^(pay|order|plink|mock)_[A-Za-z0-9_]+$/.test(q)) return { providerId: q }
   if (/^[A-Za-z0-9]{8}$/.test(q) && /\d/.test(q)) {
-    const rows = db.select({ id: appointments.id }).from(appointments).where(eq(appointments.ref, q.toUpperCase())).all()
+    const rows = await db.select({ id: appointments.id }).from(appointments).where(eq(appointments.ref, q.toUpperCase()))
     if (rows.length) return { appointmentIds: rows.map((r) => r.id) }
   }
   // A doctor searches only among patients who have an appointment with them.
@@ -106,20 +106,18 @@ async function searchIds(q: string, scope: Scope): Promise<{ appointmentIds?: st
   const phone = normalizePhone(q)
   const digits = q.replace(/\D/g, '')
   if (phone || digits.length >= 5) {
-    const rows = db
+    const rows = await db
       .select({ id: patients.id })
       .from(patients)
       .where(and(contains(patients.phone, (phone ?? digits).replace(/^\+/, '').slice(-10)), mine))
       .limit(50)
-      .all()
     return { patientIds: rows.map((r) => r.id) }
   }
-  const rows = db
+  const rows = await db
     .select({ id: patients.id })
     .from(patients)
     .where(and(contains(patients.name, q), mine))
     .limit(50)
-    .all()
   return { patientIds: rows.map((r) => r.id) }
 }
 
@@ -156,7 +154,7 @@ export async function listPayments(user: Viewer, f: PaymentFilters, page: number
     limit: pageSize,
     offset: (page - 1) * pageSize,
   })
-  const total = db.select({ n: count() }).from(payments).where(w).get()!.n
+  const [{ n: total }] = await db.select({ n: count() }).from(payments).where(w)
   return { rows, count: total }
 }
 export type PaymentListRow = Awaited<ReturnType<typeof listPayments>>['rows'][number]
@@ -174,7 +172,7 @@ export async function dailyTotals(user: Viewer, from: ISODate, to: ISODate): Pro
   const scope = doctorScope(user)
   const start = iso(istDayRange(from).start)
   const end = iso(istDayRange(to).end)
-  const pays = db
+  const pays = await db
     .select({ paid_at: payments.paid_at, amount_paise: payments.amount_paise, method: payments.method })
     .from(payments)
     .where(
@@ -186,16 +184,14 @@ export async function dailyTotals(user: Viewer, from: ISODate, to: ISODate): Pro
       ),
     )
     .orderBy(asc(payments.paid_at))
-    .all()
   // Refund rows are for owner and reception only (doctors never saw them).
   const refundRows = scope
     ? []
-    : db
+    : await db
         .select({ created_at: refunds.created_at, amount_paise: refunds.amount_paise })
         .from(refunds)
         .where(and(ne(refunds.status, 'failed'), gte(refunds.created_at, start), lt(refunds.created_at, end)))
         .orderBy(asc(refunds.created_at))
-        .all()
   return aggregateDaily(from, to, pays, refundRows)
 }
 
@@ -219,14 +215,14 @@ export async function getPaymentDetail(user: Viewer, id: string) {
   if (scope && p.appointment?.doctor_id !== scope.doctorId) return null
   const isOwner = user.role === 'owner'
 
-  const refundRows = scope ? [] : db.select().from(refunds).where(eq(refunds.payment_id, id)).orderBy(asc(refunds.created_at)).all()
-  const docs = db
+  const refundRows = scope ? [] : await db.select().from(refunds).where(eq(refunds.payment_id, id)).orderBy(asc(refunds.created_at))
+  const docs = await db
     .select({ id: invoices.id, number: invoices.number, kind: invoices.kind, total_paise: invoices.total_paise, issued_at: invoices.issued_at, refund_id: invoices.refund_id })
     .from(invoices)
     .where(eq(invoices.payment_id, id))
     .orderBy(asc(invoices.issued_at))
-    .all()
-  const payload = (path: string) => sql`json_extract(${payment_events.payload}, ${path})`
+  // The path is a fixed literal from the list below (MySQL's ->> wants a string literal there).
+  const payload = (path: string) => sql`${payment_events.payload} ->> ${sql.raw(`'${path}'`)}`
   const eventMatches = [
     p.razorpay_payment_id && eq(payload('$.payload.payment.entity.id'), p.razorpay_payment_id),
     p.razorpay_order_id && eq(payload('$.payload.payment.entity.order_id'), p.razorpay_order_id),
@@ -235,7 +231,7 @@ export async function getPaymentDetail(user: Viewer, id: string) {
   ].filter((c): c is SQL => Boolean(c))
   const events =
     isOwner && eventMatches.length
-      ? db
+      ? await db
           .select({
             id: payment_events.id,
             event: payment_events.event,
@@ -247,11 +243,10 @@ export async function getPaymentDetail(user: Viewer, id: string) {
           .where(or(...eventMatches))
           .orderBy(asc(payment_events.received_at))
           .limit(50)
-          .all()
       : []
   const createdBy =
     p.created_by && (isOwner || p.created_by === user.id)
-      ? (db.select({ full_name: staff.full_name }).from(staff).where(eq(staff.user_id, p.created_by)).get() ?? null)
+      ? ((await db.select({ full_name: staff.full_name }).from(staff).where(eq(staff.user_id, p.created_by)).limit(1))[0] ?? null)
       : null
   return { payment: p, refunds: refundRows, documents: docs, events, createdBy }
 }

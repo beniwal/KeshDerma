@@ -41,12 +41,12 @@ export default async function BlogAdminPage({ searchParams }: PageProps<'/admin/
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   })
-  const total = db.select({ n: count() }).from(blog_posts).where(where).get()!.n
+  const [{ n: total }] = await db.select({ n: count() }).from(blog_posts).where(where)
 
-  const counts = POST_STATUSES.map((s) => db.select({ n: count() }).from(blog_posts).where(eq(blog_posts.status, s)).get()!.n)
+  const counts = await Promise.all(POST_STATUSES.map(async (s) => (await db.select({ n: count() }).from(blog_posts).where(eq(blog_posts.status, s)))[0].n))
   const groupIds = rows.map((r) => r.translation_group)
   const groups = groupIds.length
-    ? db.select({ translation_group: blog_posts.translation_group, locale: blog_posts.locale }).from(blog_posts).where(inArray(blog_posts.translation_group, groupIds)).all()
+    ? await db.select({ translation_group: blog_posts.translation_group, locale: blog_posts.locale }).from(blog_posts).where(inArray(blog_posts.translation_group, groupIds))
     : []
   const localesByGroup = new Map<string, Set<string>>()
   for (const g of groups) localesByGroup.set(g.translation_group, (localesByGroup.get(g.translation_group) ?? new Set()).add(g.locale))

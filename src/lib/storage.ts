@@ -83,9 +83,11 @@ export async function uploadPublicImage(
   await writeFile(UPLOAD_DIR, relative, data, false)
   const url = publicUrl(relative)
   try {
-    const row = db
+    const id = randomUUID()
+    await db
       .insert(media)
       .values({
+        id,
         path: relative,
         url,
         width,
@@ -96,9 +98,7 @@ export async function uploadPublicImage(
         in_gallery: opts.inGallery ?? false,
         created_by: opts.createdBy ?? null,
       })
-      .returning({ id: media.id })
-      .get()
-    return { id: row.id, url, path: relative, width, height }
+    return { id, url, path: relative, width, height }
   } catch (err) {
     await removePublicByUrl([url])
     throw new UploadError(`Could not save media record: ${err instanceof Error ? err.message : String(err)}`)

@@ -17,7 +17,7 @@ test.describe.configure({ timeout: 240_000 })
 
 test.beforeEach(async () => {
   // The public form and staff logins are rate limited per IP (local test database only).
-  await sql(`delete from rate_limits where key like 'feedback:%' or key like 'admin-login:%'`)
+  await sql("delete from rate_limits where `key` like 'feedback:%' or `key` like 'admin-login:%'")
 })
 
 type CaseFiles = {
@@ -35,7 +35,7 @@ test.afterAll(async () => {
   // Cases are deleted through the UI (which also removes their files); this only catches leftovers.
   const left = await sql<CaseFiles>(
     `select id, before_private_path, after_private_path, consent_doc_path, before_public_url, after_public_url
-     from results_cases where title->>'en' like ?`,
+     from results_cases where title->>'$.en' like ?`,
     [`%${RUN}%`],
   )
   if (left.length) {
@@ -55,7 +55,7 @@ test.afterAll(async () => {
 async function submitFeedback(page: Page, opts: { rating: number; word: string; name: string; body: string; consent: boolean }) {
   // Wait for hydration: typing into controlled fields before React takes over gets reset.
   await page.goto('/en/feedback', { waitUntil: 'networkidle' })
-  await expect(page.getByRole('heading', { level: 1, name: 'How was your visit?' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'How was your consultation?' })).toBeVisible()
   await page.getByRole('radio', { name: `${opts.rating} of 5 stars, ${opts.word}` }).check({ force: true })
   await page.getByLabel('Tell us about your experience').fill(opts.body)
   await page.getByLabel('Name to show').fill(opts.name)
@@ -105,7 +105,7 @@ test.describe('post-visit feedback', () => {
   test('private feedback cannot be approved, and a low rating alerts the front desk', async ({ page }, info) => {
     const body = `Waited too long. ${RUN} low ${info.project.name}`
     await submitFeedback(page, { rating: 2, word: 'Fair', name: `${RUN} P.`, body, consent: false })
-    await expect(page.getByText('We are sorry your visit was not what it should have been.')).toBeVisible()
+    await expect(page.getByText('We are sorry your consultation was not what it should have been.')).toBeVisible()
     await expect(page.getByText('We will keep it private and use it to improve our care.')).toBeVisible()
 
     // The staff alert is sent after the response; give it a moment.
@@ -183,7 +183,7 @@ test.describe('before / after cases', () => {
 
     // Raw SQL returns booleans as 0/1.
     const [row] = await sql<{ published: number; before_public_url: string | null; withdrawn: number }>(
-      `select published, before_public_url, consent_withdrawn_at is not null as withdrawn from results_cases where title->>'en' = ?`,
+      `select published, before_public_url, consent_withdrawn_at is not null as withdrawn from results_cases where title->>'$.en' = ?`,
       [title],
     )
     expect(row).toEqual({ published: 0, before_public_url: null, withdrawn: 1 })

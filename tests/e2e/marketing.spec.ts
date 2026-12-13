@@ -3,7 +3,7 @@ import { signIn, sql } from '../support/auth'
 
 async function clinicContacts(): Promise<{ phone: string; whatsapp: string; mapUrl: string }> {
   const [row] = await sql<{ phone: string; whatsapp: string; map_url: string }>(
-    "select value->>'phone' as phone, value->>'whatsapp' as whatsapp, value->>'mapUrl' as map_url from settings where key = 'clinic'",
+    "select value->>'$.phone' as phone, value->>'$.whatsapp' as whatsapp, value->>'$.mapUrl' as map_url from settings where `key` = 'clinic'",
   )
   return { phone: row.phone, whatsapp: row.whatsapp, mapUrl: row.map_url }
 }

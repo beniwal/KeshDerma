@@ -79,7 +79,9 @@ jobs:
             for name in SESSION_SECRET APP_TOKEN_SECRET CRON_SECRET; do
               grep -Eq "^$name=.{32,}" <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE needs a $name of at least 32 characters (openssl rand -hex 32)"
             done
-            ! grep -q '^DATA_DIR=' <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE sets DATA_DIR. Remove it: the deploy keeps the database and files in the data folder next to the releases"
+            grep -Eq "^DATABASE_URL=[\"']?mysql://[^:@/]+:[^@]+@[^/]+/[A-Za-z0-9_]+" <<<"$APP_ENV_FILE" \
+              || fail "APP_ENV_FILE needs DATABASE_URL=mysql://user:password@localhost:3306/database (the Plesk database)"
+            ! grep -q '^DATA_DIR=' <<<"$APP_ENV_FILE" || fail "APP_ENV_FILE sets DATA_DIR. Remove it: the deploy keeps uploaded files in the data folder next to the releases"
             ! grep -Eq "^[A-Z_]+=[\"']?https?://(([^/]*\.)?(test|local|localhost)|127\.0\.0\.1)([:/\"']|$)" <<<"$APP_ENV_FILE" \
               || fail "APP_ENV_FILE still points at a local address (localhost, 127.0.0.1, .test or .local). Use this environment's real URLs"
             ! grep -Eq "^ADMIN_REQUIRE_OWNER_MFA=[\"']?false" <<<"$APP_ENV_FILE" \

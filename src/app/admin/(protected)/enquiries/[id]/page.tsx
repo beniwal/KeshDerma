@@ -21,7 +21,7 @@ export default async function EnquiryDetailPage({ params }: PageProps<'/admin/en
   const detail = await getEnquiryDetail(user, id)
   if (!detail) notFound()
   const e = detail.enquiry
-  const staff = can(user, 'enquiriesEdit') ? assignableStaff() : []
+  const staff = can(user, 'enquiriesEdit') ? await assignableStaff() : []
   const patient = detail.patientId ? { id: detail.patientId } : null
   const booking = e.kind === 'booking'
   const appt = detail.appointment

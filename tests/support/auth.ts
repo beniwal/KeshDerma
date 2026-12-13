@@ -1,10 +1,18 @@
 import { expect, type Page } from '@playwright/test'
-import Database from 'better-sqlite3'
+import mysql, { type Pool, type PoolConnection, type ResultSetHeader } from 'mysql2/promise'
 import fs from 'node:fs'
 import path from 'node:path'
+import { poolOptions, SESSION_SQL } from '../../src/lib/db/connection'
 import { totp } from './totp'
 
 export const STAFF_PASSWORD = 'KeshDerma!2026'
+
+// The dev server Playwright starts reads .env.local; read it too when the variables aren't set already.
+if (!process.env.DATABASE_URL) {
+  try {
+    process.loadEnvFile('.env.local')
+  } catch {}
+}
 
 /** DATA_DIR from the environment or .env.local, as the dev server sees it. */
 function dataDirSetting(): string | undefined {
@@ -16,36 +24,74 @@ function dataDirSetting(): string | undefined {
   }
 }
 
-/** The dev server's data folder (database, uploads/, private/) and its database file. */
+/** The dev server's data folder (uploads/, private/). The database itself is MySQL, at DATABASE_URL. */
 export const DATA_DIR = path.resolve(dataDirSetting() ?? path.join(process.cwd(), 'data'))
-export const DB_FILE = path.join(DATA_DIR, 'keshderma.db')
 export const OWNER_ID = 'aaaaaaaa-0000-4000-8000-000000000001'
 
-type Param = string | number | bigint | boolean | null | undefined | Date | Buffer
+type Param = string | number | boolean | null | undefined | Buffer
 
-/**
- * Runs one SQL statement against the dev database (local test data only). Use `?` placeholders;
- * expand lists with placeholders(). Statements that return rows (SELECT, RETURNING) resolve to
- * the rows; others run and resolve to []. Raw rows hold booleans as 0/1 and JSON columns as text.
- */
-export async function sql<T = Record<string, unknown>>(text: string, params: Param[] = []): Promise<T[]> {
-  const db = new Database(DB_FILE, { fileMustExist: true })
-  try {
-    db.pragma('busy_timeout = 5000')
-    db.pragma('foreign_keys = ON')
-    const values = params.map((v) => (typeof v === 'boolean' ? Number(v) : v instanceof Date ? v.toISOString() : (v ?? null)))
-    const stmt = db.prepare(text)
-    if (stmt.reader) return stmt.all(...values) as T[]
-    stmt.run(...values)
-    return []
-  } finally {
-    db.close()
+// One pool per Playwright worker, opened on first use. It is not closed explicitly: Playwright ends
+// each worker process once its tests and hooks are done, which closes the connections.
+let pool: Pool | undefined
+function getPool(): Pool {
+  if (!pool) {
+    pool = mysql.createPool({ ...poolOptions(), connectionLimit: 2 })
+    // Same session settings as the app (strict mode, UTC, READ COMMITTED), set before any query.
+    pool.on('connection', (conn) => {
+      ;(conn as unknown as { query(sql: string, cb: (e: unknown) => void): void }).query(SESSION_SQL, (e) => {
+        if (e) console.error('[e2e db] session setup failed', e)
+      })
+    })
+  }
+  return pool
+}
+
+type Query = <T = Record<string, unknown>>(text: string, params?: Param[]) => Promise<T[]>
+
+function runOn(conn: Pool | PoolConnection): Query {
+  return async <T>(text: string, params: Param[] = []) => {
+    const values = params.map((v) => (typeof v === 'boolean' ? Number(v) : (v ?? null)))
+    const [result] = await conn.query(text, values)
+    if (Array.isArray(result)) return result as T[]
+    return [{ affectedRows: (result as ResultSetHeader).affectedRows } as T]
   }
 }
 
-/** `?, ?, ?` for an IN (...) list; pass the values in the same position of the params. */
+/**
+ * Runs one SQL statement against the dev database (local test data only). Use `?` placeholders;
+ * expand lists with placeholders(). SELECTs resolve to the rows; other statements resolve to
+ * `[{ affectedRows }]`. Raw rows hold booleans as 0/1 and JSON columns as text. Pass timestamps as
+ * ISO strings (`new Date().toISOString()`), the format the app stores, never Date objects.
+ */
+export const sql: Query = (text, params) => runOn(getPool())(text, params)
+
+/**
+ * Runs `fn` in one transaction on one connection (commit when it resolves, rollback when it
+ * throws). `q` works like sql(); use it for every statement inside, e.g. `select … for update`.
+ */
+export async function transaction<T>(fn: (q: Query) => Promise<T>): Promise<T> {
+  const conn = await getPool().getConnection()
+  try {
+    await conn.beginTransaction()
+    try {
+      const result = await fn(runOn(conn))
+      await conn.commit()
+      return result
+    } catch (e) {
+      await conn.rollback()
+      throw e
+    }
+  } finally {
+    conn.release()
+  }
+}
+
+/**
+ * `?, ?, ?` for an IN (...) list; pass the values in the same position of the params. An empty list
+ * gives `null`, so `in (null)` matches nothing (MySQL rejects an empty `in ()`).
+ */
 export function placeholders(values: readonly unknown[]): string {
-  return values.map(() => '?').join(', ')
+  return values.length ? values.map(() => '?').join(', ') : 'null'
 }
 
 /** Sign in as a non-owner staff member (no two-factor). */

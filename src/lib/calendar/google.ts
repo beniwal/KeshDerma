@@ -57,8 +57,8 @@ async function requestToken(email: string, privateKeyPem: string): Promise<Token
 }
 
 async function accessToken(): Promise<string | null> {
-  const google = getGoogleConfig()
-  if (!googleCalendarConfigured(google)) return null
+  const google = await getGoogleConfig()
+  if (!(await googleCalendarConfigured(google))) return null
   const now = Date.now()
   const account = createHash('sha256').update(`${google.serviceAccountEmail}\n${google.serviceAccountKey}`).digest('hex')
   if (tokenCache && tokenCache.account === account && tokenCache.expiresAt - 60_000 > now) return tokenCache.token
@@ -108,7 +108,7 @@ async function api(path: string, init: RequestInit & { token: string }): Promise
 
 /** Busy ranges in the doctor's calendar (cached for a minute per range). Empty on any problem. */
 export async function freeBusy(calendarId: string | null | undefined, from: Date, to: Date): Promise<BusyInterval[]> {
-  if (!calendarId || !googleCalendarConfigured()) return []
+  if (!calendarId || !(await googleCalendarConfigured())) return []
   const key = `${calendarId}|${from.toISOString()}|${to.toISOString()}`
   const hit = busyCache.get(key)
   if (hit && Date.now() - hit.at < BUSY_TTL_MS) return hit.ranges
@@ -159,7 +159,7 @@ export function eventIdFor(appointmentId: string): string {
 
 /** Create or update the doctor's calendar event. Returns the Google event id, or null when skipped/failed. */
 export async function upsertEvent(appt: CalendarAppointment): Promise<string | null> {
-  if (!appt.calendarId || !googleCalendarConfigured()) return null
+  if (!appt.calendarId || !(await googleCalendarConfigured())) return null
   const token = await accessToken()
   if (!token) return null
   const cal = encodeURIComponent(appt.calendarId)
@@ -193,7 +193,7 @@ export async function upsertEvent(appt: CalendarAppointment): Promise<string | n
 
 /** Remove (cancel) the doctor's calendar event. */
 export async function deleteEvent(calendarId: string | null | undefined, eventId: string | null | undefined): Promise<boolean> {
-  if (!calendarId || !eventId || !googleCalendarConfigured()) return false
+  if (!calendarId || !eventId || !(await googleCalendarConfigured())) return false
   const token = await accessToken()
   if (!token) return false
   try {

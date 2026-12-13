@@ -40,7 +40,7 @@ export default async function AppointmentDetailPage({ params, searchParams }: Pa
   const policyPercent = ctx.policyRefundPercent
   const notice = typeof sp.notice === 'string' ? NOTICES[sp.notice] : undefined
   const base = `/admin/appointments/${a.id}`
-  const t = dictionaryFor('en').booking
+  const t = (await dictionaryFor('en')).booking
   // Intake photos are private: short-lived signed links, made fresh on every page load.
   const photoLinks = (
     await Promise.all((a.intake_photos ?? []).map(async (path) => ({ path, url: await signedPrivateUrl(path, 30 * 60) })))

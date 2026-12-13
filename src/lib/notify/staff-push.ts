@@ -42,15 +42,15 @@ export type StaffPushEvent = {
 /** Sends the alert to every staff phone that should get it. Never throws. */
 export async function pushToStaff(event: StaffPushEvent): Promise<void> {
   try {
-    const sessions = db
+    const sessions = await db
       .select()
       .from(app_sessions)
       .where(and(eq(app_sessions.subject_type, 'staff'), isNull(app_sessions.revoked_at), isNotNull(app_sessions.push_token), eq(app_sessions.push_enabled, true), gt(app_sessions.expires_at, iso())))
-      .all()
     if (!sessions.length) return
-    const doctorId = event.appointmentId
-      ? (db.select({ doctor_id: appointments.doctor_id }).from(appointments).where(eq(appointments.id, event.appointmentId)).get()?.doctor_id ?? null)
-      : null
+    const [appointment] = event.appointmentId
+      ? await db.select({ doctor_id: appointments.doctor_id }).from(appointments).where(eq(appointments.id, event.appointmentId))
+      : []
+    const doctorId = appointment?.doctor_id ?? null
 
     const data: Record<string, string> = { kind: event.kind }
     if (event.appointmentId) data.appointment_id = event.appointmentId
@@ -61,7 +61,7 @@ export async function pushToStaff(event: StaffPushEvent): Promise<void> {
     // every API call; it must not keep receiving patient names and times on its lock screen either.
     const recipients = await Promise.all(
       sessions.map(async (s) => {
-        const user = staffForSession(s)
+        const user = await staffForSession(s)
         return { s, user: user && !(await needsMfa(user)) ? user : null }
       }),
     )

@@ -6,6 +6,7 @@
  *  - an editor marking a blog post as medically reviewed by a doctor
  */
 import { eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { appointments, blog_posts, db, doctors, time_off } from '@/lib/db'
 import { can, type StaffUser } from '@/lib/auth/staff-core'
@@ -26,7 +27,7 @@ vi.mock('next/cache', () => ({ updateTag: vi.fn(), revalidateTag: vi.fn(), reval
 const { cancelConflicts } = await import('@/app/admin/(protected)/schedule/actions')
 const { savePost } = await import('@/app/admin/(protected)/content/blog/actions')
 
-setupAppDb()
+await setupAppDb()
 const DOCTOR = '11111111-1111-4111-8111-111111111111'
 const HAIR = '22222222-0000-4000-8000-000000000001'
 let OTHER_DOCTOR: string
@@ -43,15 +44,12 @@ const user = (id: string, role: StaffUser['role'], doctorId: string | null = nul
   aal: 'aal2',
 })
 
-beforeAll(() => {
-  OTHER_DOCTOR = db
-    .insert(doctors)
-    .values({ slug: 'dr-other', name: { en: 'Dr Other' } })
-    .returning({ id: doctors.id })
-    .get().id
-  owner = user(addStaff('owner@keshderma.test', 'owner'), 'owner')
-  doctor = user(addStaff('doctor@keshderma.test', 'doctor', { doctorId: DOCTOR }), 'doctor', DOCTOR)
-  editor = user(addStaff('editor@keshderma.test', 'editor'), 'editor')
+beforeAll(async () => {
+  OTHER_DOCTOR = randomUUID()
+  await db.insert(doctors).values({ id: OTHER_DOCTOR, slug: 'dr-other', name: { en: 'Dr Other' } })
+  owner = user(await addStaff('owner@keshderma.test', 'owner'), 'owner')
+  doctor = user(await addStaff('doctor@keshderma.test', 'doctor', { doctorId: DOCTOR }), 'doctor', DOCTOR)
+  editor = user(await addStaff('editor@keshderma.test', 'editor'), 'editor')
 })
 
 let phoneSeq = 0
@@ -73,9 +71,12 @@ function booking(start: Date, doctorId = DOCTOR) {
 }
 
 const day = (d: number, hourUtc = 5) => new Date(Date.UTC(2031, 2, d, hourUtc, 0))
-const leave = (doctorId: string | null, from: Date, to: Date) =>
-  db.insert(time_off).values({ doctor_id: doctorId, starts_at: iso(from), ends_at: iso(to), reason: 'Leave' }).returning({ id: time_off.id }).get().id
-const statusOf = (id: string) => db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, id)).get()?.status
+async function leave(doctorId: string | null, from: Date, to: Date) {
+  const id = randomUUID()
+  await db.insert(time_off).values({ id, doctor_id: doctorId, starts_at: iso(from), ends_at: iso(to), reason: 'Leave' })
+  return id
+}
+const statusOf = async (id: string) => (await db.select({ status: appointments.status }).from(appointments).where(eq(appointments.id, id)))[0]?.status
 
 function form(ids: string[]) {
   const fd = new FormData()
@@ -86,50 +87,51 @@ function form(ids: string[]) {
 describe('cancelling bookings that clash with leave', () => {
   it('cancels the doctor\'s bookings inside their leave', async () => {
     current = doctor
-    const inside = booking(day(3))
-    const off = leave(DOCTOR, day(3, 0), day(4, 0))
+    const inside = await booking(day(3))
+    const off = await leave(DOCTOR, day(3, 0), day(4, 0))
     const res = await cancelConflicts(off, { status: 'idle' } as never, form([inside.id]))
     expect(res).toMatchObject({ ok: true })
-    expect(statusOf(inside.id)).toBe('cancelled')
+    expect(await statusOf(inside.id)).toBe('cancelled')
   })
 
   it('leaves bookings outside the leave alone, so a full refund cannot be forced on them', async () => {
     current = doctor
-    const outside = booking(day(10))
-    const off = leave(DOCTOR, day(5, 0), day(6, 0))
+    const outside = await booking(day(10))
+    const off = await leave(DOCTOR, day(5, 0), day(6, 0))
     await cancelConflicts(off, { status: 'idle' } as never, form([outside.id]))
-    expect(statusOf(outside.id)).toBe('confirmed')
+    expect(await statusOf(outside.id)).toBe('confirmed')
   })
 
   it('does not let one doctor\'s leave cancel another doctor\'s bookings', async () => {
     current = owner
-    const theirs = booking(day(12), OTHER_DOCTOR)
-    const off = leave(DOCTOR, day(12, 0), day(13, 0))
+    const theirs = await booking(day(12), OTHER_DOCTOR)
+    const off = await leave(DOCTOR, day(12, 0), day(13, 0))
     await cancelConflicts(off, { status: 'idle' } as never, form([theirs.id]))
-    expect(statusOf(theirs.id)).toBe('confirmed')
+    expect(await statusOf(theirs.id)).toBe('confirmed')
   })
 
   it('refuses a doctor acting on another doctor\'s leave', async () => {
     current = doctor
-    const mine = booking(day(14))
-    const off = leave(OTHER_DOCTOR, day(14, 0), day(15, 0))
+    const mine = await booking(day(14))
+    const off = await leave(OTHER_DOCTOR, day(14, 0), day(15, 0))
     await expect(cancelConflicts(off, { status: 'idle' } as never, form([mine.id]))).rejects.toThrow()
-    expect(statusOf(mine.id)).toBe('confirmed')
+    expect(await statusOf(mine.id)).toBe('confirmed')
   })
 
   it('applies a clinic-wide closure to every doctor', async () => {
     current = owner
-    const a = booking(day(16))
-    const b = booking(day(16), OTHER_DOCTOR)
-    const off = leave(null, day(16, 0), day(17, 0))
+    const a = await booking(day(16))
+    const b = await booking(day(16), OTHER_DOCTOR)
+    const off = await leave(null, day(16, 0), day(17, 0))
     await cancelConflicts(off, { status: 'idle' } as never, form([a.id, b.id]))
-    expect([statusOf(a.id), statusOf(b.id)]).toEqual(['cancelled', 'cancelled'])
+    expect([await statusOf(a.id), await statusOf(b.id)]).toEqual(['cancelled', 'cancelled'])
   })
 
   it('refuses roles without schedule rights', async () => {
     current = editor
-    const off = leave(DOCTOR, day(18, 0), day(19, 0))
-    await expect(cancelConflicts(off, { status: 'idle' } as never, form([booking(day(18)).id]))).rejects.toThrow()
+    const off = await leave(DOCTOR, day(18, 0), day(19, 0))
+    const booked = await booking(day(18))
+    await expect(cancelConflicts(off, { status: 'idle' } as never, form([booked.id]))).rejects.toThrow()
   })
 })
 
@@ -151,7 +153,7 @@ describe('medical review sign-off on blog posts', () => {
     await savePost({ status: 'idle' } as never, postForm({ slug, ...fields })).catch((e) => {
       if (!String(e?.digest ?? e).includes('NEXT_REDIRECT')) throw e
     })
-    return db.select().from(blog_posts).where(eq(blog_posts.slug, slug)).get()!
+    return (await db.select().from(blog_posts).where(eq(blog_posts.slug, slug)))[0]!
   }
 
   it('lets a doctor record who reviewed the post', async () => {
@@ -172,7 +174,7 @@ describe('medical review sign-off on blog posts', () => {
     current = editor
     const res = await savePost({ status: 'idle' } as never, postForm({ id: post.id, slug: post.slug, title: 'Scalp oiling, updated', reviewed_by: OTHER_DOCTOR, reviewed_at: '2026-11-20' }))
     expect(res).toMatchObject({ ok: true })
-    expect(db.select().from(blog_posts).where(eq(blog_posts.id, post.id)).get()).toMatchObject({
+    expect((await db.select().from(blog_posts).where(eq(blog_posts.id, post.id)))[0]).toMatchObject({
       title: 'Scalp oiling, updated',
       reviewed_by: DOCTOR,
       reviewed_at: '2026-11-01',

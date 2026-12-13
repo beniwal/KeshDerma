@@ -37,7 +37,7 @@ export default async function MediaLibraryPage({ searchParams }: PageProps<'/adm
   const page = Math.max(1, Number(sp.page) || 1)
 
   const viewFilter = (v: View): SQL | undefined => (v === 'all' ? undefined : v === 'gallery' ? eq(media.in_gallery, true) : eq(media.album, v))
-  const rows = db
+  const rows = await db
     .select({
       id: media.id,
       path: media.path,
@@ -56,8 +56,7 @@ export default async function MediaLibraryPage({ searchParams }: PageProps<'/adm
     .orderBy(desc(media.in_gallery), asc(media.sort), desc(media.created_at))
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE)
-    .all()
-  const counts = VIEWS.map((v) => db.select({ n: count() }).from(media).where(viewFilter(v)).get()!.n)
+  const counts = await Promise.all(VIEWS.map(async (v) => (await db.select({ n: count() }).from(media).where(viewFilter(v)))[0].n))
   const hrefFor = (v: View, p = 1) => {
     const qs = new URLSearchParams()
     if (v !== 'all') qs.set('view', v)

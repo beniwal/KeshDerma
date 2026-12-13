@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { getWhatsAppConfig } from '@/lib/integration-settings'
 import { hmacHex, safeEqual, sha256 } from '@/lib/security/tokens'
 import { db, notification_log } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import type { Enums } from '@/lib/db/types'
 
 /**
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
   const mode = url.searchParams.get('hub.mode')
   const token = url.searchParams.get('hub.verify_token') ?? ''
   const challenge = url.searchParams.get('hub.challenge') ?? ''
-  const expected = getWhatsAppConfig().verifyToken
+  const expected = (await getWhatsAppConfig()).verifyToken
   if (mode === 'subscribe' && expected && safeEqual(sha256(token), sha256(expected))) {
     return new Response(challenge, { status: 200, headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } })
   }
@@ -46,7 +47,7 @@ const UPGRADE_FROM: Record<string, Status[]> = {
 }
 
 export async function POST(request: Request) {
-  const secret = getWhatsAppConfig().appSecret
+  const secret = (await getWhatsAppConfig()).appSecret
   if (!secret) return new Response('Not configured', { status: 503 })
   const raw = await request.text()
   const header = request.headers.get('x-hub-signature-256') ?? ''
@@ -68,11 +69,12 @@ export async function POST(request: Request) {
         if (!s.id || !(status in UPGRADE_FROM)) continue
         const err = s.errors?.[0]
         const error = status === 'failed' && err ? [err.code, err.title ?? err.message, err.error_data?.details].filter(Boolean).join(' · ').slice(0, 500) : null
-        updated += db
-          .update(notification_log)
-          .set({ status: status as Status, ...(error ? { error } : {}) })
-          .where(and(eq(notification_log.provider_message_id, s.id), inArray(notification_log.status, UPGRADE_FROM[status])))
-          .run().changes
+        updated += affectedRows(
+          await db
+            .update(notification_log)
+            .set({ status: status as Status, ...(error ? { error } : {}) })
+            .where(and(eq(notification_log.provider_message_id, s.id), inArray(notification_log.status, UPGRADE_FROM[status]))),
+        )
       }
     }
   }

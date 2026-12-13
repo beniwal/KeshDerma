@@ -15,4 +15,5 @@ export const TAGS = {
   reviews: 'google-reviews',
   results: 'results',
   media: 'media',
+  siteText: 'site-text',
 } as const

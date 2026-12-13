@@ -24,7 +24,7 @@ async function LatestPosts({ locale, category, limit, heading }: { locale: Local
   cacheTag(TAGS.blog, TAGS.blogCategories)
   const posts = await latestPosts(locale, { category, limit })
   if (!posts.length) return null
-  const t = dictionaryFor(locale).blog.latest
+  const t = (await dictionaryFor(locale)).blog.latest
   const all = href(locale, category ? `/blog/category/${category}` : '/blog')
   return (
     <Section id="latest-posts">

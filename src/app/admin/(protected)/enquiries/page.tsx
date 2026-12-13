@@ -23,7 +23,7 @@ export default async function EnquiriesPage({ searchParams }: PageProps<'/admin/
 
   // Every staff role with this permission sees all enquiries; editing is limited by enquiriesEdit.
   const { rows, count: total } = await listEnquiries({ status, q, page, pageSize: PAGE_SIZE })
-  const counts = enquiryCounts()
+  const counts = await enquiryCounts()
   const canEdit = can(user, 'enquiriesEdit')
 
   return (

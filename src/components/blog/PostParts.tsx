@@ -44,8 +44,8 @@ function DoctorAvatar({ doctor, size }: { doctor: DoctorRow | null; size: number
 }
 
 /** Author, medical review, date and read time under the title. */
-export function Byline({ post, author, reviewer, locale }: { post: BlogPost; author: DoctorRow | null; reviewer: DoctorRow | null; locale: Locale }) {
-  const { blog: t, common } = dictionaryFor(locale)
+export async function Byline({ post, author, reviewer, locale }: { post: BlogPost; author: DoctorRow | null; reviewer: DoctorRow | null; locale: Locale }) {
+  const { blog: t, common } = await dictionaryFor(locale)
   const reviewerName = reviewer ? tx(reviewer.name, locale) : null
   return (
     <div className="flex flex-col gap-5 border-y border-line py-5 sm:flex-row sm:items-center sm:justify-between">
@@ -103,12 +103,13 @@ function TocList({ items }: { items: TocItem[] }) {
 }
 
 /** Desktop: sticky list beside the article. */
-export function TableOfContents({ items, locale }: { items: TocItem[]; locale: Locale }) {
+export async function TableOfContents({ items, locale }: { items: TocItem[]; locale: Locale }) {
   if (!items.length) return null
+  const t = (await dictionaryFor(locale)).blog.post
   return (
     <nav aria-labelledby="toc-title">
       <p id="toc-title" className="kd-eyebrow mb-4 text-gold-700">
-        {dictionaryFor(locale).blog.post.toc}
+        {t.toc}
       </p>
       <TocList items={items} />
     </nav>
@@ -116,12 +117,13 @@ export function TableOfContents({ items, locale }: { items: TocItem[]; locale: L
 }
 
 /** Phones and tablets: a collapsible box above the article body (no JavaScript). */
-export function TableOfContentsCompact({ items, locale }: { items: TocItem[]; locale: Locale }) {
+export async function TableOfContentsCompact({ items, locale }: { items: TocItem[]; locale: Locale }) {
   if (!items.length) return null
+  const t = (await dictionaryFor(locale)).blog.post
   return (
     <details className="group mb-10 rounded-2xl border border-line bg-paper lg:hidden">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="kd-eyebrow text-gold-700">{dictionaryFor(locale).blog.post.toc}</span>
+        <span className="kd-eyebrow text-gold-700">{t.toc}</span>
         <ChevronDown aria-hidden className="size-4 text-muted transition-transform group-open:rotate-180" />
       </summary>
       <div className="border-t border-line px-5 py-4">
@@ -132,12 +134,13 @@ export function TableOfContentsCompact({ items, locale }: { items: TocItem[]; lo
 }
 
 /** FAQ accordion (native <details>, works without JavaScript). FAQPage JSON-LD is added by the page. */
-export function FaqAccordion({ faqs, locale, lang }: { faqs: Faq[]; locale: Locale; lang?: string }) {
+export async function FaqAccordion({ faqs, locale, lang }: { faqs: Faq[]; locale: Locale; lang?: string }) {
   if (!faqs.length) return null
+  const t = (await dictionaryFor(locale)).blog.post
   return (
     <section id="faq" aria-labelledby="faq-title" className="mt-16" lang={lang}>
       <h2 id="faq-title" className="text-3xl font-medium text-green-950 md:text-[2.2rem]">
-        {dictionaryFor(locale).blog.post.faqTitle}
+        {t.faqTitle}
       </h2>
       <LeafDivider className="mt-4" />
       <div className="mt-8 divide-y divide-line rounded-[var(--radius-card)] border border-line bg-paper">
@@ -156,11 +159,12 @@ export function FaqAccordion({ faqs, locale, lang }: { faqs: Faq[]; locale: Loca
 }
 
 /** Links from the post's tags to the matching condition and treatment pages. */
-export function TopicLinks({ cards, locale }: { cards: ContentCard[]; locale: Locale }) {
+export async function TopicLinks({ cards, locale }: { cards: ContentCard[]; locale: Locale }) {
   if (!cards.length) return null
+  const t = (await dictionaryFor(locale)).blog.post
   return (
     <div className="mt-12">
-      <p className="kd-eyebrow mb-3 text-muted">{dictionaryFor(locale).blog.post.topics}</p>
+      <p className="kd-eyebrow mb-3 text-muted">{t.topics}</p>
       <ul className="flex flex-wrap gap-2">
         {cards.map((c) => (
           <li key={`${c.type}-${c.slug}`}>
@@ -180,8 +184,8 @@ export function TopicLinks({ cards, locale }: { cards: ContentCard[]; locale: Lo
   )
 }
 
-export function MedicalDisclaimer({ locale }: { locale: Locale }) {
-  const { blog: t, common } = dictionaryFor(locale)
+export async function MedicalDisclaimer({ locale }: { locale: Locale }) {
+  const { blog: t, common } = await dictionaryFor(locale)
   return (
     <aside id="disclaimer" aria-labelledby="disclaimer-title" className="mt-12 flex gap-4 rounded-2xl border border-gold-200 bg-gold-50/70 p-5 md:p-6">
       <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-gold-700" />
@@ -197,9 +201,9 @@ export function MedicalDisclaimer({ locale }: { locale: Locale }) {
 }
 
 /** Doctor author box: photo (or emblem), title, qualifications, registration and a link to the profile. */
-export function AuthorBox({ doctor, locale }: { doctor: DoctorRow | null; locale: Locale }) {
+export async function AuthorBox({ doctor, locale }: { doctor: DoctorRow | null; locale: Locale }) {
   if (!doctor) return null
-  const t = dictionaryFor(locale).blog.post
+  const t = (await dictionaryFor(locale)).blog.post
   const bio = tx(doctor.bio, locale)
   const registration = displayRegistration(doctor.registration_no)
   return (
@@ -230,8 +234,8 @@ export function AuthorBox({ doctor, locale }: { doctor: DoctorRow | null; locale
 }
 
 /** Booking call to action in the post's sub-brand colours, linking to the matching consultation. */
-export function BookingCta({ brand, locale }: { brand: BlogBrand; locale: Locale }) {
-  const t = dictionaryFor(locale).blog.cta
+export async function BookingCta({ brand, locale }: { brand: BlogBrand; locale: Locale }) {
+  const t = (await dictionaryFor(locale)).blog.cta
   const service = bookingServiceFor(brand)
   const copy =
     brand === 'kesh'

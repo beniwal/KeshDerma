@@ -7,7 +7,7 @@ import { canRetryNotifications, listNotifications } from '@/lib/notify/admin'
 /** Every message the system sent, newest first. */
 export const GET = withApi({ auth: 'staff', permission: 'notifications' }, async ({ req, staff }) => {
   const q = parse(notificationsQuery, queryOf(req))
-  const { rows, count, failedThisWeek } = listNotifications(
+  const { rows, count, failedThisWeek } = await listNotifications(
     { channel: q.channel ?? null, status: q.status ?? null, template: q.template ?? null, q: q.q },
     q.page,
     q.page_size,

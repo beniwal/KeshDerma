@@ -1,7 +1,9 @@
 import 'server-only'
 import { and, eq, gt, isNull } from 'drizzle-orm'
 import { db, auth_tokens } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso, isoIn } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import { randomToken, sha256 } from '@/lib/security/tokens'
 import { env } from '@/lib/env'
 import { notifyEmail } from '@/lib/notify'
@@ -14,38 +16,42 @@ import { emailLayout } from '@/lib/notify/email'
 export type LinkPurpose = 'invite' | 'reset'
 const TTL_MINUTES: Record<LinkPurpose, number> = { invite: 72 * 60, reset: 60 }
 
-export function createAuthLink(userId: string, purpose: LinkPurpose): string {
+export async function createAuthLink(userId: string, purpose: LinkPurpose): Promise<string> {
   const token = randomToken()
-  db.transaction((tx) => {
-    tx.update(auth_tokens)
+  await withTx(db, async (tx) => {
+    await tx
+      .update(auth_tokens)
       .set({ used_at: iso() })
       .where(and(eq(auth_tokens.user_id, userId), eq(auth_tokens.purpose, purpose), isNull(auth_tokens.used_at)))
-      .run()
-    tx.insert(auth_tokens).values({ user_id: userId, purpose, token_hash: sha256(token), expires_at: isoIn(TTL_MINUTES[purpose]) }).run()
+    await tx.insert(auth_tokens).values({ user_id: userId, purpose, token_hash: sha256(token), expires_at: isoIn(TTL_MINUTES[purpose]) })
   })
   return `${env.siteUrl}/admin/set-password?token=${token}`
 }
 
 /** The user a still-valid link belongs to, without using it up. */
-export function peekAuthLink(token: string): { userId: string; purpose: LinkPurpose } | null {
+export async function peekAuthLink(token: string): Promise<{ userId: string; purpose: LinkPurpose } | null> {
   if (!token) return null
-  const row = db
+  const [row] = await db
     .select()
     .from(auth_tokens)
     .where(and(eq(auth_tokens.token_hash, sha256(token)), isNull(auth_tokens.used_at), gt(auth_tokens.expires_at, iso())))
-    .get()
   return row ? { userId: row.user_id, purpose: row.purpose } : null
 }
 
-/** Marks a link used. Returns its user, or null when the link is unknown, used or expired. */
-export function consumeAuthLink(token: string): { userId: string; purpose: LinkPurpose } | null {
-  const found = peekAuthLink(token)
+/**
+ * Marks a link used. Returns its user, or null when the link is unknown, used or expired. The
+ * update is conditional (still unused, not expired), so of two concurrent uses only one wins.
+ */
+export async function consumeAuthLink(token: string): Promise<{ userId: string; purpose: LinkPurpose } | null> {
+  const found = await peekAuthLink(token)
   if (!found) return null
-  const { changes } = db
-    .update(auth_tokens)
-    .set({ used_at: iso() })
-    .where(and(eq(auth_tokens.token_hash, sha256(token)), isNull(auth_tokens.used_at)))
-    .run()
+  const now = iso()
+  const changes = affectedRows(
+    await db
+      .update(auth_tokens)
+      .set({ used_at: now })
+      .where(and(eq(auth_tokens.token_hash, sha256(token)), isNull(auth_tokens.used_at), gt(auth_tokens.expires_at, now))),
+  )
   return changes === 1 ? found : null
 }
 
@@ -54,7 +60,7 @@ export function consumeAuthLink(token: string): { userId: string; purpose: LinkP
  * email is usually not set up there. Returns the link so the owner can share it another way.
  */
 export async function sendPasswordLink(userId: string, email: string, purpose: 'invite' | 'reset', inviter?: string): Promise<string> {
-  const link = createAuthLink(userId, purpose)
+  const link = await createAuthLink(userId, purpose)
   const invite = purpose === 'invite'
   const { html, text } = emailLayout({
     preheader: invite ? 'You have been invited to the KeshDerma admin panel.' : 'Reset your KeshDerma admin password.',

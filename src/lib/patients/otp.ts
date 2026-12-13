@@ -2,7 +2,9 @@ import 'server-only'
 import { randomInt, randomUUID } from 'node:crypto'
 import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm'
 import { db, otp_challenges } from '@/lib/db'
+import { affectedRows } from '@/lib/db/mysql'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import { env } from '@/lib/env'
 import { hmacHex, safeEqual } from '@/lib/security/tokens'
 import { rateLimit } from '@/lib/security/guard'
@@ -51,18 +53,18 @@ export async function requestOtp(phone: string, ctx: { ip: string; installId: st
   const id = randomUUID()
   const code = review ? env.appReview.otp! : String(randomInt(0, 1_000_000)).padStart(6, '0')
   const now = Date.now()
-  db.transaction((tx) => {
+  await withTx(db, async (tx) => {
     // Only the newest code counts.
-    tx.update(otp_challenges).set({ consumed_at: iso(now) }).where(and(eq(otp_challenges.phone, phone), isNull(otp_challenges.consumed_at))).run()
-    tx.insert(otp_challenges)
+    await tx.update(otp_challenges).set({ consumed_at: iso(now) }).where(and(eq(otp_challenges.phone, phone), isNull(otp_challenges.consumed_at)))
+    await tx
+      .insert(otp_challenges)
       .values({ id, phone, code_hash: codeHash(id, code), expires_at: iso(now + CODE_TTL_MS), install_id: ctx.installId, created_at: iso(now) })
-      .run()
   })
 
   if (!review) {
     const sent = await sendOtpSms(phone, code)
     if (sent === 'unavailable' || sent === 'failed') {
-      db.delete(otp_challenges).where(eq(otp_challenges.id, id)).run()
+      await db.delete(otp_challenges).where(eq(otp_challenges.id, id))
       return { ok: false, code: 'otp_unavailable' }
     }
   }
@@ -75,34 +77,35 @@ export async function verifyOtp(phone: string, code: string, ctx: { ip: string }
     return { ok: false, code: 'rate_limited' }
   }
   const now = iso()
-  const challenge = db
+  const [challenge] = await db
     .select()
     .from(otp_challenges)
     .where(and(eq(otp_challenges.phone, phone), isNull(otp_challenges.consumed_at)))
     .orderBy(desc(otp_challenges.created_at))
-    .get()
+    .limit(1)
   if (!challenge || challenge.expires_at <= now) return { ok: false, code: 'code_expired' }
 
   // Count the attempt first (atomically), so parallel guesses can't exceed the limit.
-  const counted = db
-    .update(otp_challenges)
-    .set({ attempts: sql`${otp_challenges.attempts} + 1` })
-    .where(and(eq(otp_challenges.id, challenge.id), lt(otp_challenges.attempts, MAX_ATTEMPTS), isNull(otp_challenges.consumed_at)))
-    .returning({ attempts: otp_challenges.attempts })
-    .get()
-  if (!counted) return { ok: false, code: 'code_expired' }
+  const counted = affectedRows(
+    await db
+      .update(otp_challenges)
+      .set({ attempts: sql`${otp_challenges.attempts} + 1` })
+      .where(and(eq(otp_challenges.id, challenge.id), lt(otp_challenges.attempts, MAX_ATTEMPTS), isNull(otp_challenges.consumed_at))),
+  )
+  if (counted === 0) return { ok: false, code: 'code_expired' }
   if (!/^\d{6}$/.test(code) || !safeEqual(codeHash(challenge.id, code), challenge.code_hash)) return { ok: false, code: 'invalid_code' }
 
-  const used = db
-    .update(otp_challenges)
-    .set({ consumed_at: now })
-    .where(and(eq(otp_challenges.id, challenge.id), isNull(otp_challenges.consumed_at)))
-    .returning({ id: otp_challenges.id })
-    .get()
-  return used ? { ok: true } : { ok: false, code: 'code_expired' }
+  // Single-use: of two concurrent correct guesses, only the one whose update matched signs in.
+  const used = affectedRows(
+    await db
+      .update(otp_challenges)
+      .set({ consumed_at: now })
+      .where(and(eq(otp_challenges.id, challenge.id), isNull(otp_challenges.consumed_at))),
+  )
+  return used === 1 ? { ok: true } : { ok: false, code: 'code_expired' }
 }
 
 /** Removes codes older than a day (called by the daily maintenance job). */
-export function purgeOldOtps(now = Date.now()): number {
-  return db.delete(otp_challenges).where(lt(otp_challenges.created_at, iso(now - 86_400_000))).run().changes
+export async function purgeOldOtps(now = Date.now()): Promise<number> {
+  return affectedRows(await db.delete(otp_challenges).where(lt(otp_challenges.created_at, iso(now - 86_400_000))))
 }

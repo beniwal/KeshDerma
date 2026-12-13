@@ -1,6 +1,7 @@
 import 'server-only'
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm'
 import { db, appointments, enquiries, notification_log, payments } from '@/lib/db'
+import { withTx } from '@/lib/db/tx'
 import { audit } from '@/lib/audit'
 import { doctorScope, type StaffUser } from '@/lib/auth/staff-core'
 import { getBookingSettingsFresh } from '@/lib/settings'
@@ -22,9 +23,9 @@ const actor = (u: Staff) => ({ id: u.id, email: u.email })
 const UUID = /^[0-9a-f-]{36}$/i
 
 /** Whether the appointment exists and this user may see it (doctors: only their own). */
-export function isAppointmentVisible(user: Staff, id: string): boolean {
+export async function isAppointmentVisible(user: Staff, id: string): Promise<boolean> {
   if (!UUID.test(id)) return false
-  const row = db.select({ doctor_id: appointments.doctor_id }).from(appointments).where(eq(appointments.id, id)).get()
+  const [row] = await db.select({ doctor_id: appointments.doctor_id }).from(appointments).where(eq(appointments.id, id))
   const scope = doctorScope(user)
   return Boolean(row && (!scope || row.doctor_id === scope.doctorId))
 }
@@ -46,16 +47,14 @@ export async function getAppointmentDetail(user: Staff, id: string, now = new Da
   const scope = doctorScope(user)
 
   // Visit history: doctors see only the visits they took.
-  const history = db.query.appointments
-    .findMany({
-      columns: { id: true, ref: true, start_at: true, status: true },
-      with: { service: { columns: { name: true } } },
-      where: and(eq(appointments.patient_id, a.patient_id), ne(appointments.id, a.id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined),
-      orderBy: [desc(appointments.start_at)],
-      limit: 12,
-    })
-    .sync()
-  const paymentRows = db
+  const history = await db.query.appointments.findMany({
+    columns: { id: true, ref: true, start_at: true, status: true },
+    with: { service: { columns: { name: true } } },
+    where: and(eq(appointments.patient_id, a.patient_id), ne(appointments.id, a.id), scope ? eq(appointments.doctor_id, scope.doctorId) : undefined),
+    orderBy: [desc(appointments.start_at)],
+    limit: 12,
+  })
+  const paymentRows = await db
     .select({
       id: payments.id,
       amount_paise: payments.amount_paise,
@@ -69,8 +68,7 @@ export async function getAppointmentDetail(user: Staff, id: string, now = new Da
     .from(payments)
     .where(eq(payments.appointment_id, a.id))
     .orderBy(asc(payments.created_at))
-    .all()
-  const messages = db
+  const messages = await db
     .select({
       id: notification_log.id,
       channel: notification_log.channel,
@@ -84,8 +82,12 @@ export async function getAppointmentDetail(user: Staff, id: string, now = new Da
     .where(inArray(notification_log.appointment_id, [a.id, ...(a.rescheduled_from ? [a.rescheduled_from] : [])]))
     .orderBy(desc(notification_log.created_at))
     .limit(40)
-    .all()
-  const movedTo = db.select({ id: appointments.id, ref: appointments.ref }).from(appointments).where(eq(appointments.rescheduled_from, a.id)).get() ?? null
+  const [moved] = await db
+    .select({ id: appointments.id, ref: appointments.ref })
+    .from(appointments)
+    .where(eq(appointments.rescheduled_from, a.id))
+    .limit(1)
+  const movedTo = moved ?? null
   const [money, settings] = await Promise.all([paidPaiseFor(a.id), getBookingSettingsFresh()])
   const netPaid = Math.max(0, money.paid - money.refunded)
   const policyPercent = refundPercentFor(a.start_at, now, settings)
@@ -182,8 +184,12 @@ export async function rescheduleAsStaff(user: Staff, id: string, startISO: strin
 /** Internal notes, visible to staff only. */
 export async function saveAppointmentNotes(user: Staff, id: string, notes: string): Promise<void> {
   const value = notes.slice(0, 4000) || null
-  const before = db.select({ internal_notes: appointments.internal_notes }).from(appointments).where(eq(appointments.id, id)).get()
-  db.update(appointments).set({ internal_notes: value }).where(eq(appointments.id, id)).run()
+  // Lock the row so the audited "before" is the value this update replaced.
+  const before = await withTx(db, async (t) => {
+    const [row] = await t.select({ internal_notes: appointments.internal_notes }).from(appointments).where(eq(appointments.id, id)).for('update')
+    await t.update(appointments).set({ internal_notes: value }).where(eq(appointments.id, id))
+    return row
+  })
   await audit(user, 'appointment.notes', 'appointment', id, { before: { internal_notes: before?.internal_notes ?? null }, after: { internal_notes: value } })
 }
 
@@ -242,13 +248,18 @@ export async function createStaffBooking(user: Staff, input: StaffBookingInput):
   if (input.arrived && result.appointment.status === 'confirmed') await markArrived(id, actor(user))
 
   if (input.enquiryId) {
-    const before = db
-      .select({ status: enquiries.status, appointment_id: enquiries.appointment_id })
-      .from(enquiries)
-      .where(eq(enquiries.id, input.enquiryId))
-      .get()
+    const enquiryId = input.enquiryId
+    // Lock the enquiry so the audited "before" is the state this update replaced.
+    const before = await withTx(db, async (t) => {
+      const [row] = await t
+        .select({ status: enquiries.status, appointment_id: enquiries.appointment_id })
+        .from(enquiries)
+        .where(eq(enquiries.id, enquiryId))
+        .for('update')
+      if (row) await t.update(enquiries).set({ status: 'booked', appointment_id: id }).where(eq(enquiries.id, enquiryId))
+      return row
+    })
     if (before) {
-      db.update(enquiries).set({ status: 'booked', appointment_id: id }).where(eq(enquiries.id, input.enquiryId)).run()
       await audit(user, 'enquiry.booked', 'enquiry', input.enquiryId, { before, after: { status: 'booked', appointment_id: id } })
     }
   }

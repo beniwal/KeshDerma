@@ -2,8 +2,9 @@ import 'server-only'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db as appDb, settings } from '@/lib/db'
-import type { DB } from '@/lib/db/connection'
+import type { Conn } from '@/lib/db/connection'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import type { Json } from '@/lib/db/types'
 import { env } from '@/lib/env'
 import { openSecret, sealSecret } from '@/lib/security/secret-box'
@@ -62,9 +63,13 @@ export function decryptSecret(token: string, secret: string = env.tokenSecret): 
 
 // ----------------------------------------------------------------------------- reading
 
-export function readStoredEmailSettings(db: DB = appDb): StoredEmailSettings | null {
-  const row = db.select({ value: settings.value }).from(settings).where(eq(settings.key, EMAIL_SETTING_KEY)).get()
-  const parsed = storedSchema.safeParse(row?.value)
+export async function readStoredEmailSettings(db: Conn = appDb): Promise<StoredEmailSettings | null> {
+  const [row] = await db.select({ value: settings.value }).from(settings).where(eq(settings.key, EMAIL_SETTING_KEY))
+  return parseStored(row?.value)
+}
+
+function parseStored(value: unknown): StoredEmailSettings | null {
+  const parsed = storedSchema.safeParse(value)
   return parsed.success ? parsed.data : null
 }
 
@@ -82,8 +87,8 @@ export function fromAddressFor(s: Pick<StoredEmailSettings, 'fromAddress' | 'use
 }
 
 /** The settings in use: saved in admin, or else the SMTP_* environment variables. */
-export function getEmailConfig(db: DB = appDb): EmailConfig {
-  const stored = readStoredEmailSettings(db)
+export async function getEmailConfig(db: Conn = appDb): Promise<EmailConfig> {
+  const stored = await readStoredEmailSettings(db)
   if (stored) {
     const password = stored.password ? decryptSecret(stored.password) : ''
     return {
@@ -118,7 +123,8 @@ export function emailDisabled(): boolean {
 }
 
 /** Email is sent only with a host and a From address; otherwise it is logged as "skipped". */
-export function emailConfigured(config: EmailConfig = getEmailConfig()): boolean {
+export async function emailConfigured(config?: EmailConfig): Promise<boolean> {
+  config ??= await getEmailConfig()
   return !emailDisabled() && Boolean(config.host && config.from && !config.passwordUnreadable)
 }
 
@@ -175,22 +181,29 @@ export function redactEmailSettings(s: StoredEmailSettings | null): Json {
   return s ? { ...s, password: s.password ? '(set)' : null } : null
 }
 
-export function saveEmailSettings(
+/**
+ * Saves the settings. The saved row is locked while the new value is built from it, so two saves
+ * at once can't both keep (or drop) the password based on a stale read.
+ */
+export async function saveEmailSettings(
   input: EmailSettingsInput,
   userId: string | null,
-  db: DB = appDb,
-): { before: StoredEmailSettings | null; after: StoredEmailSettings } {
-  const before = readStoredEmailSettings(db)
-  const after = buildStoredEmailSettings(input, before)
-  const set = { value: after as unknown as Json, updated_by: userId, updated_at: iso() }
-  db.insert(settings)
-    .values({ key: EMAIL_SETTING_KEY, ...set })
-    .onConflictDoUpdate({ target: settings.key, set })
-    .run()
-  return { before, after }
+  db: Conn = appDb,
+): Promise<{ before: StoredEmailSettings | null; after: StoredEmailSettings }> {
+  return withTx(db, async (tx) => {
+    const [row] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, EMAIL_SETTING_KEY)).for('update')
+    const before = parseStored(row?.value)
+    const after = buildStoredEmailSettings(input, before)
+    const set = { value: after as unknown as Json, updated_by: userId, updated_at: iso() }
+    await tx
+      .insert(settings)
+      .values({ key: EMAIL_SETTING_KEY, ...set })
+      .onDuplicateKeyUpdate({ set })
+    return { before, after }
+  })
 }
 
 /** Where staff alerts and enquiries are emailed. Empty: no staff emails. */
-export function receptionEmail(db: DB = appDb): string {
-  return getEmailConfig(db).receptionEmail
+export async function receptionEmail(db: Conn = appDb): Promise<string> {
+  return (await getEmailConfig(db)).receptionEmail
 }

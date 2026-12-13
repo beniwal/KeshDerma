@@ -28,15 +28,14 @@ export default async function EditContentPage({ params, searchParams }: PageProp
   const user = await requireRole('content')
   const [{ id }, sp] = await Promise.all([params, searchParams])
   if (!z.uuid().safeParse(id).success) notFound()
-  const page = db.select().from(content_pages).where(eq(content_pages.id, id)).get()
+  const [page] = await db.select().from(content_pages).where(eq(content_pages.id, id))
   if (!page) notFound()
 
-  const siblings = db
+  const siblings = await db
     .select({ id: content_pages.id, locale: content_pages.locale, status: content_pages.status, title: content_pages.title })
     .from(content_pages)
     .where(and(eq(content_pages.translation_group, page.translation_group), eq(content_pages.type, page.type), ne(content_pages.id, page.id)))
-    .all()
-  const reviewer = page.reviewed_by ? db.select({ name: doctors.name }).from(doctors).where(eq(doctors.id, page.reviewed_by)).get() : undefined
+  const [reviewer] = page.reviewed_by ? await db.select({ name: doctors.name }).from(doctors).where(eq(doctors.id, page.reviewed_by)) : []
   const [options, clinic] = await Promise.all([relatedOptions(), getClinicFresh()])
   const other = siblings.find((s) => s.locale !== page.locale)
   const locale = page.locale === 'hi' ? 'hi' : 'en'

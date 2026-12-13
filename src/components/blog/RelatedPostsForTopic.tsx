@@ -21,7 +21,7 @@ async function TopicPosts({ locale, tags, brand, limit }: { locale: Locale; tags
   cacheTag(TAGS.blog, TAGS.blogCategories)
   const posts = await getPostsForTopic(locale, tags, brand, limit)
   if (!posts.length) return null
-  const t = dictionaryFor(locale).blog
+  const t = (await dictionaryFor(locale)).blog
   return (
     <section aria-labelledby="topic-posts-title" className="py-16 md:py-24">
       <div className="kd-container">

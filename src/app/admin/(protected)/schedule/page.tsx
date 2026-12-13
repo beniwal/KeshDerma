@@ -33,7 +33,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
   const user = await requireRole('schedule')
   const sp = await searchParams
   const tab = one(sp.tab) === 'holidays' ? 'holidays' : 'hours'
-  const doctorsAll = db
+  const doctorsAll = await db
     .select({
       id: doctorsTable.id,
       name: doctorsTable.name,
@@ -46,7 +46,6 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
     .from(doctorsTable)
     .where(eq(doctorsTable.active, true))
     .orderBy(asc(doctorsTable.sort))
-    .all()
   const doctors = doctorsAll.filter((d) => user.role !== 'doctor' || d.id === user.doctorId)
   const doctor = doctors.find((d) => d.id === one(sp.doctor)) ?? doctors[0]
   const canEdit = can(user, 'scheduleEdit')
@@ -87,16 +86,15 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
   // ------------------------------------------------------------------ holidays tab
   if (tab === 'holidays') {
     const since = daysAgoISO(1)
-    const offs = db
+    const offs = await db
       .select({ id: time_off.id, doctor_id: time_off.doctor_id, starts_at: time_off.starts_at, ends_at: time_off.ends_at, reason: time_off.reason, created_at: time_off.created_at })
       .from(time_off)
       .where(and(or(isNull(time_off.doctor_id), eq(time_off.doctor_id, doctor.id)), gt(time_off.ends_at, since)))
       .orderBy(asc(time_off.starts_at))
-      .all()
     // Bookings that fall in each time off. Doctors only ever see their own.
     const scope = doctorScope(user)
-    const conflictsFor = (o: { doctor_id: string | null; starts_at: string; ends_at: string }) =>
-      db
+    const conflictsFor = async (o: { doctor_id: string | null; starts_at: string; ends_at: string }) =>
+      await db
         .select({
           id: appointments.id,
           ref: appointments.ref,
@@ -117,8 +115,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
           ),
         )
         .orderBy(asc(appointments.start_at))
-        .all()
-    const counts = offs.map(conflictsFor)
+    const counts = await Promise.all(offs.map(conflictsFor))
     const focusId = one(sp.conflicts)
     const focusIdx = offs.findIndex((o) => o.id === focusId)
     const focus = focusIdx >= 0 ? { off: offs[focusIdx], rows: counts[focusIdx] } : null
@@ -206,7 +203,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
   }
 
   // ------------------------------------------------------------------ weekly hours tab
-  const rules = db
+  const rules = await db
     .select({
       id: availability_rules.id,
       weekday: availability_rules.weekday,
@@ -218,17 +215,16 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
     .from(availability_rules)
     .where(eq(availability_rules.doctor_id, doctor.id))
     .orderBy(asc(availability_rules.weekday), asc(availability_rules.start_time))
-    .all()
-  const services = db
+  const services = await db
     .select({ slug: servicesTable.slug, name: servicesTable.name, duration_min: servicesTable.duration_min })
     .from(servicesTable)
     .where(eq(servicesTable.active, true))
     .orderBy(asc(servicesTable.sort))
-    .all()
   const previewSlug = one(sp.preview) || services[0]?.slug || ''
   const previewService = services.find((s) => s.slug === previewSlug)
   const fullDoctor = await getActiveDoctor(doctor.id)
   const preview = previewService && fullDoctor ? await loadAvailability(fullDoctor, previewService, today, 7) : []
+  const calendarSync = await googleCalendarConfigured()
 
   return (
     <>
@@ -263,7 +259,7 @@ export default async function SchedulePage({ searchParams }: PageProps<'/admin/s
                   name="google_calendar_id"
                   className="sm:col-span-2"
                   hint={
-                    googleCalendarConfigured()
+                    calendarSync
                       ? 'Share the calendar with the service account ("Make changes to events"). Busy times there block online slots, and bookings are added to it.'
                       : 'Calendar sync is off: the Google service account is not set up yet (Settings → Integrations → Google).'
                   }

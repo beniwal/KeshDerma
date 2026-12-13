@@ -162,7 +162,7 @@ export async function createBooking(localeArg: Locale, _prev: BookingFormState, 
   }
 
   const { appointment, token } = result
-  attachLead(lead, appointment, tx(service.name, 'en'))
+  await attachLead(lead, appointment, tx(service.name, 'en'))
   await setBookingCookie(appointment.ref, token)
   if (appointment.status === 'held') redirect(`/${locale}/book/pay?ref=${appointment.ref}`)
   redirect(`/${locale}/book/confirmed?ref=${appointment.ref}`)

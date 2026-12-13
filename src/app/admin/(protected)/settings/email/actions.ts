@@ -60,7 +60,7 @@ export async function saveEmail(_prev: ActionState, fd: FormData): Promise<Actio
   const user = await requireRole('settings')
   const p = parse(fd)
   if (!p.ok) return p.state
-  const { before, after } = saveEmailSettings(p.input, user.id)
+  const { before, after } = await saveEmailSettings(p.input, user.id)
   await audit(user, 'settings.update', 'settings', 'email', { before: redactEmailSettings(before), after: redactEmailSettings(after) })
   revalidatePath('/admin/settings', 'layout')
   if (!after.host) return success('Saved. Email is off: with no SMTP server, emails are logged as “skipped”.')
@@ -72,10 +72,10 @@ export async function testEmail(_prev: ActionState, fd: FormData): Promise<Actio
   const user = await requireRole('settings')
   const p = parse(fd)
   if (!p.ok) return p.state
-  const config = configFromInput(p.input, readStoredEmailSettings())
+  const config = configFromInput(p.input, await readStoredEmailSettings())
   if (emailDisabled()) return failure('Email is turned off on this server (DISABLE_EMAIL), so nothing can be sent.')
   if (config.passwordUnreadable) return failure('The saved password can no longer be read (APP_TOKEN_SECRET changed). Enter it again.', { password: 'Enter the password again.' })
-  if (!emailConfigured(config)) return failure('Enter the SMTP server and the From address first.')
+  if (!(await emailConfigured(config))) return failure('Enter the SMTP server and the From address first.')
   const { html, text } = emailLayout({
     preheader: 'Your email settings work.',
     heading: 'Test email',

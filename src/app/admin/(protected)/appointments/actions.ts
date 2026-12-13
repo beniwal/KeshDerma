@@ -16,14 +16,14 @@ import {
 } from '@/lib/booking/staff-ops'
 
 /** The appointment must exist, and doctors may only touch their own appointments. */
-function assertVisible(user: StaffUser, id: string): void {
-  if (!isAppointmentVisible(user, id)) forbidden()
+async function assertVisible(user: StaffUser, id: string): Promise<void> {
+  if (!(await isAppointmentVisible(user, id))) forbidden()
 }
 
 /** Confirm / arrived / completed / no-show / resend confirmation. */
 export async function appointmentAction(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  assertVisible(user, id)
+  await assertVisible(user, id)
   const op = str(fd, 'op')
   if (!(APPOINTMENT_OPS as readonly string[]).includes(op)) return failure('Unknown action.')
   const res = await runAppointmentOp(user, id, op as AppointmentOp, { requestFeedback: fd.get('feedback') !== 'off' })
@@ -33,7 +33,7 @@ export async function appointmentAction(id: string, _prev: ActionState, fd: Form
 /** Staff cancellation. Owners may set the refund percentage; others get the policy refund. */
 export async function cancelByStaff(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  assertVisible(user, id)
+  await assertVisible(user, id)
   const raw = str(fd, 'refund_percent')
   let refundPercent: number | undefined
   if (user.role === 'owner' && raw !== '') {
@@ -48,7 +48,7 @@ export async function cancelByStaff(id: string, _prev: ActionState, fd: FormData
 /** Staff reschedule to a slot picked on the detail page. Goes to the new appointment. */
 export async function rescheduleByStaff(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  assertVisible(user, id)
+  await assertVisible(user, id)
   const start = z.iso.datetime().safeParse(str(fd, 'start'))
   if (!start.success) return failure('Pick a new time first.')
   const res = await rescheduleAsStaff(user, id, start.data, bool(fd, 'notify'))
@@ -58,7 +58,7 @@ export async function rescheduleByStaff(id: string, _prev: ActionState, fd: Form
 
 export async function saveNotes(id: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole('appointments')
-  assertVisible(user, id)
+  await assertVisible(user, id)
   await saveAppointmentNotes(user, id, str(fd, 'internal_notes'))
   return success('Notes saved.')
 }

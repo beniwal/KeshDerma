@@ -5,6 +5,7 @@
  */
 import bcrypt from 'bcryptjs'
 import { eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 import { openDatabase } from '../src/lib/db/connection'
 import { staff, users } from '../src/lib/db/schema'
 
@@ -20,22 +21,35 @@ if (!email || !password || password.length < 10) {
   process.exit(1)
 }
 
-const db = openDatabase()
-const normalized = email.trim().toLowerCase()
-const passwordHash = bcrypt.hashSync(password, 12)
-// Signs out any session issued before this change.
-const now = new Date().toISOString()
+async function main(email: string, password: string) {
+  const db = openDatabase()
+  try {
+    const normalized = email.trim().toLowerCase()
+    const passwordHash = bcrypt.hashSync(password, 12)
+    // Signs out any session issued before this change.
+    const now = new Date().toISOString()
 
-const created = db.transaction((tx) => {
-  const existing = tx.select({ id: users.id }).from(users).where(eq(users.email, normalized)).get()
-  const userId =
-    existing?.id ??
-    tx.insert(users).values({ email: normalized, password_hash: passwordHash, password_changed_at: now }).returning({ id: users.id }).get().id
-  if (existing) tx.update(users).set({ password_hash: passwordHash, password_changed_at: now }).where(eq(users.id, userId)).run()
-  tx.insert(staff)
-    .values({ user_id: userId, full_name: fullName?.trim() || 'Clinic Owner', email: normalized, role: 'owner', active: true })
-    .onConflictDoUpdate({ target: staff.user_id, set: { role: 'owner', active: true } })
-    .run()
-  return !existing
+    const created = await db.transaction(async (tx) => {
+      const [existing] = await tx.select({ id: users.id }).from(users).where(eq(users.email, normalized)).for('update')
+      const userId = existing?.id ?? randomUUID()
+      if (existing) {
+        await tx.update(users).set({ password_hash: passwordHash, password_changed_at: now }).where(eq(users.id, userId))
+      } else {
+        await tx.insert(users).values({ id: userId, email: normalized, password_hash: passwordHash, password_changed_at: now })
+      }
+      await tx
+        .insert(staff)
+        .values({ user_id: userId, full_name: fullName?.trim() || 'Clinic Owner', email: normalized, role: 'owner', active: true })
+        .onDuplicateKeyUpdate({ set: { role: 'owner', active: true } })
+      return !existing
+    })
+    console.log(created ? `✓ Owner ${normalized} created.` : `✓ ${normalized} is now an active owner (password reset).`)
+  } finally {
+    await db.$client.end()
+  }
+}
+
+main(email, password).catch((e: unknown) => {
+  console.error(e instanceof Error ? e.message : e)
+  process.exit(1)
 })
-console.log(created ? `✓ Owner ${normalized} created.` : `✓ ${normalized} is now an active owner (password reset).`)

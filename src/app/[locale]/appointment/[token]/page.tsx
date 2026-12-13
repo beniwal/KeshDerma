@@ -54,7 +54,7 @@ const card = 'rounded-[var(--radius-card)] border border-line bg-paper p-5 md:p-
 
 async function Manage({ locale, params, searchParams }: { locale: Locale; params: Promise<{ token: string }>; searchParams: Promise<SP> }) {
   const [{ token }, sp] = await Promise.all([params, searchParams])
-  const d = dictionaryFor(locale).booking
+  const d = (await dictionaryFor(locale)).booking
   const clinic = await getClinic()
   const help = (
     <a

@@ -2,7 +2,8 @@
 
 The site runs at **https://www.keshderma.com** (`keshderma.com` and `keshderma.in` redirect to it)
 on the same Plesk server as rnch.org, set up the same way: the server builds each release, the data
-is one SQLite file, and PM2 runs the site behind Plesk's nginx. On the server it is still set up
+is in a MySQL database that Plesk manages (plus uploaded files on disk), and PM2 runs the site behind
+Plesk's nginx. On the server it is still set up
 under its first domain, `keshderma.scriptertech.net`, so the folder, the Plesk screens and the
 `DOMAIN` variable below keep that name. That old address no longer has its own certificate, so don't
 use it as the site's address. `keshderma.scriptertech.net` is an additional domain in rnch.org's subscription
@@ -27,7 +28,7 @@ The workflow ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml)):
 3. Packs the commit's source with that environment's `.env.production`.
 4. Uploads it over SSH, as the subscription's own user (never root), to
    `keshdermanext/releases/<timestamp>-<commit>`.
-5. On the server: `pnpm install`, backs up the database, then `pnpm build`, which applies migrations
+5. On the server: `pnpm install`, dumps the database (`backups/`), then `pnpm build`, which applies migrations
    and prerenders the public pages from the live database. The site keeps serving the previous
    release throughout. A failed install or build is discarded, but its migrations may already have
    run (see Rolling back).
@@ -35,10 +36,10 @@ The workflow ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml)):
 7. Checks that the new build is answering. If it isn't within 60 seconds, the workflow switches
    back to the previous release and the run fails.
 
-**Why the build runs on the server.** Public pages read SQLite through `"use cache"` and are
-prerendered during `next build`. A build on GitHub would prerender an empty database. Building on
-the server also runs migrations against the real database and compiles `better-sqlite3` for the
-server's own Node.
+**Why the build runs on the server.** Public pages read the database through `"use cache"` and are
+prerendered during `next build`. A build on GitHub can't reach the server's MySQL (it only listens
+locally) and would prerender an empty database. Building on the server also runs migrations against
+the real database.
 
 All secrets and settings live on GitHub. The server only gets:
 
@@ -53,17 +54,18 @@ keshdermanext/
 ├── releases/
 │   ├── 20261114120000-abc1234/   source, node_modules/, .next/, .env.production, REVISION
 │   └── …                          the newest KEEP_RELEASES are kept
-├── data/                         all the site's data, shared by every release:
-│   ├── keshderma.db              the database (patients, appointments, payments, content, staff)
+├── data/                         uploaded files, shared by every release:
 │   ├── uploads/                  public images, served at /uploads/…
 │   └── private/                  consent forms, before/after originals, invoice PDFs
-├── backups/                      keshderma-<release>.db, taken before each deploy's migrations (last 10)
-├── nightly-backups/              keshderma-<date>.tar.gz: database + files, nightly (last 14)
+├── backups/                      keshderma-<release>.sql.gz, a dump taken before each deploy's migrations (last 10)
+├── nightly-backups/              keshderma-<date>.tar.gz: database dump + files, nightly (last 14)
 ├── ecosystem.config.js           rewritten by every deploy
 └── .environment                  which environment owns this folder
 ```
 
-`data/` holds patient records. Keep it out of anything shared, and set up the nightly backup below.
+The database itself (patients, appointments, payments, content, staff) is the MySQL database
+`keshderma` in Plesk: see [The database](#the-database). `data/`, `backups/` and `nightly-backups/`
+hold patient records too. Keep them out of anything shared, and set up the nightly backup below.
 
 ## Server setup
 
@@ -77,8 +79,10 @@ so `pm2 ls` lists `rnchnext` and `keshdermanext`. Each deploy restarts only its 
 corepack, so nothing else needs installing.
 
 The server builds the app, so it needs about 2 GB of free memory during a deploy and access to the
-npm registry. `better-sqlite3` downloads a prebuilt binary for Linux x64; if it can't, it compiles
-one, which needs `python3`, `make` and `g++`.
+npm registry. Backups need `mysqldump`, which comes with Plesk's MySQL server (`/usr/bin/mysqldump`).
+Until the move from SQLite is finished, the build still installs `better-sqlite3` (a development
+dependency, used only to import the old database): it downloads a prebuilt binary for Linux x64, or
+compiles one, which needs `python3`, `make` and `g++`.
 
 If KeshDerma moves to its own subscription later, do the same for that subscription's user and
 unset `SUBSCRIPTION_DOMAIN`:
@@ -128,6 +132,33 @@ In Plesk, under **Websites & Domains → keshderma.scriptertech.net**:
    redirect from HTTP in **Hosting Settings**. The sign-in cookie is HTTPS-only in production and the
    site sends HSTS, so it must stay on HTTPS.
 
+### The database
+
+The data lives in a MySQL 8 database created in Plesk, so it shows up under **Databases** and can
+be browsed with phpMyAdmin.
+
+1. **Check the server.** Plesk → **Tools & Settings → Database Servers** must show MySQL **8.0.16 or
+   later** (the schema uses CHECK constraints). In phpMyAdmin's SQL tab, `select @@binlog_format`
+   must say `ROW` (MySQL 8's default; the app uses READ COMMITTED, which needs row-based logging).
+2. **Create it.** **Websites & Domains → rnch.scriptertech.net → Databases → Add Database**:
+   - Database name: `keshderma` (Plesk may prefix it, e.g. `rnch_keshderma`; use the name it shows)
+   - Database server: the local MySQL
+   - Create a database user, e.g. `keshderma`, with a generated password (about 24 characters).
+     Plesk grants it everything on this database, which the migrations need.
+3. **Tell the app.** Add one line to the environment's `APP_ENV_FILE` secret (percent-encode any
+   `@ : / ? # %` in the password, or generate one without them):
+   ```bash
+   DATABASE_URL=mysql://keshderma:<password>@localhost:3306/keshderma
+   ```
+   The deploy refuses to run without it. The first build creates the tables.
+
+**Browsing the data.** In Plesk, **Databases → keshderma → phpMyAdmin** opens it in the browser
+(signed in as the database user). Treat it as read-only: change data through the admin screens,
+which keep the audit log, the invoice numbering and the booking rules intact. If you must edit a
+row by hand, take a backup first (`nightly-backup.sh`, below). For a desktop tool such as
+TablePlus or MySQL Workbench, connect over an SSH tunnel as the subscription user to
+`127.0.0.1:3306`; don't open MySQL's port to the internet.
+
 ## GitHub setup
 
 **Once per repository:** set `PROJECT_NAME` as a repository variable (not on an environment) to
@@ -139,7 +170,7 @@ live, add **Required reviewers** too if you want a manual approval before each d
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `APP_ENV_FILE` | secret | The whole runtime `.env`, in the format of `.env.example`, with this environment's real URL and keys. It must set `NEXT_PUBLIC_SITE_URL` and a `SESSION_SECRET`, `APP_TOKEN_SECRET` and `CRON_SECRET` of at least 32 characters each, and must not set `DATA_DIR`. |
+| `APP_ENV_FILE` | secret | The whole runtime `.env`, in the format of `.env.example`, with this environment's real URL and keys. It must set `DATABASE_URL` (see [The database](#the-database)), `NEXT_PUBLIC_SITE_URL` and a `SESSION_SECRET`, `APP_TOKEN_SECRET` and `CRON_SECRET` of at least 32 characters each, and must not set `DATA_DIR`. |
 | `SSH_PRIVATE_KEY` | secret | The private deploy key: the same one as rnch.org's `SSH_PRIVATE_KEY` |
 | `SSH_KNOWN_HOSTS` | secret | The server's host key lines, so the runner can verify the server |
 | `PROJECT_NAME` | repository variable | `keshderma`. Set it once on the repo, not per environment. |
@@ -191,7 +222,7 @@ run the workflow by hand.
 
 ## First deploy
 
-The first deploy creates `data/keshderma.db` with the starter content from
+The first deploy creates the tables in the MySQL database and loads the starter content from
 `src/lib/db/seed/starter.json`: placeholder clinic facts, the doctor, services and hours, condition
 and treatment pages, blog articles and **sample** testimonials (marked "Sample content"). The admin
 dashboard lists everything placeholder under "Needs attention".
@@ -217,7 +248,7 @@ account gets a random password: then use **Forgot password** on `/admin/login`, 
 ```bash
 APP=/var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
 export PATH=/opt/plesk/node/22/bin:$PATH
-cd $APP/current && DATA_DIR=$APP/data node_modules/.bin/tsx scripts/create-admin.ts owner@clinic.in 'a-strong-password' "Owner's name"
+cd $APP/current && node_modules/.bin/tsx scripts/create-admin.ts owner@clinic.in 'a-strong-password' "Owner's name"
 ```
 
 At the first sign-in the owner sets up two-factor with an authenticator app, then invites the rest of
@@ -266,22 +297,26 @@ MAIL_FROM=clinic@gmail.com  # a bare address is sent as "KeshDerma Clinic <addre
 
 ## Data and backups
 
-Everything the site stores is in `data/`. Deploys never touch it except to apply migrations.
+The site stores its records in the MySQL database and its files in `data/`. Deploys never touch
+either except to apply migrations.
 
-- **Before every deploy** the database is copied to `backups/keshderma-<release>.db` using SQLite's
-  backup API, which is safe while the site is writing. The last 10 copies are kept. Files are not
-  copied.
-- **Every night** (once set up below) the database, `uploads/` and `private/` go into one archive in
-  `nightly-backups/`, and Plesk's Backup Manager copies that folder off the server.
+- **Before every deploy** the database is dumped to `backups/keshderma-<release>.sql.gz`
+  (`mysqldump --single-transaction`, a consistent snapshot while the site keeps writing). The last
+  10 are kept. Files are not copied.
+- **Every night** (once set up below) a dump of the database, `uploads/` and `private/` go into one
+  archive in `nightly-backups/`, and Plesk's Backup Manager copies that folder off the server.
+  Plesk's Backup Manager also backs up the database itself when the subscription is backed up.
 
-SQLite allows one writer at a time, which is plenty for one clinic. Keep it to the single PM2 process
-the deploy starts: don't scale it to cluster mode (the scheduled jobs also rely on one process).
+Keep the app to the single PM2 process the deploy starts: don't scale it to cluster mode (the
+scheduled jobs rely on one process; the booking and payment rules themselves are safe with more,
+because they lock rows in MySQL).
 
 ### Nightly backups (set up once)
 
 [deploy/nightly-backup.sh](nightly-backup.sh) writes `nightly-backups/keshderma-YYYYMMDD-HHMM.tar.gz`
-(UTC time) with a consistent copy of the database and both file folders, keeps the newest 14, and
-exits with an error if anything fails.
+(UTC time) with a consistent dump of the database (`keshderma.sql`) and both file folders, keeps
+the newest 14, and exits with an error if anything fails. It reads `DATABASE_URL` from the current
+release's `.env.production`.
 
 1. **Schedule it.** In Plesk: **Websites & Domains → rnch.scriptertech.net → Scheduled Tasks → Add
    Task** (the subscription's tasks run as its user).
@@ -305,7 +340,7 @@ exits with an error if anything fails.
 cd /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
 pm2 stop keshdermanext
 mkdir restore && tar -xzf nightly-backups/keshderma-<stamp>.tar.gz -C restore
-cp restore/keshderma.db data/keshderma.db && rm -f data/keshderma.db-wal data/keshderma.db-shm
+mysql -u keshderma -p keshderma < restore/keshderma.sql      # asks for the database password
 rsync -a restore/uploads/ data/uploads/ && rsync -a restore/private/ data/private/   # only if files are missing
 rm -rf restore
 pm2 start keshdermanext
@@ -331,7 +366,7 @@ since then is lost.
 ```bash
 cd /var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
 pm2 stop keshdermanext
-cp backups/keshderma-<bad-release>.db data/keshderma.db && rm -f data/keshderma.db-wal data/keshderma.db-shm
+gunzip -c backups/keshderma-<bad-release>.sql.gz | mysql -u keshderma -p keshderma   # asks for the database password
 pm2 start keshdermanext
 ```
 
@@ -348,7 +383,10 @@ The site is down for a second or two during each restart.
 | `… does not exist on the server` | `DOMAIN` or `SUBSCRIPTION_DOMAIN` doesn't match the folders under `/var/www/vhosts` |
 | `node is not installed on the server` / `pm2 is not installed` | rnch.org's server setup, or the subscription's shell is chrooted |
 | Build `Killed` or exit code 137 | The server ran out of memory during `next build`. Add swap or RAM. |
-| `better-sqlite3` fails to install | No prebuilt binary could be downloaded. Install `python3`, `make` and `g++`, or check the server can reach github.com. |
+| `better-sqlite3` fails to install | Only until the move from SQLite is finished. No prebuilt binary could be downloaded. Install `python3`, `make` and `g++`, or check the server can reach github.com. |
+| `DATABASE_URL is not set` / `Access denied for user` | `APP_ENV_FILE` lacks `DATABASE_URL`, or its user, password or database name doesn't match Plesk → Databases |
+| `mysqldump failed` / `mysqldump is not installed` | The backup before migrations failed, so the deploy stopped before changing anything. Check `mysqldump --version` as the subscription user and the `DATABASE_URL` credentials. |
+| `The MySQL database is empty but …/keshderma.db exists` | The cutover from SQLite hasn't been done: see [MYSQL-CUTOVER.md](MYSQL-CUTOVER.md) |
 | `did not start serving` | It was rolled back automatically. The PM2 log is in the run. A port another app already uses (rnch.org: 3300) is a common cause. |
 | `502 Bad Gateway` | PM2 isn't running the app, or nginx proxies to a different port than `APP_PORT`. Check `pm2 ls` as the subscription user. |
 | Plesk's "Domain Default page" | The nginx directives aren't saved for the domain, or **Proxy mode** is still on |

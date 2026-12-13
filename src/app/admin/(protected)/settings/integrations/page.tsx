@@ -30,27 +30,29 @@ type Item = {
 export default async function IntegrationsPage() {
   await requireRole('settings')
   const base = env.siteUrl
-  const lastWebhook = db
+  const [lastWebhook] = await db
     .select({ received_at: payment_events.received_at, event: payment_events.event })
     .from(payment_events)
     .orderBy(desc(payment_events.received_at))
     .limit(1)
-    .get()
-  const lastReview = db
+  const [lastReview] = await db
     .select({ fetched_at: google_review_snapshots.fetched_at, error: google_review_snapshots.error })
     .from(google_review_snapshots)
     .orderBy(desc(google_review_snapshots.fetched_at))
     .limit(1)
-    .get()
-  const lastMessage = db
+  const [lastMessage] = await db
     .select({ created_at: notification_log.created_at, status: notification_log.status, channel: notification_log.channel })
     .from(notification_log)
     .orderBy(desc(notification_log.created_at))
     .limit(1)
-    .get()
-  const whatsapp = getWhatsAppConfig()
-  const google = getGoogleConfig()
-  const turnstile = getTurnstileConfig()
+  const whatsapp = await getWhatsAppConfig()
+  const google = await getGoogleConfig()
+  const turnstile = await getTurnstileConfig()
+  const whatsappOn = await whatsappConfigured(whatsapp)
+  const emailOn = await emailConfigured()
+  const calendarOn = await googleCalendarConfigured(google)
+  const placesOn = await googlePlacesConfigured(google)
+  const turnstileOn = await turnstileConfigured(turnstile)
   const rzMode = env.razorpay.keyId?.startsWith('rzp_live_') ? 'live' : env.razorpay.keyId ? 'test' : 'not set'
 
   const items: Item[] = [
@@ -65,42 +67,42 @@ export default async function IntegrationsPage() {
     },
     {
       name: 'WhatsApp Cloud API',
-      ok: whatsappConfigured(whatsapp),
+      ok: whatsappOn,
       purpose: 'Booking confirmations, reminders, payment links and staff alerts. Templates must be approved in WhatsApp Manager (see docs/whatsapp-templates.md).',
       settingsHref: '/admin/settings/integrations/whatsapp',
-      fromEnv: whatsapp.source === 'env' && whatsappConfigured(whatsapp),
+      fromEnv: whatsapp.source === 'env' && whatsappOn,
       urls: [{ label: 'Webhook URL', url: `${base}/api/whatsapp/webhook` }],
       note: lastMessage ? `Last message ${formatDate(lastMessage.created_at, 'dateTime')} (${lastMessage.channel}, ${lastMessage.status}).` : undefined,
     },
     {
       name: 'Email (SMTP)',
-      ok: emailConfigured(),
+      ok: emailOn,
       purpose: 'Confirmation emails with calendar invites, receipts and invoices, plus staff invitations and password resets.',
       settingsHref: '/admin/settings/email',
       note: 'With your own domain, set up SPF and DKIM so emails don\u2019t land in spam.',
     },
     {
       name: 'Google Calendar',
-      ok: googleCalendarConfigured(google),
+      ok: calendarOn,
       purpose: "Adds confirmed appointments to the doctor's calendar and hides slots when the doctor is busy.",
       settingsHref: '/admin/settings/integrations/google',
-      fromEnv: google.source === 'env' && googleCalendarConfigured(google),
+      fromEnv: google.source === 'env' && calendarOn,
       note: "Share the doctor's calendar with the service account email (Make changes to events), then enter the calendar ID in Schedule & holidays.",
     },
     {
       name: 'Google reviews (Places API)',
-      ok: googlePlacesConfigured(google),
+      ok: placesOn,
       purpose: 'Shows your Google rating and recent reviews on the website. Refreshed every 6 hours.',
       settingsHref: '/admin/settings/integrations/google',
-      fromEnv: google.source === 'env' && googlePlacesConfigured(google),
+      fromEnv: google.source === 'env' && placesOn,
       note: lastReview ? `Last refresh ${formatDate(lastReview.fetched_at, 'dateTime')}${lastReview.error ? ` — error: ${lastReview.error}` : ''}.` : 'Also set the Google Place ID under Clinic.',
     },
     {
       name: 'Cloudflare Turnstile',
-      ok: turnstileConfigured(turnstile),
+      ok: turnstileOn,
       purpose: 'Invisible spam protection on public forms.',
       settingsHref: '/admin/settings/integrations/turnstile',
-      fromEnv: turnstile.source === 'env' && turnstileConfigured(turnstile),
+      fromEnv: turnstile.source === 'env' && turnstileOn,
     },
     {
       name: 'Scheduled jobs',

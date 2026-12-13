@@ -19,7 +19,8 @@ export async function audit(
   change: { before?: unknown; after?: unknown } = {},
 ): Promise<void> {
   try {
-    db.insert(audit_log)
+    await db
+      .insert(audit_log)
       .values({
         actor_id: actor?.id ?? null,
         actor_email: actor?.email ?? 'system',
@@ -29,7 +30,6 @@ export async function audit(
         before: (change.before ?? null) as Json,
         after: (change.after ?? null) as Json,
       })
-      .run()
   } catch (err) {
     console.error('[audit] failed to record', action, entity, entityId, err instanceof Error ? err.message : err)
   }

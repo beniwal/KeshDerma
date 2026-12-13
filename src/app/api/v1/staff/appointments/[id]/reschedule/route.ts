@@ -6,7 +6,7 @@ import { isAppointmentVisible, rescheduleAsStaff } from '@/lib/booking/staff-ops
 /** Moves the appointment. The answer is the new appointment's id (the old one is kept as cancelled). */
 export const POST = withApi<{ id: string }>({ auth: 'staff', permission: 'appointments' }, async ({ staff, params, body }) => {
   const input = parse(rescheduleAppointmentRequest, body)
-  if (!isAppointmentVisible(staff, params.id)) throw new ApiError(404, 'not_found', 'Appointment not found.')
+  if (!(await isAppointmentVisible(staff, params.id))) throw new ApiError(404, 'not_found', 'Appointment not found.')
   const result = await rescheduleAsStaff(staff, params.id, input.start, input.notify)
   if (!result.ok) {
     if (result.code === 'not_found') throw new ApiError(404, 'not_found', result.error)

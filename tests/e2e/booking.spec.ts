@@ -33,7 +33,7 @@ test.use({ navigationTimeout: 60_000, actionTimeout: 30_000 })
 
 test.beforeAll(async () => {
   // Booking forms and staff sign-in are rate limited; clear the local counters so repeated runs stay green.
-  await sql(`delete from rate_limits where key like 'booking:%' or key like 'manage-%' or key like 'admin-login:%'`)
+  await sql("delete from rate_limits where `key` like 'booking:%' or `key` like 'manage-%' or `key` like 'admin-login:%'")
 })
 
 test.afterAll(async () => {
@@ -43,15 +43,19 @@ test.afterAll(async () => {
     fs.rmSync(path.join(process.env.DATA_DIR ?? 'data', 'private', 'intake', id), { recursive: true, force: true })
   }
   await sql(`delete from enquiries where phone in (${placeholders(phones)})`, phones)
-  const ids = `(select a.id from appointments a join patients p on p.id = a.patient_id where p.phone in (${placeholders(phones)}))`
+  // The ids are read first: MySQL can't update or delete appointments filtered by a subquery on appointments.
+  const ids = (
+    await sql<{ id: string }>(`select a.id from appointments a join patients p on p.id = a.patient_id where p.phone in (${placeholders(phones)})`, phones)
+  ).map((r) => r.id)
   // Intake photos are saved privately under data/private/intake/<appointment id>/.
-  for (const { id } of await sql<{ id: string }>(`select id from appointments where id in ${ids}`, phones)) {
+  for (const id of ids) {
     fs.rmSync(path.join(process.env.DATA_DIR ?? 'data', 'private', 'intake', id), { recursive: true, force: true })
   }
-  await sql(`delete from notification_log where appointment_id in ${ids}`, phones)
-  await sql(`delete from payments where appointment_id in ${ids}`, phones)
-  await sql(`update appointments set rescheduled_from = null where id in ${ids}`, phones)
-  await sql(`delete from appointments where id in ${ids}`, phones)
+  const inIds = `(${placeholders(ids)})`
+  await sql(`delete from notification_log where appointment_id in ${inIds}`, ids)
+  await sql(`delete from payments where appointment_id in ${inIds}`, ids)
+  await sql(`update appointments set rescheduled_from = null where id in ${inIds}`, ids)
+  await sql(`delete from appointments where id in ${inIds}`, ids)
   await sql(`delete from patients where phone in (${placeholders(phones)})`, phones)
 })
 
@@ -202,7 +206,7 @@ test('a patient who stops after giving their details is flagged to the front des
   // The patient leaves here. Half an hour later the follow-up job alerts the front desk once.
   const [lead] = await sql<{ id: string; status: string; email: string | null }>(`select id, status, email from enquiries where phone = ? and kind = 'booking'`, [phone.e164])
   expect(lead).toMatchObject({ status: 'new', email: null })
-  await sql(`update enquiries set updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-31 minutes') where id = ?`, [lead.id])
+  await sql(`update enquiries set updated_at = ? where id = ?`, [new Date(Date.now() - 31 * 60_000).toISOString(), lead.id])
   expect((await request.post('/api/cron/booking-follow-ups')).status()).toBe(401)
   const res = await request.post('/api/cron/booking-follow-ups', { headers: { Authorization: `Bearer ${CRON_SECRET}` } })
   expect(res.status()).toBe(200)
@@ -231,13 +235,10 @@ test('reception books a walk-in and that time disappears from online booking', a
   const phone = testPhone()
   await signIn(page, 'reception@keshderma.local')
 
-  // A weekday 15–25 days ahead, inside the 30-day online horizon.
-  // ('+330 minutes' turns UTC into clinic time, Asia/Kolkata; %w is the weekday, 0 = Sunday.)
-  const [{ d }] = await sql<{ d: string }>(
-    `with recursive ahead(n) as (select 15 union all select n + 1 from ahead where n < 25),
-       days(d) as (select date('now', '+330 minutes', '+' || n || ' days') from ahead)
-     select d from days where cast(strftime('%w', d) as integer) between 1 and 6 order by random() limit 1`,
-  )
+  // A day 15–25 days ahead, Monday to Saturday, inside the 30-day online horizon. Clinic time is
+  // Asia/Kolkata, UTC+5:30, so shift the clock by 330 minutes and read the date in UTC.
+  const days = Array.from({ length: 11 }, (_, i) => new Date(Date.now() + 330 * 60_000 + (15 + i) * 86_400_000)).filter((day) => day.getUTCDay() !== 0)
+  const d = days[Math.floor(Math.random() * days.length)].toISOString().slice(0, 10)
 
   await page.goto(`/admin/appointments/new?phone=${phone.local}&name=E2E%20Walk%20In`)
   await expect(page.getByRole('heading', { name: 'New walk-in or phone booking' })).toBeVisible()

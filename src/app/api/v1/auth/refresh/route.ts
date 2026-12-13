@@ -14,7 +14,7 @@ const MESSAGES = {
 /** Swaps the refresh token for new tokens (staff and patients). Keep the new refresh token; the old one stops working. */
 export const POST = withApi({ auth: 'none' }, async ({ body, client }) => {
   const input = parse(refreshRequest, body)
-  const result = refreshAppSession(input.refresh_token, client.version)
+  const result = await refreshAppSession(input.refresh_token, client.version)
   if (!result.ok) throw new ApiError(401, result.code, MESSAGES[result.code])
   const response: RefreshResponse = { tokens: await tokenPair(result.session, result.refreshToken) }
   return ok(response)

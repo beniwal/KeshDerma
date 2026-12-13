@@ -152,7 +152,7 @@ async function PayContent({
     return wrap(<StateCard icon={<CircleAlert className="size-6 text-danger" />} title={t.notFoundTitle} body={t.notFoundBody} testId="pay-not-found">{support}</StateCard>)
   }
 
-  const pays = db
+  const pays = await db
     .select({
       id: payments.id,
       status: payments.status,
@@ -164,7 +164,6 @@ async function PayContent({
     .from(payments)
     .where(eq(payments.appointment_id, appt.id))
     .orderBy(desc(payments.created_at))
-    .all()
   const captured = pays.find((p) => ['captured', 'partially_refunded'].includes(p.status))
   const refunded = pays.find((p) => p.status === 'refunded')
   const authorized = pays.find((p) => p.status === 'authorized')

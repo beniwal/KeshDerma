@@ -41,7 +41,7 @@ function cleared<K extends IntegrationKey>(fd: FormData, fields: SecretField<K>[
 
 /** Saves, audits (secrets redacted) and refreshes the pages that read these settings. */
 async function save<K extends IntegrationKey>(key: K, input: IntegrationInput<K>, user: Awaited<ReturnType<typeof requireRole>>) {
-  const { before, after } = saveIntegration(key, input, user.id)
+  const { before, after } = await saveIntegration(key, input, user.id)
   await audit(user, 'settings.update', 'settings', settingKey(key), { before: redactIntegration(key, before), after: redactIntegration(key, after) })
   // Public pages read the Turnstile site key from the settings cache.
   updateTag(TAGS.settings)
@@ -87,7 +87,7 @@ export async function saveWhatsApp(_prev: ActionState, fd: FormData): Promise<Ac
   const p = parseWhatsApp(fd)
   if (!p.ok) return p.state
   await save('whatsapp', p.input, user)
-  if (!whatsappConfigured()) return success('Saved. WhatsApp is off until the access token and phone number ID are both set; messages are logged as “skipped”.')
+  if (!(await whatsappConfigured())) return success('Saved. WhatsApp is off until the access token and phone number ID are both set; messages are logged as “skipped”.')
   return success('WhatsApp settings saved. Use “Send test message” to check they work.')
 }
 
@@ -96,9 +96,9 @@ export async function testWhatsApp(_prev: ActionState, fd: FormData): Promise<Ac
   const user = await requireRole('settings')
   const p = parseWhatsApp(fd)
   if (!p.ok) return p.state
-  const config = configFromInput('whatsapp', p.input, readStoredIntegration('whatsapp'))
+  const config = configFromInput('whatsapp', p.input, await readStoredIntegration('whatsapp'))
   if (config.unreadable.length) return failure('A saved key can no longer be read (APP_TOKEN_SECRET changed). Enter the access token and app secret again.')
-  if (!whatsappConfigured(config)) return failure('Enter the access token and the phone number ID first.')
+  if (!(await whatsappConfigured(config))) return failure('Enter the access token and the phone number ID first.')
   const to = config.receptionNumber || (await getClinicFresh()).whatsapp
   if (!to) return failure('Enter a reception WhatsApp number to send the test to.', { receptionNumber: 'Needed for the test.' })
   const result = await sendWhatsAppTemplate(to, 'staff_alert', [`Test message from the admin, sent by ${user.email}. WhatsApp is working.`], {}, config)
@@ -154,17 +154,18 @@ export async function testGoogle(_prev: ActionState, fd: FormData): Promise<Acti
   await requireRole('settings')
   const p = parseGoogle(fd)
   if (!p.ok) return p.state
-  const config = configFromInput('google', p.input, readStoredIntegration('google'))
+  const config = configFromInput('google', p.input, await readStoredIntegration('google'))
   if (config.unreadable.length) return failure('A saved key can no longer be read (APP_TOKEN_SECRET changed). Enter it again.')
   const lines: string[] = []
   let ok = true
 
-  if (googleCalendarConfigured(config)) {
-    const calendarIds = db
-      .select({ id: doctors.google_calendar_id })
-      .from(doctors)
-      .where(and(eq(doctors.active, true), isNotNull(doctors.google_calendar_id)))
-      .all()
+  if (await googleCalendarConfigured(config)) {
+    const calendarIds = (
+      await db
+        .select({ id: doctors.google_calendar_id })
+        .from(doctors)
+        .where(and(eq(doctors.active, true), isNotNull(doctors.google_calendar_id)))
+    )
       .map((d) => d.id?.trim() ?? '')
       .filter(Boolean)
     const check = await checkServiceAccount(config.serviceAccountEmail, config.serviceAccountKey, calendarIds)
@@ -183,7 +184,7 @@ export async function testGoogle(_prev: ActionState, fd: FormData): Promise<Acti
     lines.push('Calendar: not set up (needs the service account email and private key).')
   }
 
-  if (googlePlacesConfigured(config)) {
+  if (await googlePlacesConfigured(config)) {
     const placeId = (await getClinicFresh()).googlePlaceId.trim()
     if (!placeId) lines.push('Reviews: the API key is set, but there is no Google Place ID under Settings → Clinic yet.')
     else {
@@ -211,6 +212,6 @@ export async function saveTurnstile(_prev: ActionState, fd: FormData): Promise<A
   if (siteKey.length > 200 || /\s/.test(siteKey)) return failure('Please correct the highlighted fields.', { siteKey: 'Paste the site key from Cloudflare.' })
   const input: IntegrationInput<'turnstile'> = { siteKey, secretKey: secret(fd, 'secretKey'), clear: cleared<'turnstile'>(fd, ['secretKey']) }
   await save('turnstile', input, user)
-  if (!turnstileConfigured()) return success('Saved. Spam protection is off until both the site key and the secret key are set.')
+  if (!(await turnstileConfigured())) return success('Saved. Spam protection is off until both the site key and the secret key are set.')
   return success('Saved. Spam protection is on for the booking, call-back and feedback forms. Submit one form on the website to check it.')
 }

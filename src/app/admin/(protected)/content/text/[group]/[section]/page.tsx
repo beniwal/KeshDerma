@@ -18,7 +18,7 @@ export default async function WebsiteTextSection({ params }: PageProps<'/admin/c
   const section = findSection(group, name)
   if (!section) notFound()
   const groupInfo = TEXT_GROUPS.find((g) => g.id === section.group)
-  const { initial, originals } = valuesFor(section.units)
+  const { initial, originals } = await valuesFor(section.units)
 
   return (
     <>

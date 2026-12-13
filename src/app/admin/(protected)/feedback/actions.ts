@@ -1,10 +1,12 @@
 'use server'
+import { randomUUID } from 'node:crypto'
 import { revalidatePath, updateTag } from 'next/cache'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { requireRole } from '@/lib/auth/staff'
 import { db, testimonials } from '@/lib/db'
 import { iso } from '@/lib/db/time'
+import { withTx } from '@/lib/db/tx'
 import type { NewRow } from '@/lib/db/types'
 import { audit } from '@/lib/audit'
 import { TAGS } from '@/lib/cache-tags'
@@ -100,7 +102,8 @@ export async function createTestimonial(_prev: ActionState, fd: FormData): Promi
     approved_by: approve ? user.id : null,
     approved_at: approve ? iso() : null,
   }
-  const data = db.insert(testimonials).values(row).returning({ id: testimonials.id }).get()
+  const data = { id: randomUUID() }
+  await db.insert(testimonials).values({ id: data.id, ...row })
   await audit(user, 'testimonial.create', 'testimonial', data.id, { after: { ...row, consent_attested_by: user.email } })
   invalidate()
   return success(approve ? 'Testimonial added and published.' : 'Testimonial added to Pending.')
@@ -119,11 +122,8 @@ export async function updateTestimonial(_prev: ActionState, fd: FormData): Promi
   const { errors, youtubeId } = contentErrors(d)
   if (Object.keys(errors).length) return failure('Please correct the highlighted fields.', errors)
 
-  const before = db.select(COLUMNS).from(testimonials).where(eq(testimonials.id, d.id)).get()
-  if (!before) return failure('This testimonial no longer exists.')
-
   const consent = bool(fd, 'consent')
-  const after: TestimonialUpdate = {
+  const edit: TestimonialUpdate = {
     display_name: d.display_name,
     city: d.city,
     rating: d.rating,
@@ -134,10 +134,18 @@ export async function updateTestimonial(_prev: ActionState, fd: FormData): Promi
     brand: d.brand,
     publish_consent: consent,
   }
-  // Without consent a testimonial cannot stay published (the database enforces this too).
-  if (!consent && before.status === 'approved') Object.assign(after, { status: 'pending', featured: false, approved_at: null, approved_by: null })
-
-  db.update(testimonials).set(after).where(eq(testimonials.id, d.id)).run()
+  // The row is locked, so a moderation cannot approve it between reading its status and saving.
+  const saved = await withTx(db, async (tx) => {
+    const [row] = await tx.select(COLUMNS).from(testimonials).where(eq(testimonials.id, d.id)).for('update')
+    if (!row) return null
+    // Without consent a testimonial cannot stay published (the database enforces this too).
+    const patch: TestimonialUpdate =
+      !consent && row.status === 'approved' ? { ...edit, status: 'pending', featured: false, approved_at: null, approved_by: null } : edit
+    await tx.update(testimonials).set(patch).where(eq(testimonials.id, d.id))
+    return { before: row, after: patch }
+  })
+  if (!saved) return failure('This testimonial no longer exists.')
+  const { before, after } = saved
 
   const prev = before as Record<string, unknown>
   const changed = Object.fromEntries(Object.entries(after).filter(([k, v]) => prev[k] !== v))

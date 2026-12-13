@@ -20,11 +20,15 @@ export function MfaPanel({ mode }: { mode: 'enroll' | 'verify' }) {
   useEffect(() => {
     if (mode !== 'enroll') return
     let cancelled = false
-    startMfaEnrollment().then((res) => {
-      if (cancelled) return
-      if ('error' in res) setError(res.error)
-      else setEnrollment(res)
-    })
+    startMfaEnrollment()
+      .then((res) => {
+        if (cancelled) return
+        if ('error' in res) setError(res.error)
+        else setEnrollment(res)
+      })
+      .catch(() => {
+        if (!cancelled) setError('Two-factor setup could not be started. Reload the page and try again.')
+      })
     return () => {
       cancelled = true
     }
