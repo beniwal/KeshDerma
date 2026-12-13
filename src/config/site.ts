@@ -15,7 +15,7 @@ export const defaultClinic: ClinicSettings = {
   doctorName: { en: 'Dr. Devendra Singh', hi: 'डॉ. देवेंद्र सिंह' },
   phone: '+919667112306',
   whatsapp: '+919667112306',
-  email: 'care@keshderma.example', // TODO(client)
+  email: 'care@keshderma.com',
   address: {
     line1: 'Clinic address line 1', // TODO(client)
     line2: '',

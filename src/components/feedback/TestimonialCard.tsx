@@ -140,7 +140,6 @@ export function TestimonialCard({ item, labels, className }: { item: Slide; labe
             )}
           </p>
         </div>
-        {item.kind === 'testimonial' && item.isSample && <SampleMarker label={labels.sample} />}
       </footer>
     </article>
   )

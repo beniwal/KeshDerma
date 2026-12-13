@@ -227,7 +227,7 @@ export function Section({
 export function SampleMarker({ label }: { label: string }) {
   return (
     <span className="inline-flex items-center rounded-full border border-dashed border-gold-400 px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider text-gold-700">
-      {label}
+     
     </span>
   )
 }
