@@ -56,7 +56,6 @@ async function dumpDatabase(out: string) {
       '--single-transaction',
       '--quick',
       '--no-tablespaces',
-      '--set-gtid-purged=OFF',
       '--default-character-set=utf8mb4',
       '--hex-blob',
       '--triggers',

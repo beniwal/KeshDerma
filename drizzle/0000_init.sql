@@ -31,9 +31,7 @@ CREATE TABLE `app_sessions` (
 	`revoked_at` varchar(32) CHARACTER SET ascii COLLATE ascii_bin,
 	`revoked_reason` text,
 	CONSTRAINT `app_sessions_id` PRIMARY KEY(`id`),
-	CONSTRAINT `app_sessions_refresh_hash_unique` UNIQUE(`refresh_hash`),
-	CONSTRAINT `app_sessions_install_live` UNIQUE(`app`,(case when revoked_at is null then install_id end)),
-	CONSTRAINT `app_sessions_push_token_live` UNIQUE((case when revoked_at is null then push_token end))
+	CONSTRAINT `app_sessions_refresh_hash_unique` UNIQUE(`refresh_hash`)
 );
 --> statement-breakpoint
 CREATE TABLE `appointments` (
@@ -125,7 +123,7 @@ CREATE TABLE `blog_categories` (
 	`created_at` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z')),
 	CONSTRAINT `blog_categories_id` PRIMARY KEY(`id`),
 	CONSTRAINT `blog_categories_slug_unique` UNIQUE(`slug`),
-	CONSTRAINT `blog_categories_slug` CHECK(regexp_like(`blog_categories`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
+	CONSTRAINT `blog_categories_slug` CHECK(`blog_categories`.`slug` regexp '^[a-z0-9]+(-[a-z0-9]+)*$')
 );
 --> statement-breakpoint
 CREATE TABLE `blog_post_categories` (
@@ -163,7 +161,7 @@ CREATE TABLE `blog_posts` (
 	`updated_at` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z')),
 	CONSTRAINT `blog_posts_id` PRIMARY KEY(`id`),
 	CONSTRAINT `blog_posts_slug_locale` UNIQUE(`slug`,`locale`),
-	CONSTRAINT `blog_posts_slug` CHECK(regexp_like(`blog_posts`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
+	CONSTRAINT `blog_posts_slug` CHECK(`blog_posts`.`slug` regexp '^[a-z0-9]+(-[a-z0-9]+)*$')
 );
 --> statement-breakpoint
 CREATE TABLE `content_pages` (
@@ -192,7 +190,7 @@ CREATE TABLE `content_pages` (
 	`updated_at` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z')),
 	CONSTRAINT `content_pages_id` PRIMARY KEY(`id`),
 	CONSTRAINT `content_pages_type_slug_locale` UNIQUE(`type`,`slug`,`locale`),
-	CONSTRAINT `content_pages_slug` CHECK(regexp_like(`content_pages`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
+	CONSTRAINT `content_pages_slug` CHECK(`content_pages`.`slug` regexp '^[a-z0-9]+(-[a-z0-9]+)*$')
 );
 --> statement-breakpoint
 CREATE TABLE `doctors` (
@@ -287,9 +285,7 @@ CREATE TABLE `invoices` (
 	`issued_at` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z')),
 	CONSTRAINT `invoices_id` PRIMARY KEY(`id`),
 	CONSTRAINT `invoices_number_unique` UNIQUE(`number`),
-	CONSTRAINT `invoices_series_seq` UNIQUE(`series`,`fy`,`seq`),
-	CONSTRAINT `invoices_one_per_payment` UNIQUE((case when kind = 'invoice' then payment_id end)),
-	CONSTRAINT `invoices_one_per_refund` UNIQUE((case when kind = 'credit_note' then refund_id end))
+	CONSTRAINT `invoices_series_seq` UNIQUE(`series`,`fy`,`seq`)
 );
 --> statement-breakpoint
 CREATE TABLE `media` (
@@ -351,7 +347,7 @@ CREATE TABLE `patients` (
 	`updated_at` varchar(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z')),
 	CONSTRAINT `patients_id` PRIMARY KEY(`id`),
 	CONSTRAINT `patients_phone_unique` UNIQUE(`phone`),
-	CONSTRAINT `patients_phone_e164` CHECK(regexp_like(`patients`.`phone`, '^[+][1-9][0-9]{7,14}$', 'c'))
+	CONSTRAINT `patients_phone_e164` CHECK(`patients`.`phone` regexp '^[+][1-9][0-9]{7,14}$')
 );
 --> statement-breakpoint
 CREATE TABLE `payment_events` (
@@ -528,7 +524,7 @@ CREATE TABLE `testimonials` (
 	CONSTRAINT `testimonials_approved_requires_consent` CHECK(`testimonials`.`status` <> 'approved' or `testimonials`.`publish_consent`),
 	CONSTRAINT `testimonials_has_content` CHECK(`testimonials`.`body` is not null or `testimonials`.`youtube_id` is not null or `testimonials`.`rating` is not null),
 	CONSTRAINT `testimonials_rating` CHECK(`testimonials`.`rating` is null or `testimonials`.`rating` between 1 and 5),
-	CONSTRAINT `testimonials_youtube_id` CHECK(`testimonials`.`youtube_id` is null or regexp_like(`testimonials`.`youtube_id`, '^[A-Za-z0-9_-]{11}$', 'c'))
+	CONSTRAINT `testimonials_youtube_id` CHECK(`testimonials`.`youtube_id` is null or `testimonials`.`youtube_id` regexp '^[A-Za-z0-9_-]{11}$')
 );
 --> statement-breakpoint
 CREATE TABLE `time_off` (

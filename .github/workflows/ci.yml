@@ -1,9 +1,10 @@
 name: Check
 
 # Lint, type-check, and unit and database tests (the database tests create
-# throwaway databases on the MySQL service below). Runs on pull requests, and the deploy workflow calls
-# it first, so a commit that fails here never reaches the server, where its
-# migrations would already run before the build failed.
+# throwaway databases on the MariaDB service below, the server's version). Runs
+# on pull requests, and the deploy workflow calls it first, so a commit that
+# fails here never reaches the server, where its migrations would already run
+# before the build failed.
 on:
   pull_request:
   workflow_call:
@@ -16,15 +17,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
-      mysql:
-        image: mysql:8.4
+      mariadb:
+        # The live server runs MariaDB 10.11 (Plesk on Ubuntu 24.04).
+        image: mariadb:10.11
         env:
-          MYSQL_ROOT_PASSWORD: ci-root
-          MYSQL_DATABASE: keshderma
+          MARIADB_ROOT_PASSWORD: ci-root
+          MARIADB_DATABASE: keshderma
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root"
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20

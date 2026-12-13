@@ -1,8 +1,14 @@
-# Cutover: SQLite → MySQL (one time)
+# Cutover: SQLite → MariaDB (one time)
 
-The live site still runs on the SQLite file `data/keshderma.db` until the `mysql` branch is merged
-into `main`. This is the checklist for that day. It takes about 15 minutes with the site stopped;
-the data copy itself takes under a second at today's size.
+The live site still runs on the SQLite file `data/keshderma.db` until the first deploy of the
+MariaDB code. This is the checklist for that day. It takes about 15 minutes with the site stopped;
+the data copy itself takes under a second at today's size. ("MySQL" below means the server's
+MariaDB 10.11: same tools, same `mysql://` URL.)
+
+**13 Dec 2026, first attempt:** the deploy stopped at its pre-deploy backup because the server runs
+MariaDB 10.11, not MySQL 8, and nothing was changed. The code now targets MariaDB 10.11 (CI and the
+rehearsal below run on it). Every server command needs `sudo -u rnchscriptertech` in front when
+the SSH Terminal isn't already that user, e.g. `sudo -u rnchscriptertech pm2 stop keshdermanext`.
 
 ```
 APP=/var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermanext
@@ -36,11 +42,11 @@ APP=/var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermane
    the empty MySQL database instead of seeding starter content.
 2. **Stop the site** (SSH Terminal, as the subscription user):
    ```bash
-   pm2 stop keshdermanext
+   sudo -u rnchscriptertech pm2 stop keshdermanext
    ```
 3. **Full backup** now that nothing is writing, and download it to your computer:
    ```bash
-   bash $APP/current/deploy/nightly-backup.sh $APP
+   sudo -u rnchscriptertech bash $APP/current/deploy/nightly-backup.sh $APP
    ls -lh $APP/nightly-backups | tail -1
    ```
 4. **Merge** the `mysql` branch into `main` (pull request → merge). The Deploy workflow then:
@@ -70,7 +76,7 @@ APP=/var/www/vhosts/rnch.scriptertech.net/keshderma.scriptertech.net/keshdermane
 
 - **The deploy fails before the new release starts** (checks, install, import or build): the site
   is still stopped and the SQLite file is untouched. Start the old release again with
-  `pm2 start keshdermanext`, read the run's log, fix, and try another day. If the import got as far
+  `sudo -u rnchscriptertech pm2 start keshdermanext`, read the run's log, fix, and try another day. If the import got as far
   as MySQL, empty that database (phpMyAdmin → Operations → drop all tables, or recreate it) before
   the next attempt: the import only runs into an empty database.
 - **The new release runs but something is wrong** before anyone has booked or paid on it: roll back

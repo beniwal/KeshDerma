@@ -1,7 +1,7 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "6fc09c38-875d-4e8e-8c38-fe6cf4b5a55d",
+  "id": "5d80934e-a0c7-41af-acc5-0daab8bdc4ca",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "api_idempotency": {
@@ -252,21 +252,6 @@
             "prev_refresh_hash"
           ],
           "isUnique": false
-        },
-        "app_sessions_install_live": {
-          "name": "app_sessions_install_live",
-          "columns": [
-            "app",
-            "(case when revoked_at is null then install_id end)"
-          ],
-          "isUnique": true
-        },
-        "app_sessions_push_token_live": {
-          "name": "app_sessions_push_token_live",
-          "columns": [
-            "(case when revoked_at is null then push_token end)"
-          ],
-          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -1063,7 +1048,7 @@
       "checkConstraint": {
         "blog_categories_slug": {
           "name": "blog_categories_slug",
-          "value": "regexp_like(`blog_categories`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')"
+          "value": "`blog_categories`.`slug` regexp '^[a-z0-9]+(-[a-z0-9]+)*$'"
         }
       }
     },
@@ -1393,7 +1378,7 @@
       "checkConstraint": {
         "blog_posts_slug": {
           "name": "blog_posts_slug",
-          "value": "regexp_like(`blog_posts`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')"
+          "value": "`blog_posts`.`slug` regexp '^[a-z0-9]+(-[a-z0-9]+)*$'"
         }
       }
     },
@@ -1610,7 +1595,7 @@
       "checkConstraint": {
         "content_pages_slug": {
           "name": "content_pages_slug",
-          "value": "regexp_like(`content_pages`.`slug`, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')"
+          "value": "`content_pages`.`slug` regexp '^[a-z0-9]+(-[a-z0-9]+)*$'"
         }
       }
     },
@@ -2282,20 +2267,6 @@
             "payment_id"
           ],
           "isUnique": false
-        },
-        "invoices_one_per_payment": {
-          "name": "invoices_one_per_payment",
-          "columns": [
-            "(case when kind = 'invoice' then payment_id end)"
-          ],
-          "isUnique": true
-        },
-        "invoices_one_per_refund": {
-          "name": "invoices_one_per_refund",
-          "columns": [
-            "(case when kind = 'credit_note' then refund_id end)"
-          ],
-          "isUnique": true
         }
       },
       "foreignKeys": {
@@ -2839,7 +2810,7 @@
       "checkConstraint": {
         "patients_phone_e164": {
           "name": "patients_phone_e164",
-          "value": "regexp_like(`patients`.`phone`, '^[+][1-9][0-9]{7,14}$', 'c')"
+          "value": "`patients`.`phone` regexp '^[+][1-9][0-9]{7,14}$'"
         }
       }
     },
@@ -4169,7 +4140,7 @@
         },
         "testimonials_youtube_id": {
           "name": "testimonials_youtube_id",
-          "value": "`testimonials`.`youtube_id` is null or regexp_like(`testimonials`.`youtube_id`, '^[A-Za-z0-9_-]{11}$', 'c')"
+          "value": "`testimonials`.`youtube_id` is null or `testimonials`.`youtube_id` regexp '^[A-Za-z0-9_-]{11}$'"
         }
       }
     },
@@ -4395,35 +4366,6 @@
   },
   "internal": {
     "tables": {},
-    "indexes": {
-      "app_sessions_install_live": {
-        "columns": {
-          "(case when revoked_at is null then install_id end)": {
-            "isExpression": true
-          }
-        }
-      },
-      "app_sessions_push_token_live": {
-        "columns": {
-          "(case when revoked_at is null then push_token end)": {
-            "isExpression": true
-          }
-        }
-      },
-      "invoices_one_per_payment": {
-        "columns": {
-          "(case when kind = 'invoice' then payment_id end)": {
-            "isExpression": true
-          }
-        }
-      },
-      "invoices_one_per_refund": {
-        "columns": {
-          "(case when kind = 'credit_note' then refund_id end)": {
-            "isExpression": true
-          }
-        }
-      }
-    }
+    "indexes": {}
   }
 }

@@ -1,5 +1,5 @@
 /**
- * KeshDerma database schema (MySQL 8 through Drizzle).
+ * KeshDerma database schema (MariaDB 10.11 through Drizzle's MySQL dialect).
  *
  * Conventions:
  * - Property names are the column names (snake_case), so rows have the same shape everywhere.
@@ -8,12 +8,14 @@
  *   write them with `new Date(...).toISOString()` (or `iso()` from ./time) so they compare and sort
  *   as text. Dates are "YYYY-MM-DD" and times "HH:MM:SS".
  * - Text in both languages is JSON `{"en": "...", "hi": "..."}`; lists are JSON arrays. JSON is
- *   stored as text (not MySQL's JSON type), so it comes back exactly as it was written.
+ *   stored as text (not a JSON column type), so it comes back exactly as it was written.
  * - Identifiers, hashes, tokens, slugs and keys use a binary collation: exact, case-sensitive
- *   matching. Free text uses the database default (utf8mb4_0900_ai_ci).
+ *   matching. Free text uses the database default (utf8mb4_unicode_520_ci: case- and
+ *   accent-insensitive).
  * - The clinic operates in Asia/Kolkata (UTC+05:30, no DST).
  *
- * Integrity rules that need more than a column type: CHECK constraints and unique indexes here;
+ * Integrity rules that need more than a column type: CHECK constraints and unique indexes here,
+ * the four "one live …" rules in drizzle/0001_live_uniques.sql (MariaDB has no functional indexes);
  * no double booking and the other multi-row rules (booking, refunds, document numbers) in
  * ./procedures.ts, which lock the rows they depend on.
  */
@@ -51,7 +53,7 @@ const jsonText = customType<{ data: unknown; driverData: string }>({
 })
 
 const nowIso = () => new Date().toISOString()
-/** The same format as nowIso() when MySQL fills a default itself (e.g. a row added in phpMyAdmin). */
+/** The same format as nowIso() when the database fills a default itself (e.g. a row added in phpMyAdmin). */
 const NOW_SQL = sql`(concat(left(date_format(utc_timestamp(3), '%Y-%m-%dT%H:%i:%s.%f'), 23), 'Z'))`
 
 /** ASCII identifiers: ids, hashes, enum values, timestamps. */
@@ -75,7 +77,8 @@ const oneOf = <const T extends readonly string[]>(name: string, values: T) =>
 const slug = (name: string) => exact(name, 200)
 
 /** Lower-case words joined by single hyphens. */
-const slugCheck = (col: AnyColumn): SQL => sql`regexp_like(${col}, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')`
+// REGEXP is case-sensitive here because every checked column has a binary collation.
+const slugCheck = (col: AnyColumn): SQL => sql`${col} regexp '^[a-z0-9]+(-[a-z0-9]+)*$'`
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
 /** Text in both languages. */
@@ -264,7 +267,7 @@ export const patients = mysqlTable(
     created_at: createdAt(),
     updated_at: updatedAt(),
   },
-  (t) => [check('patients_phone_e164', sql`regexp_like(${t.phone}, '^[+][1-9][0-9]{7,14}$', 'c')`)],
+  (t) => [check('patients_phone_e164', sql`${t.phone} regexp '^[+][1-9][0-9]{7,14}$'`)],
 )
 
 /** Eight upper-case hex characters, e.g. "3F9A01C2". */
@@ -440,10 +443,8 @@ export const invoices = mysqlTable(
   (t) => [
     uniqueIndex('invoices_series_seq').on(t.series, t.fy, t.seq),
     index('invoices_payment_idx').on(t.payment_id),
-    // One invoice per payment and one credit note per refund, even if a webhook is replayed.
-    // (Functional indexes: the expression is null for other kinds, and nulls never clash.)
-    uniqueIndex('invoices_one_per_payment').on(sql`(case when kind = 'invoice' then payment_id end)`),
-    uniqueIndex('invoices_one_per_refund').on(sql`(case when kind = 'credit_note' then refund_id end)`),
+    // One invoice per payment and one credit note per refund, even if a webhook is replayed:
+    // invoices_one_per_payment and invoices_one_per_refund in drizzle/0001_live_uniques.sql.
   ],
 )
 
@@ -607,7 +608,7 @@ export const testimonials = mysqlTable(
     check('testimonials_has_content', sql`${t.body} is not null or ${t.youtube_id} is not null or ${t.rating} is not null`),
     check('testimonials_rating', sql`${t.rating} is null or ${t.rating} between 1 and 5`),
     // An 11-character YouTube video id.
-    check('testimonials_youtube_id', sql`${t.youtube_id} is null or regexp_like(${t.youtube_id}, '^[A-Za-z0-9_-]{11}$', 'c')`),
+    check('testimonials_youtube_id', sql`${t.youtube_id} is null or ${t.youtube_id} regexp '^[A-Za-z0-9_-]{11}$'`),
   ],
 )
 
@@ -809,10 +810,8 @@ export const app_sessions = mysqlTable(
     index('app_sessions_user_idx').on(t.user_id),
     index('app_sessions_patient_idx').on(t.patient_id),
     index('app_sessions_prev_refresh_idx').on(t.prev_refresh_hash),
-    // One live session per app install, and a push token belongs to one live session.
-    // (Functional indexes: revoked sessions index null, and nulls never clash.)
-    uniqueIndex('app_sessions_install_live').on(t.app, sql`(case when revoked_at is null then install_id end)`),
-    uniqueIndex('app_sessions_push_token_live').on(sql`(case when revoked_at is null then push_token end)`),
+    // One live session per app install, and a push token belongs to one live session:
+    // app_sessions_install_live and app_sessions_push_token_live in drizzle/0001_live_uniques.sql.
   ],
 )
 

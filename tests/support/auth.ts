@@ -38,9 +38,11 @@ function getPool(): Pool {
     pool = mysql.createPool({ ...poolOptions(), connectionLimit: 2 })
     // Same session settings as the app (strict mode, UTC, READ COMMITTED), set before any query.
     pool.on('connection', (conn) => {
-      ;(conn as unknown as { query(sql: string, cb: (e: unknown) => void): void }).query(SESSION_SQL, (e) => {
-        if (e) console.error('[e2e db] session setup failed', e)
-      })
+      for (const statement of SESSION_SQL) {
+        ;(conn as unknown as { query(sql: string, cb: (e: unknown) => void): void }).query(statement, (e) => {
+          if (e) console.error('[e2e db] session setup failed', e)
+        })
+      }
     })
   }
   return pool
