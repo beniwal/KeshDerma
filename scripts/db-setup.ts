@@ -20,7 +20,7 @@ import { migrate } from 'drizzle-orm/mysql2/migrator'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { LEGACY_SQLITE_FILE, openDatabase, type DB } from '../src/lib/db/connection'
+import { COLLATION, LEGACY_SQLITE_FILE, openDatabase, type DB } from '../src/lib/db/connection'
 import * as s from '../src/lib/db/schema'
 import { applyContentReleases } from '../src/lib/db/seed/releases'
 
@@ -51,9 +51,9 @@ async function ensureUtf8mb4(db: DB) {
     'select default_character_set_name as cs, default_collation_name as coll from information_schema.schemata where schema_name = database()',
   )
   const row = (rows as { cs: string; coll: string }[])[0]
-  if (row && (row.cs !== 'utf8mb4' || row.coll !== 'utf8mb4_0900_ai_ci')) {
-    await db.$client.query('alter database character set utf8mb4 collate utf8mb4_0900_ai_ci')
-    console.log(`✓ Database character set changed from ${row.cs}/${row.coll} to utf8mb4/utf8mb4_0900_ai_ci.`)
+  if (row && (row.cs !== 'utf8mb4' || row.coll !== COLLATION)) {
+    await db.$client.query(`alter database character set utf8mb4 collate ${COLLATION}`)
+    console.log(`✓ Database character set changed from ${row.cs}/${row.coll} to utf8mb4/${COLLATION}.`)
   }
 }
 

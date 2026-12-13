@@ -1,6 +1,6 @@
 # Handover: build status
 
-> **Since December 2026 the database is MySQL 8, not SQLite** (branch `mysql`; see
+> **Since December 2026 the database is MariaDB 10.11, not SQLite** (see
 > [deploy/MYSQL-CUTOVER.md](../deploy/MYSQL-CUTOVER.md) and [ARCHITECTURE.md](ARCHITECTURE.md)). The
 > SQLite details below are kept as a record of that time.
 

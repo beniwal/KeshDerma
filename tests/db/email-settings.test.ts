@@ -46,7 +46,9 @@ describe('secret encryption', () => {
     expect(token).not.toContain('app password')
     expect(decryptSecret(token, 'secret-a')).toBe('app password')
     expect(decryptSecret(token, 'secret-b')).toBeNull()
-    expect(decryptSecret(token.slice(0, -2) + 'xx', 'secret-a')).toBeNull()
+    // Always a different last character (a fixed "xx" was occasionally already there).
+    const damaged = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A')
+    expect(decryptSecret(damaged, 'secret-a')).toBeNull()
     expect(decryptSecret('not-a-token', 'secret-a')).toBeNull()
   })
 

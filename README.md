@@ -15,7 +15,7 @@ Conventions and architecture are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 | Layer | Choice |
 |---|---|
 | App | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4 |
-| Data | MySQL 8 (mysql2 + Drizzle ORM), files on disk, staff sign-in with two-factor, scheduled jobs in the app |
+| Data | MariaDB 10.11 (mysql2 + Drizzle ORM), files on disk, staff sign-in with two-factor, scheduled jobs in the app |
 | Payments | Razorpay: Checkout with UPI intent, hosted fallback, Payment Links, refunds |
 | Messages | WhatsApp Cloud API (Meta) and email over SMTP |
 | Other | Google Calendar sync, Google reviews via Places API (New), Cloudflare Turnstile |
@@ -31,10 +31,10 @@ You need Node 22+ and pnpm 10.
    pnpm install
    ```
 
-2. Have a MySQL 8 server running locally (e.g. `brew install mysql@8.4 && brew services start mysql@8.4`) and create a database and a user that may also create `keshderma_t_*` databases (the tests make throwaway ones):
+2. Have a MariaDB 10.11 server running locally, the live server's version (e.g. `brew install mariadb@10.11 && brew services start mariadb@10.11`), and create a database and a user that may also create `keshderma_t_*` databases (the tests make throwaway ones):
 
    ```sql
-   CREATE DATABASE keshderma CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+   CREATE DATABASE keshderma CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci;
    CREATE USER 'keshderma'@'localhost' IDENTIFIED BY 'keshderma-dev';
    CREATE USER 'keshderma'@'127.0.0.1' IDENTIFIED BY 'keshderma-dev';
    GRANT ALL ON `keshderma`.* TO 'keshderma'@'localhost', 'keshderma'@'127.0.0.1';

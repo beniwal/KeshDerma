@@ -79,7 +79,7 @@ so `pm2 ls` lists `rnchnext` and `keshdermanext`. Each deploy restarts only its 
 corepack, so nothing else needs installing.
 
 The server builds the app, so it needs about 2 GB of free memory during a deploy and access to the
-npm registry. Backups need `mysqldump`, which comes with Plesk's MySQL server (`/usr/bin/mysqldump`).
+npm registry. Backups need `mysqldump`, which comes with Plesk's MariaDB server (`/usr/bin/mysqldump`).
 Until the move from SQLite is finished, the build still installs `better-sqlite3` (a development
 dependency, used only to import the old database): it downloads a prebuilt binary for Linux x64, or
 compiles one, which needs `python3`, `make` and `g++`.
@@ -134,15 +134,16 @@ In Plesk, under **Websites & Domains → keshderma.scriptertech.net**:
 
 ### The database
 
-The data lives in a MySQL 8 database created in Plesk, so it shows up under **Databases** and can
+The data lives in a MariaDB database created in Plesk, so it shows up under **Databases** and can
 be browsed with phpMyAdmin.
 
-1. **Check the server.** Plesk → **Tools & Settings → Database Servers** must show MySQL **8.0.16 or
-   later** (the schema uses CHECK constraints). In phpMyAdmin's SQL tab, `select @@binlog_format`
-   must say `ROW` (MySQL 8's default; the app uses READ COMMITTED, which needs row-based logging).
+1. **Check the server.** The live server runs **MariaDB 10.11** (Ubuntu 24.04's), which is what CI
+   tests against. In phpMyAdmin's SQL tab, `select version(), @@binlog_format` must show 10.11 and
+   `MIXED` or `ROW` (the app uses READ COMMITTED, which can't use statement-based logging). CI
+   tests MariaDB 10.11 only; treat any other server or version as untested.
 2. **Create it.** **Websites & Domains → rnch.scriptertech.net → Databases → Add Database**:
    - Database name: `keshderma` (Plesk may prefix it, e.g. `rnch_keshderma`; use the name it shows)
-   - Database server: the local MySQL
+   - Database server: the local MariaDB
    - Create a database user, e.g. `keshderma`, with a generated password (about 24 characters).
      Plesk grants it everything on this database, which the migrations need.
 3. **Tell the app.** Add one line to the environment's `APP_ENV_FILE` secret (percent-encode any

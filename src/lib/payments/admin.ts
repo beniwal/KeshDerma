@@ -221,8 +221,9 @@ export async function getPaymentDetail(user: Viewer, id: string) {
     .from(invoices)
     .where(eq(invoices.payment_id, id))
     .orderBy(asc(invoices.issued_at))
-  // The path is a fixed literal from the list below (MySQL's ->> wants a string literal there).
-  const payload = (path: string) => sql`${payment_events.payload} ->> ${sql.raw(`'${path}'`)}`
+  // The path is a fixed literal from the list below. json_unquote(json_extract()) rather than ->>,
+  // which MariaDB doesn't have.
+  const payload = (path: string) => sql`json_unquote(json_extract(${payment_events.payload}, ${sql.raw(`'${path}'`)}))`
   const eventMatches = [
     p.razorpay_payment_id && eq(payload('$.payload.payment.entity.id'), p.razorpay_payment_id),
     p.razorpay_order_id && eq(payload('$.payload.payment.entity.order_id'), p.razorpay_order_id),

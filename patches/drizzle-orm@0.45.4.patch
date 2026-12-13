@@ -1,0 +1,26 @@
+diff --git a/mysql-core/dialect.cjs b/mysql-core/dialect.cjs
+index bf44f233e58054311d4cba4370840053138fba27..2e802266fc4b3678adb17e7a261cb8de4580ea11 100644
+--- a/mysql-core/dialect.cjs
++++ b/mysql-core/dialect.cjs
+@@ -845,7 +845,7 @@ class MySqlDialect {
+             tableNamesMap,
+             table: fullSchema[relationTableTsName],
+             tableConfig: schema[relationTableTsName],
+-            queryConfig: (0, import_entity.is)(relation, import_relations.One) ? selectedRelationConfigValue === true ? { limit: 1 } : { ...selectedRelationConfigValue, limit: 1 } : selectedRelationConfigValue,
++            queryConfig: (0, import_entity.is)(relation, import_relations.One) ? selectedRelationConfigValue === true ? {} : selectedRelationConfigValue : selectedRelationConfigValue,
+             tableAlias: relationTableAlias,
+             joinOn: joinOn2,
+             nestedQueryRelation: relation
+diff --git a/mysql-core/dialect.js b/mysql-core/dialect.js
+index 2504a62264d916751ce70b6aa6d50de0c3d6f6e2..64ceaac02fbac4bbc0d91e11879e690d38f1ecf8 100644
+--- a/mysql-core/dialect.js
++++ b/mysql-core/dialect.js
+@@ -828,7 +828,7 @@ class MySqlDialect {
+             tableNamesMap,
+             table: fullSchema[relationTableTsName],
+             tableConfig: schema[relationTableTsName],
+-            queryConfig: is(relation, One) ? selectedRelationConfigValue === true ? { limit: 1 } : { ...selectedRelationConfigValue, limit: 1 } : selectedRelationConfigValue,
++            queryConfig: is(relation, One) ? selectedRelationConfigValue === true ? {} : selectedRelationConfigValue : selectedRelationConfigValue,
+             tableAlias: relationTableAlias,
+             joinOn: joinOn2,
+             nestedQueryRelation: relation

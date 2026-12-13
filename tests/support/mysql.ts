@@ -1,5 +1,5 @@
 /**
- * Throwaway MySQL databases for tests. The server comes from DATABASE_URL (in CI the workflow sets it;
+ * Throwaway MariaDB databases for tests. The server comes from DATABASE_URL (in CI the workflow sets it;
  * locally .env.local). Each test database is named keshderma_t_<random> and dropped after its file,
  * so tests never touch the development database. The user needs CREATE/DROP on keshderma_t_%.
  */
@@ -36,7 +36,9 @@ async function admin<T>(fn: (conn: mysql.Connection) => Promise<T>): Promise<T> 
 /** Creates an empty, uniquely named database and returns its name. */
 export async function createDatabase(): Promise<string> {
   const name = `keshderma_t_${randomBytes(6).toString('hex')}`
-  await admin((c) => c.query(`create database \`${name}\` character set utf8mb4 collate utf8mb4_0900_ai_ci`))
+  // COLLATION in src/lib/db/connection.ts. Not imported: that module reads DATA_DIR when loaded,
+  // and setup.ts sets DATA_DIR after importing this file.
+  await admin((c) => c.query(`create database \`${name}\` character set utf8mb4 collate utf8mb4_unicode_520_ci`))
   return name
 }
 

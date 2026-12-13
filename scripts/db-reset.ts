@@ -3,7 +3,7 @@
  * runs `db-setup --dev` to migrate and seed it again. Refuses anything but a database on this machine.
  */
 import mysql from 'mysql2/promise'
-import { databaseUrl } from '../src/lib/db/connection'
+import { COLLATION, databaseUrl } from '../src/lib/db/connection'
 
 for (const file of ['.env.local', '.env.development']) {
   try {
@@ -22,7 +22,7 @@ async function main() {
   const conn = await mysql.createConnection({ uri: url.toString() })
   try {
     await conn.query(`drop database if exists \`${database}\``)
-    await conn.query(`create database \`${database}\` character set utf8mb4 collate utf8mb4_0900_ai_ci`)
+    await conn.query(`create database \`${database}\` character set utf8mb4 collate ${COLLATION}`)
     console.log(`✓ Local database ${database} emptied.`)
   } finally {
     await conn.end()

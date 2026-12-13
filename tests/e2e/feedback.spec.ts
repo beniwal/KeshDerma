@@ -35,7 +35,7 @@ test.afterAll(async () => {
   // Cases are deleted through the UI (which also removes their files); this only catches leftovers.
   const left = await sql<CaseFiles>(
     `select id, before_private_path, after_private_path, consent_doc_path, before_public_url, after_public_url
-     from results_cases where title->>'$.en' like ?`,
+     from results_cases where json_unquote(json_extract(title, '$.en')) like ?`,
     [`%${RUN}%`],
   )
   if (left.length) {
@@ -183,7 +183,7 @@ test.describe('before / after cases', () => {
 
     // Raw SQL returns booleans as 0/1.
     const [row] = await sql<{ published: number; before_public_url: string | null; withdrawn: number }>(
-      `select published, before_public_url, consent_withdrawn_at is not null as withdrawn from results_cases where title->>'$.en' = ?`,
+      `select published, before_public_url, consent_withdrawn_at is not null as withdrawn from results_cases where json_unquote(json_extract(title, '$.en')) = ?`,
       [title],
     )
     expect(row).toEqual({ published: 0, before_public_url: null, withdrawn: 1 })

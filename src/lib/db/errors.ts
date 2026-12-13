@@ -3,7 +3,7 @@
  *
  * - DbError: a rule in ./procedures.ts refused the operation. `message` names the rule
  *   (e.g. "service_not_found", "hold_expired", "refund_exceeds_payment", "appointments_no_overlap").
- * - MySQL errors for unique keys and CHECKs (mysql2's error, wrapped by Drizzle in a
+ * - Database errors for unique keys and CHECKs (mysql2's error, wrapped by Drizzle in a
  *   DrizzleQueryError whose `cause` is the driver error). Use the helpers below rather than
  *   matching messages by hand.
  */
@@ -22,9 +22,12 @@ export class DbError extends Error {
 /** The message of a refused booking: the slot overlaps a live booking for the same doctor. */
 export const SLOT_TAKEN = 'appointments_no_overlap'
 
-/** MySQL server error numbers used here. */
+/** Server error numbers used here (the same on MariaDB and MySQL unless noted). */
 export const ER = {
   DUP_ENTRY: 1062,
+  /** MariaDB: "CONSTRAINT `name` failed for `db`.`table`". */
+  CONSTRAINT_FAILED: 4025,
+  /** MySQL 8: "Check constraint 'name' is violated." */
   CHECK_CONSTRAINT_VIOLATED: 3819,
   LOCK_WAIT_TIMEOUT: 1205,
   LOCK_DEADLOCK: 1213,
@@ -53,7 +56,10 @@ export function isUniqueViolation(e: unknown): boolean {
 /** A CHECK constraint refused the row, optionally a specific one by name. */
 export function isCheckViolation(e: unknown, name?: string): boolean {
   const err = driverError(e)
-  return err?.errno === ER.CHECK_CONSTRAINT_VIOLATED && (!name || (err.sqlMessage ?? err.message).includes(`'${name}'`))
+  if (err?.errno !== ER.CONSTRAINT_FAILED && err?.errno !== ER.CHECK_CONSTRAINT_VIOLATED) return false
+  if (!name) return true
+  const message = err.sqlMessage ?? err.message
+  return message.includes(`\`${name}\``) || message.includes(`'${name}'`)
 }
 
 /** A deadlock or lock-wait timeout: the transaction was rolled back and can be retried. */

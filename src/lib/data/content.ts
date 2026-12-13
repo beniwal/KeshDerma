@@ -62,7 +62,8 @@ const CARD_COLUMNS = {
   icon: content_pages.icon,
   hero_image: content_pages.hero_image,
   sort: content_pages.sort,
-  alternate_name: sql<string | null>`${content_pages.body} ->> '$.alternateName'`,
+  // json_unquote(json_extract()) rather than ->>, which MariaDB doesn't have.
+  alternate_name: sql<string | null>`json_unquote(json_extract(${content_pages.body}, '$.alternateName'))`,
 }
 
 // The public site only ever reads published pages: every query below filters on this.
